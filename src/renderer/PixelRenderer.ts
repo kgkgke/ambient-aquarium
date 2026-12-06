@@ -718,12 +718,47 @@ export class PixelRenderer implements AquariumRenderer {
       pctx.fillStyle = '#c58c42';
       pctx.fillRect(cx - 2, cy - 2, 3, 3);
     } else {
-      pctx.fillStyle =
+      const f = c.facing;
+      const bodyColor =
         c.variant === 0 ? '#e8463a' : c.variant === 1 ? '#f0c62c' : '#2e8ae8';
-      pctx.fillRect(cx - 2, cy - 1, 4, 2);
-      pctx.fillStyle =
+      const accentColor =
         c.variant === 0 ? '#f5cab8' : c.variant === 1 ? '#fff0a6' : '#a8dbff';
-      pctx.fillRect(cx + c.facing * 2, cy - 2, 2, 1);
+      const legColor =
+        c.variant === 0 ? '#d93c32' : c.variant === 1 ? '#d9ae24' : '#2678cf';
+
+      // 약 20% 확대된 몸통(5x2) 및 꼬리(1x1)
+      pctx.fillStyle = bodyColor;
+      pctx.fillRect(cx - 2, cy - 1, 5, 2);
+      pctx.fillRect(cx - f * 3, cy, 1, 1);
+
+      // 검은 눈
+      pctx.fillStyle = '#101518';
+      pctx.fillRect(cx + f * 2, cy - 1, 1, 1);
+
+      // 앞쪽 위로 뻗은 더듬이 (긴 앞다리 영역과 분리)
+      pctx.fillStyle = accentColor;
+      pctx.fillRect(cx + f * 3, cy - 2, 1, 1);
+      pctx.fillRect(cx + f * 4, cy - 2, 1, 1);
+
+      // 작은 보행다리 2px
+      pctx.fillStyle = legColor;
+      pctx.fillRect(cx - f, cy + 1, 1, 1);
+      pctx.fillRect(cx + f, cy + 1, 1, 1);
+
+      // 교차로 뻗어 바닥을 톡톡 더듬는 긴 앞다리 2개
+      const reach1 = Math.round((Math.sin(c.phase * 1.6) + 1) * 1.1);
+      const reach2 = Math.round((Math.sin(c.phase * 1.6 + Math.PI) + 1) * 1.0);
+
+      pctx.fillStyle = legColor;
+      pctx.fillRect(cx + f * 3, cy, 1, 1);
+      pctx.fillRect(cx + f * (3 + reach1), cy + 1, 1, 1);
+      pctx.fillStyle = accentColor;
+      pctx.fillRect(cx + f * (4 + reach1), cy + 1 + (reach1 === 0 ? 0 : 1), 1, 1);
+
+      pctx.fillStyle = legColor;
+      pctx.fillRect(cx + f * (2 + reach2), cy + 1, 1, 1);
+      pctx.fillStyle = accentColor;
+      pctx.fillRect(cx + f * (3 + reach2), cy + (reach2 === 0 ? 1 : 2), 1, 1);
     }
   }
 

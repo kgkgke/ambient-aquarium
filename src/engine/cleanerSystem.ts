@@ -234,7 +234,8 @@ export class CleanerSystem {
           22,
           Math.max(28, bounds.width - 22)
         );
-    const y = getSubstrateY(x, bounds) - 6;
+    const size = 19.2 + this.rng() * 3.6;
+    const y = getSubstrateY(x, bounds) - size * 0.3;
 
     return {
       id: this.nextId++,
@@ -245,7 +246,7 @@ export class CleanerSystem {
       vy: 0,
       heading: 0,
       facing: this.rng() < 0.5 ? 1 : -1,
-      size: 16 + this.rng() * 3,
+      size,
       variant: chosenVariant,
       zone: onPlant ? 'plant' : 'bottom',
       stateTimer: 1.5 + this.rng() * 2.5,
@@ -297,7 +298,7 @@ export class CleanerSystem {
         }
         continue;
       }
-      const bottom = getSubstrateY(c.x, bounds) - 6;
+      const bottom = getSubstrateY(c.x, bounds) - (c.kind === 'shrimp' ? c.size * 0.3 : 6);
       c.y = clamp(
         c.y,
         bounds.waterSurfaceY + 18,
@@ -592,7 +593,11 @@ export class CleanerSystem {
     plants: RootedPlant[],
     food: FoodSystem
   ): void {
+    const bottomOffset = c.size * 0.3;
+
     if (c.isHopping) {
+      c.resting = false;
+      c.phase += dt * 1.2;
       c.hopVy += 92 * dt;
       c.x += c.vx * dt;
       c.y += c.hopVy * dt;
@@ -604,7 +609,7 @@ export class CleanerSystem {
         c.hopVy = Math.max(0, c.hopVy);
       }
 
-      const groundY = getSubstrateY(c.x, bounds) - 5;
+      const groundY = getSubstrateY(c.x, bounds) - bottomOffset;
       if (c.y >= groundY) {
         c.y = groundY;
         c.isHopping = false;
@@ -639,13 +644,16 @@ export class CleanerSystem {
         targetY = w.y;
         if (d < 18) {
           food.nibbleWafer(w.id, 0.065 * dt);
+          c.resting = true;
           c.vx = 0;
+          c.phase += dt * 1.1;
           return;
         }
       }
     }
 
     if (targetX !== null && targetY !== null) {
+      c.resting = false;
       c.zone = 'bottom';
       const dx = targetX - c.x;
       const dy = targetY - c.y;
@@ -656,7 +664,7 @@ export class CleanerSystem {
       c.y = clamp(
         c.y + c.vy * dt,
         bounds.waterSurfaceY + 40,
-        getSubstrateY(c.x, bounds) - 5
+        getSubstrateY(c.x, bounds) - bottomOffset
       );
       if (Math.abs(c.vx) > 1) c.facing = c.vx >= 0 ? 1 : -1;
       return;
@@ -666,18 +674,26 @@ export class CleanerSystem {
     if (c.stateTimer <= 0) {
       c.stateTimer = 2.2 + this.rng() * 4.0;
       const roll = this.rng();
-      if (roll < 0.34) {
+      if (roll < 0.28) {
         c.isHopping = true;
+        c.resting = false;
         c.hopVy = -(40 + this.rng() * 28);
         c.facing = this.rng() < 0.5 ? 1 : -1;
         c.vx = c.facing * (18 + this.rng() * 14);
         return;
-      } else if (roll < 0.65 && plants.length > 0) {
+      } else if (roll < 0.58 && plants.length > 0) {
         c.zone = 'plant';
+        c.resting = true;
         c.anchorIndex = Math.floor(this.rng() * plants.length);
         c.anchorRatio = 0.25 + this.rng() * 0.45;
+      } else if (roll < 0.80) {
+        c.zone = 'bottom';
+        c.resting = true;
+        c.vx = 0;
+        c.stateTimer = 1.8 + this.rng() * 2.0;
       } else {
         c.zone = 'bottom';
+        c.resting = false;
         c.facing = this.rng() < 0.5 ? 1 : -1;
       }
     }
@@ -688,6 +704,9 @@ export class CleanerSystem {
       const climbHeight = waterDepth * plant.heightRatio * c.anchorRatio;
       const blade = plant.blades[0];
       const swayX = blade ? Math.sin(blade.angles[0] || 0) * climbHeight * 0.7 : 0;
+      c.resting = true;
+      c.vx = 0;
+      c.phase += dt * 0.9;
       c.x = clamp(
         lerp(c.x, plant.x + swayX, clamp(dt * 2.5, 0, 1)),
         18,
@@ -696,9 +715,13 @@ export class CleanerSystem {
       const targetY = clamp(
         plant.baseY - climbHeight,
         bounds.waterSurfaceY + 28,
-        getSubstrateY(c.x, bounds) - 5
+        getSubstrateY(c.x, bounds) - bottomOffset
       );
       c.y = lerp(c.y, targetY, clamp(dt * 2.5, 0, 1));
+    } else if (c.resting) {
+      c.vx = 0;
+      c.phase += dt * 0.9;
+      c.y = getSubstrateY(c.x, bounds) - bottomOffset;
     } else {
       c.vx = c.facing * 14;
       c.x += c.vx * dt;
@@ -709,7 +732,7 @@ export class CleanerSystem {
         c.x = bounds.width - 22;
         c.facing = -1;
       }
-      c.y = getSubstrateY(c.x, bounds) - 5;
+      c.y = getSubstrateY(c.x, bounds) - bottomOffset;
     }
   }
 }

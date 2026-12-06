@@ -1,4 +1,4 @@
-import { clamp } from '../engine/math';
+import { clamp, lerp } from '../engine/math';
 import type { CleanerEntity, FishEntity, SpineSegment } from '../types/aquarium';
 
 interface SpineFrame {
@@ -732,6 +732,158 @@ function drawGlowTetra(
   drawFishEye(ctx, head, dorsalSign, 2.1, 1.3, 2.0);
 }
 
+function smoothstep01(t: number): number {
+  const k = clamp(t, 0, 1);
+  return k * k * (3 - 2 * k);
+}
+
+function solveTwoBoneElbow(
+  x0: number,
+  y0: number,
+  tx: number,
+  ty: number,
+  l1: number,
+  l2: number,
+  bendSign: 1 | -1
+): {
+  elbowX: number;
+  elbowY: number;
+  endX: number;
+  endY: number;
+  forearmAngle: number;
+} {
+  const dx = tx - x0;
+  const dy = ty - y0;
+  const rawDist = Math.hypot(dx, dy);
+  const minDist = Math.abs(l1 - l2) + 0.001;
+  const maxDist = (l1 + l2) * 0.996;
+  const dist = clamp(rawDist, minDist, maxDist);
+  const baseAngle = rawDist < 1e-4 ? 0 : Math.atan2(dy, dx);
+  const endX = x0 + Math.cos(baseAngle) * dist;
+  const endY = y0 + Math.sin(baseAngle) * dist;
+  const cosA = clamp((l1 * l1 + dist * dist - l2 * l2) / (2 * l1 * dist), -1, 1);
+  const shoulderAngle = baseAngle + bendSign * Math.acos(cosA);
+  const elbowX = x0 + Math.cos(shoulderAngle) * l1;
+  const elbowY = y0 + Math.sin(shoulderAngle) * l1;
+  return {
+    elbowX,
+    elbowY,
+    endX,
+    endY,
+    forearmAngle: Math.atan2(endY - elbowY, endX - elbowX),
+  };
+}
+
+function drawShrimpLongFrontLeg(
+  ctx: CanvasRenderingContext2D,
+  s: number,
+  phase: number,
+  phaseOffset: number,
+  isFar: boolean,
+  isHopping: boolean,
+  onPlant: boolean,
+  strokeColor: string,
+  tipColor: string
+): void {
+  const x0 = s * (isFar ? 0.28 : 0.30);
+  const y0 = s * (isFar ? 0.08 : 0.095);
+  const l1 = s * 0.27;
+  const l2 = s * 0.31;
+
+  let tipX: number;
+  let tipY: number;
+  let pinchOpen: number;
+
+  if (isHopping) {
+    const wave = phase * 1.4 + phaseOffset * Math.PI * 2;
+    tipX = s * (0.68 + Math.sin(wave) * 0.08);
+    tipY = s * (0.21 + Math.cos(phase * 1.5 + phaseOffset * Math.PI * 2) * 0.05);
+    pinchOpen = 0.35;
+  } else {
+    const u = (((phase * 0.24 + phaseOffset) % 1) + 1) % 1;
+    const mouthX = s * (isFar ? 0.48 : 0.50);
+    const mouthY = s * (onPlant ? 0.11 : 0.14);
+    const farReachX = s * (isFar ? 0.78 : 0.84);
+    const farReachY = s * (onPlant ? 0.22 : 0.30);
+    const scrapeEndX = s * (isFar ? 0.63 : 0.68);
+    const scrapeEndY = farReachY;
+
+    if (u < 0.34) {
+      const p = u / 0.34;
+      const e = smoothstep01(p);
+      tipX = lerp(mouthX, farReachX, e);
+      tipY = lerp(mouthY, farReachY, e) - Math.sin(p * Math.PI) * 0.055 * s;
+      pinchOpen = lerp(0.15, 1.0, e);
+    } else if (u < 0.60) {
+      const p = (u - 0.34) / 0.26;
+      const e = smoothstep01(p);
+      const tapLift = Math.abs(Math.sin(p * Math.PI * 2)) * 0.032 * s;
+      tipX = lerp(farReachX, scrapeEndX, e);
+      tipY = lerp(farReachY, scrapeEndY, e) - tapLift;
+      pinchOpen = lerp(1.0, 0.12, smoothstep01((p - 0.25) / 0.75));
+    } else if (u < 0.82) {
+      const p = (u - 0.60) / 0.22;
+      const e = smoothstep01(p);
+      tipX = lerp(scrapeEndX, mouthX, e);
+      tipY = lerp(scrapeEndY, mouthY, e) - Math.sin(p * Math.PI) * 0.025 * s;
+      pinchOpen = 0.12;
+    } else {
+      const p = (u - 0.82) / 0.18;
+      const env = Math.sin(p * Math.PI);
+      tipX = mouthX + env * Math.sin(p * Math.PI * 3) * 0.018 * s;
+      tipY = mouthY + env * 0.014 * s;
+      pinchOpen = lerp(0.12, 0.15, p);
+    }
+  }
+
+  const joint = solveTwoBoneElbow(x0, y0, tipX, tipY, l1, l2, -1);
+
+  ctx.save();
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+
+  // 윗마디
+  ctx.strokeStyle = strokeColor;
+  ctx.lineWidth = isFar ? 0.9 : 1.08;
+  ctx.beginPath();
+  ctx.moveTo(x0, y0);
+  ctx.lineTo(joint.elbowX, joint.elbowY);
+  ctx.stroke();
+
+  // 관절 마디 점
+  ctx.fillStyle = strokeColor;
+  ctx.beginPath();
+  ctx.arc(joint.elbowX, joint.elbowY, isFar ? 0.55 : 0.72, 0, Math.PI * 2);
+  ctx.fill();
+
+  // 긴 앞마디
+  ctx.lineWidth = isFar ? 0.75 : 0.92;
+  ctx.beginPath();
+  ctx.moveTo(joint.elbowX, joint.elbowY);
+  ctx.lineTo(joint.endX, joint.endY);
+  ctx.stroke();
+
+  // 끝단 2갈래 집게
+  const clawLen = s * 0.068;
+  const openHalfAngle = 0.14 + pinchOpen * 0.30;
+  ctx.strokeStyle = tipColor;
+  ctx.lineWidth = isFar ? 0.65 : 0.8;
+  ctx.beginPath();
+  ctx.moveTo(joint.endX, joint.endY);
+  ctx.lineTo(
+    joint.endX + Math.cos(joint.forearmAngle - openHalfAngle) * clawLen,
+    joint.endY + Math.sin(joint.forearmAngle - openHalfAngle) * clawLen
+  );
+  ctx.moveTo(joint.endX, joint.endY);
+  ctx.lineTo(
+    joint.endX + Math.cos(joint.forearmAngle + openHalfAngle) * clawLen,
+    joint.endY + Math.sin(joint.forearmAngle + openHalfAngle) * clawLen
+  );
+  ctx.stroke();
+
+  ctx.restore();
+}
+
 /**
  * 사실적 모드: 청소 생물(코리도라스, 안시 플레코, 달팽이, 새우 3색) 렌더링.
  */
@@ -921,41 +1073,113 @@ export function drawRealisticCleaner(
   } else {
     // 새우 3종: 레드 체리(0) / 노랑 골든백(1) / 블루벨벳(2)
     ctx.scale(c.facing, 1);
+    if (c.isHopping) {
+      ctx.rotate(clamp(c.hopVy * 0.0035, -0.22, 0.22));
+    }
     const s = c.size;
-    const legWiggle = Math.sin(c.phase * 2.2) * 1.2;
+    const onPlant = c.zone === 'plant';
     const shrimpPalette =
       c.variant === 0
         ? {
             body: 'rgba(232, 66, 56, 0.88)',
-            highlight: 'rgba(255, 162, 146, 0.55)',
-            leg: 'rgba(236, 98, 84, 0.75)',
-            antenna: 'rgba(248, 186, 174, 0.7)',
+            highlight: 'rgba(255, 168, 152, 0.58)',
+            segment: 'rgba(176, 36, 28, 0.45)',
+            leg: 'rgba(236, 98, 84, 0.78)',
+            frontLeg: 'rgba(246, 128, 114, 0.9)',
+            frontLegFar: 'rgba(214, 86, 74, 0.6)',
+            clawTip: 'rgba(255, 204, 192, 0.92)',
+            antenna: 'rgba(248, 186, 174, 0.72)',
           }
         : c.variant === 1
           ? {
               body: 'rgba(242, 198, 42, 0.9)',
-              highlight: 'rgba(255, 240, 142, 0.62)',
-              leg: 'rgba(235, 188, 56, 0.78)',
-              antenna: 'rgba(250, 224, 138, 0.72)',
+              highlight: 'rgba(255, 242, 150, 0.64)',
+              segment: 'rgba(182, 138, 16, 0.45)',
+              leg: 'rgba(235, 188, 56, 0.8)',
+              frontLeg: 'rgba(248, 212, 86, 0.92)',
+              frontLegFar: 'rgba(208, 162, 38, 0.62)',
+              clawTip: 'rgba(255, 244, 178, 0.94)',
+              antenna: 'rgba(250, 224, 138, 0.74)',
             }
           : {
               body: 'rgba(44, 136, 232, 0.88)',
-              highlight: 'rgba(148, 212, 255, 0.56)',
-              leg: 'rgba(68, 154, 236, 0.76)',
-              antenna: 'rgba(164, 216, 252, 0.72)',
+              highlight: 'rgba(154, 216, 255, 0.58)',
+              segment: 'rgba(24, 82, 168, 0.48)',
+              leg: 'rgba(68, 154, 236, 0.78)',
+              frontLeg: 'rgba(116, 192, 252, 0.9)',
+              frontLegFar: 'rgba(54, 124, 206, 0.62)',
+              clawTip: 'rgba(196, 234, 255, 0.92)',
+              antenna: 'rgba(164, 216, 252, 0.74)',
             };
 
-    // 작은 다리들
+    // 1. 원경(반대편) 긴 앞다리 - 근경 앞다리와 반 주기 위상차(0.5)로 교차 탐색
+    drawShrimpLongFrontLeg(
+      ctx,
+      s,
+      c.phase,
+      0.5,
+      true,
+      c.isHopping,
+      onPlant,
+      shrimpPalette.frontLegFar,
+      shrimpPalette.clawTip
+    );
+
+    // 2. 관절형 보행다리 4개
     ctx.strokeStyle = shrimpPalette.leg;
-    ctx.lineWidth = 0.9;
-    for (let i = -1; i <= 2; i++) {
+    ctx.lineWidth = 0.88;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    for (let i = 0; i < 4; i++) {
+      const hipX = (-0.15 + i * 0.095) * s;
+      const hipY = s * 0.075;
+      const stepPhase = c.phase * 1.45 + i * 1.35;
+      let kneeX: number;
+      let kneeY: number;
+      let footX: number;
+      let footY: number;
+      if (c.isHopping) {
+        const flutter = Math.sin(stepPhase) * 0.045 * s;
+        kneeX = hipX - s * 0.055;
+        kneeY = hipY + s * 0.09;
+        footX = hipX - s * 0.1 + flutter;
+        footY = hipY + s * 0.165;
+      } else if (c.resting) {
+        const sway = Math.sin(c.phase * 0.8 + i) * 0.008 * s;
+        kneeX = hipX + s * 0.025;
+        kneeY = hipY + s * 0.105;
+        footX = hipX + s * 0.015 + sway;
+        footY = s * 0.28;
+      } else {
+        const lift = Math.max(0, Math.sin(stepPhase));
+        const stride = Math.cos(stepPhase) * 0.036 * s;
+        kneeX = hipX + s * 0.03 + stride * 0.45;
+        kneeY = hipY + s * 0.1 - lift * 0.028 * s;
+        footX = hipX + s * 0.01 + stride;
+        footY = s * 0.285 - lift * 0.045 * s;
+      }
       ctx.beginPath();
-      ctx.moveTo(i * s * 0.11, s * 0.08);
-      ctx.lineTo(i * s * 0.11 + (i % 2 === 0 ? legWiggle : -legWiggle), s * 0.28);
+      ctx.moveTo(hipX, hipY);
+      ctx.lineTo(kneeX, kneeY);
+      ctx.lineTo(footX, footY);
       ctx.stroke();
     }
 
-    // 등 굽은 반투명 분절 몸통
+    // 3. 배 아래 유영지(swimmerets) 3개
+    ctx.strokeStyle = shrimpPalette.frontLegFar;
+    ctx.lineWidth = 0.75;
+    const swimmerAmp = c.isHopping ? 0.075 * s : 0.024 * s;
+    for (let i = 0; i < 3; i++) {
+      const sx = (-0.27 + i * 0.07) * s;
+      const sy = s * 0.095;
+      const tipSw = Math.sin(c.phase * 2.1 + i * 0.85) * swimmerAmp;
+      ctx.beginPath();
+      ctx.moveTo(sx, sy);
+      ctx.quadraticCurveTo(sx - s * 0.03 + tipSw * 0.5, sy + s * 0.055, sx - s * 0.045 + tipSw, sy + s * 0.095);
+      ctx.stroke();
+    }
+
+    // 4. 등 굽은 반투명 분절 몸통 + 분절 음영선 + 등줄기 하이라이트
     ctx.fillStyle = shrimpPalette.body;
     ctx.beginPath();
     ctx.moveTo(s * 0.42, s * 0.02);
@@ -966,28 +1190,95 @@ export function drawRealisticCleaner(
     ctx.closePath();
     ctx.fill();
 
+    // 몸통 분절 음영선 3줄
+    ctx.strokeStyle = shrimpPalette.segment;
+    ctx.lineWidth = 0.85;
+    for (const [sxTop, syTop, sxBot, syBot] of [
+      [-0.02, -0.1, -0.04, 0.03],
+      [-0.14, -0.09, -0.17, 0.045],
+      [-0.26, -0.065, -0.3, 0.07],
+    ]) {
+      ctx.beginPath();
+      ctx.moveTo(s * sxTop, s * syTop);
+      ctx.quadraticCurveTo(s * (sxTop - 0.03), s * ((syTop + syBot) * 0.5), s * sxBot, s * syBot);
+      ctx.stroke();
+    }
+
     // 등줄기 하이라이트
     ctx.strokeStyle = shrimpPalette.highlight;
-    ctx.lineWidth = 1.1;
+    ctx.lineWidth = 1.15;
     ctx.beginPath();
     ctx.moveTo(s * 0.32, -s * 0.01);
     ctx.quadraticCurveTo(s * 0.08, -s * 0.17, -s * 0.3, -s * 0.02);
     ctx.stroke();
 
-    // 길게 뻗은 더듬이
+    // 5. 앞쪽 위로 우아하게 뻗어 흔들리는 더듬이 (앞다리 영역과 분리)
+    const antWave1 = Math.sin(c.phase * 0.85) * 0.035 * s;
+    const antWave2 = Math.cos(c.phase * 0.85) * 0.03 * s;
     ctx.strokeStyle = shrimpPalette.antenna;
-    ctx.lineWidth = 0.8;
+    ctx.lineWidth = 0.82;
     ctx.beginPath();
+    ctx.moveTo(s * 0.41, 0);
+    ctx.quadraticCurveTo(s * 0.72, -s * 0.22 + antWave1 * 0.4, s * 0.98, -s * 0.16 + antWave1);
     ctx.moveTo(s * 0.4, s * 0.02);
-    ctx.quadraticCurveTo(s * 0.68, -s * 0.14, s * 0.86, -s * 0.08);
-    ctx.moveTo(s * 0.38, s * 0.06);
-    ctx.quadraticCurveTo(s * 0.64, s * 0.12, s * 0.82, s * 0.18);
+    ctx.quadraticCurveTo(s * 0.66, -s * 0.1 + antWave2 * 0.4, s * 0.92, -s * 0.04 + antWave2);
     ctx.stroke();
 
+    // 6. 눈과 미세 하이라이트
     ctx.fillStyle = '#101518';
     ctx.beginPath();
-    ctx.arc(s * 0.32, s * 0.02, 1.1, 0, Math.PI * 2);
+    ctx.arc(s * 0.32, s * 0.015, 1.25, 0, Math.PI * 2);
     ctx.fill();
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.72)';
+    ctx.beginPath();
+    ctx.arc(s * 0.328, s * 0.008, 0.42, 0, Math.PI * 2);
+    ctx.fill();
+
+    // 7. 입 앞 작은 집게 앞다리(1st cheliped)
+    const shortX0 = s * 0.31;
+    const shortY0 = s * 0.1;
+    const u2 = (((c.phase * 0.42 + 0.25) % 1) + 1) % 1;
+    const swing2 = 0.5 - 0.5 * Math.cos(u2 * Math.PI * 2);
+    const shortTx = c.isHopping ? s * 0.42 : lerp(s * 0.4, s * 0.52, swing2);
+    const shortTy = c.isHopping
+      ? s * 0.15
+      : lerp(s * 0.12, s * 0.27, swing2) - Math.sin(u2 * Math.PI * 2) * 0.02 * s;
+    const shortJoint = solveTwoBoneElbow(shortX0, shortY0, shortTx, shortTy, s * 0.13, s * 0.15, -1);
+    ctx.strokeStyle = shrimpPalette.leg;
+    ctx.lineWidth = 0.82;
+    ctx.beginPath();
+    ctx.moveTo(shortX0, shortY0);
+    ctx.lineTo(shortJoint.elbowX, shortJoint.elbowY);
+    ctx.lineTo(shortJoint.endX, shortJoint.endY);
+    ctx.stroke();
+    ctx.strokeStyle = shrimpPalette.clawTip;
+    ctx.lineWidth = 0.65;
+    const smallClaw = s * 0.036;
+    ctx.beginPath();
+    ctx.moveTo(shortJoint.endX, shortJoint.endY);
+    ctx.lineTo(
+      shortJoint.endX + Math.cos(shortJoint.forearmAngle - 0.28) * smallClaw,
+      shortJoint.endY + Math.sin(shortJoint.forearmAngle - 0.28) * smallClaw
+    );
+    ctx.moveTo(shortJoint.endX, shortJoint.endY);
+    ctx.lineTo(
+      shortJoint.endX + Math.cos(shortJoint.forearmAngle + 0.28) * smallClaw,
+      shortJoint.endY + Math.sin(shortJoint.forearmAngle + 0.28) * smallClaw
+    );
+    ctx.stroke();
+
+    // 8. 근경(가까운 쪽) 긴 앞다리
+    drawShrimpLongFrontLeg(
+      ctx,
+      s,
+      c.phase,
+      0,
+      false,
+      c.isHopping,
+      onPlant,
+      shrimpPalette.frontLeg,
+      shrimpPalette.clawTip
+    );
   }
 
   ctx.restore();
