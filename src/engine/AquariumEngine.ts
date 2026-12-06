@@ -165,6 +165,10 @@ export class AquariumEngine {
     this.fluid.setOnBubbleSurfacePop(cb);
   }
 
+  public setOnFountainSplash(cb: (() => void) | null): void {
+    this.fountain.setOnDropletSplash(cb);
+  }
+
   public handleGlassTap(x: number, y: number): void {
     this.fluid.addGlassRipple(x, y, this.bounds, false);
     if (y <= this.bounds.waterSurfaceY + 24) {

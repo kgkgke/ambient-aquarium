@@ -227,6 +227,7 @@ export function App() {
         fountain: s.volumeFountain,
         bubbles: s.volumeBubbles,
         rain: s.volumeRain,
+        tap: s.volumeTap,
       });
       sound.setRainActive(engine.getEffectiveWeather() === 'rain');
     },
@@ -400,6 +401,7 @@ export function App() {
     });
     soundRef.current = sound;
     engine.setOnBubbleSurfacePop((radius) => sound.playSurfaceBubblePop(radius));
+    engine.setOnFountainSplash(() => sound.playFountainTrickle());
     syncAudioWithSettings(settingsRef.current);
 
     const wakeLock = new WakeLockManager((active) => {
@@ -501,6 +503,7 @@ export function App() {
       window.removeEventListener('keydown', handleKeyDown);
       unsubscribeFullscreen();
       engine.setOnBubbleSurfacePop(null);
+      engine.setOnFountainSplash(null);
       loopRef.current?.stop();
       loopRef.current = null;
       realisticRendererRef.current?.dispose();

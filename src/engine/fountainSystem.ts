@@ -19,7 +19,12 @@ export class FountainSystem {
   private nextId = 1;
   private emitTimer = 0;
   private rippleThrottle = 0;
+  private onDropletSplash: (() => void) | null = null;
   private readonly rng = createSeededRng(84215);
+
+  public setOnDropletSplash(cb: (() => void) | null): void {
+    this.onDropletSplash = cb;
+  }
 
   public init(bounds: WorldBounds): void {
     this.state.droplets.length = 0;
@@ -85,6 +90,7 @@ export class FountainSystem {
       if (d.vy > 0 && d.y >= localSurfaceY) {
         if (!d.isSplash) {
           fluid.addSurfaceImpulse(d.x, bounds.width, 4.2, 1);
+          this.onDropletSplash?.();
 
           if (this.rippleThrottle <= 0 && fluid.ripples.length < 10) {
             this.rippleThrottle = 0.18;

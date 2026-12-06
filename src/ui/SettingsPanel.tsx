@@ -622,6 +622,23 @@ export function SettingsPanel({
               />
               <span className="slider-value">{Math.round(settings.volumeRain * 100)}%</span>
             </label>
+
+            <label className="slider-row" htmlFor="volume-tap">
+              <span>터치음</span>
+              <input
+                id="volume-tap"
+                type="range"
+                min={0}
+                max={100}
+                value={Math.round(settings.volumeTap * 100)}
+                className="volume-slider"
+                onChange={(e) => {
+                  resetAutoHideTimer();
+                  onUpdateSettings({ volumeTap: Number(e.target.value) / 100 });
+                }}
+              />
+              <span className="slider-value">{Math.round(settings.volumeTap * 100)}%</span>
+            </label>
           </div>
 
           <div id="wake-lock-status" className="wake-lock-badge">

@@ -4,12 +4,13 @@ export interface SoundChannels {
   fountain: number;
   bubbles: number;
   rain: number;
+  tap: number;
 }
 
 /**
  * Web Audio API 기반 절차적 수조 사운드 엔진.
- * 분수, 기포, 빗소리(비 표시 시에만 활성), 유리 두드리기 소리를 부드러운 필터와
- * 느린 볼륨 모듈레이션으로 합성해 거친 화이트 노이즈 느낌을 배제한다.
+ * 잔잔한 졸졸졸 분수 소리, 기포, 빗소리(비 표시 시에만 활성), 유리 두드리기 소리를
+ * 부드러운 필터와 다중 모듈레이션으로 합성한다.
  */
 export class SoundEngine {
   private ctx: AudioContext | null = null;
@@ -19,8 +20,10 @@ export class SoundEngine {
   private rainGain: GainNode | null = null;
 
   private noiseBuffer: AudioBuffer | null = null;
+  private trickleNoiseBuffer: AudioBuffer | null = null;
   private activeSources: AudioScheduledSourceNode[] = [];
   private nextBubblePopTime = 0;
+  private nextFountainTrickleTime = 0;
 
   private unlocked = false;
   private muted = false;
@@ -29,6 +32,7 @@ export class SoundEngine {
     fountain: 0.45,
     bubbles: 0.5,
     rain: 0.55,
+    tap: 0.35,
   };
 
   private onStateChange?: (running: boolean) => void;
@@ -55,6 +59,7 @@ export class SoundEngine {
       fountain: clamp(channels.fountain, 0, 1),
       bubbles: clamp(channels.bubbles, 0, 1),
       rain: clamp(channels.rain, 0, 1),
+      tap: clamp(channels.tap, 0, 1),
     };
     this.applyGains();
   }
@@ -116,12 +121,20 @@ export class SoundEngine {
    * 유리 두드리기 시 짧고 부드러운 수조 유리 "톡" 공명음을 재생한다.
    */
   public playGlassTap(): void {
-    if (!this.ctx || this.ctx.state !== 'running' || this.muted) return;
+    if (
+      !this.ctx ||
+      this.ctx.state !== 'running' ||
+      this.muted ||
+      this.channels.tap <= 0.01
+    ) {
+      return;
+    }
     const ctx = this.ctx;
     const now = ctx.currentTime;
 
     const osc1 = ctx.createOscillator();
     const osc2 = ctx.createOscillator();
+    const osc2Gain = ctx.createGain();
     const filter = ctx.createBiquadFilter();
     const tapGain = ctx.createGain();
 
@@ -132,17 +145,20 @@ export class SoundEngine {
     osc2.type = 'triangle';
     osc2.frequency.setValueAtTime(1140, now);
     osc2.frequency.exponentialRampToValueAtTime(760, now + 0.045);
+    osc2Gain.gain.value = 0.35;
 
     filter.type = 'bandpass';
-    filter.frequency.setValueAtTime(680, now);
-    filter.Q.setValueAtTime(1.8, now);
+    filter.frequency.setValueAtTime(580, now);
+    filter.Q.setValueAtTime(1.6, now);
 
+    const peak = 0.055 * this.channels.tap;
     tapGain.gain.setValueAtTime(0.0001, now);
-    tapGain.gain.linearRampToValueAtTime(0.11, now + 0.004);
+    tapGain.gain.linearRampToValueAtTime(peak, now + 0.004);
     tapGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.085);
 
     osc1.connect(filter);
-    osc2.connect(filter);
+    osc2.connect(osc2Gain);
+    osc2Gain.connect(filter);
     filter.connect(tapGain);
     tapGain.connect(this.masterGain ?? ctx.destination);
 
@@ -154,6 +170,7 @@ export class SoundEngine {
 
   public dispose(): void {
     this.nextBubblePopTime = 0;
+    this.nextFountainTrickleTime = 0;
     for (const src of this.activeSources) {
       try {
         src.stop();
@@ -167,6 +184,8 @@ export class SoundEngine {
       void this.ctx.close().catch(() => {});
       this.ctx = null;
     }
+    this.noiseBuffer = null;
+    this.trickleNoiseBuffer = null;
     this.masterGain = null;
     this.fountainGain = null;
     this.bubbleAmbientGain = null;
@@ -175,55 +194,103 @@ export class SoundEngine {
 
   private setupGraph(ctx: AudioContext): void {
     this.noiseBuffer = this.createPinkNoiseBuffer(ctx, 3);
+    this.trickleNoiseBuffer = this.createWhiteNoiseBuffer(ctx, 3);
 
     this.masterGain = ctx.createGain();
     this.masterGain.gain.value = this.muted ? 0 : 1;
     this.masterGain.connect(ctx.destination);
 
-    // 1. 분수 물줄기 채널 (밴드패스 2중 필터 + 느린 LFO 모듈레이션)
+    // 1. 분수 물줄기 채널 (고역 통과 + 흔들리는 2중 밴드패스 + 다중 잔물결 LFO -> 졸졸졸 작은 물소리)
     this.fountainGain = ctx.createGain();
     this.fountainGain.gain.value = 0;
 
-    const fountainMod = ctx.createGain();
-    fountainMod.gain.value = 0.82;
-    const fountainLfo = ctx.createOscillator();
-    fountainLfo.type = 'sine';
-    fountainLfo.frequency.value = 0.19;
-    const fountainLfoDepth = ctx.createGain();
-    fountainLfoDepth.gain.value = 0.14;
-    fountainLfo.connect(fountainLfoDepth);
-    fountainLfoDepth.connect(fountainMod.gain);
-    fountainLfo.start();
-    this.activeSources.push(fountainLfo);
-
     const fountainSrc = ctx.createBufferSource();
-    fountainSrc.buffer = this.noiseBuffer;
+    fountainSrc.buffer = this.trickleNoiseBuffer;
     fountainSrc.loop = true;
+
+    const fHp = ctx.createBiquadFilter();
+    fHp.type = 'highpass';
+    fHp.frequency.value = 980;
+    fHp.Q.value = 0.7;
 
     const fBp1 = ctx.createBiquadFilter();
     fBp1.type = 'bandpass';
-    fBp1.frequency.value = 860;
-    fBp1.Q.value = 1.35;
+    fBp1.frequency.value = 1520;
+    fBp1.Q.value = 2.8;
+
+    const fBp1Lfo = ctx.createOscillator();
+    fBp1Lfo.type = 'sine';
+    fBp1Lfo.frequency.value = 1.7;
+    const fBp1LfoDepth = ctx.createGain();
+    fBp1LfoDepth.gain.value = 240;
+    fBp1Lfo.connect(fBp1LfoDepth);
+    fBp1LfoDepth.connect(fBp1.frequency);
+    fBp1Lfo.start();
+    this.activeSources.push(fBp1Lfo);
 
     const fBp2 = ctx.createBiquadFilter();
     fBp2.type = 'bandpass';
-    fBp2.frequency.value = 2050;
-    fBp2.Q.value = 2.1;
+    fBp2.frequency.value = 2850;
+    fBp2.Q.value = 3.4;
+
+    const fBp2Lfo = ctx.createOscillator();
+    fBp2Lfo.type = 'sine';
+    fBp2Lfo.frequency.value = 2.55;
+    const fBp2LfoDepth = ctx.createGain();
+    fBp2LfoDepth.gain.value = 340;
+    fBp2Lfo.connect(fBp2LfoDepth);
+    fBp2LfoDepth.connect(fBp2.frequency);
+    fBp2Lfo.start();
+    this.activeSources.push(fBp2Lfo);
 
     const fBp2Gain = ctx.createGain();
-    fBp2Gain.gain.value = 0.42;
+    fBp2Gain.gain.value = 0.48;
 
-    fountainSrc.connect(fBp1);
-    fountainSrc.connect(fBp2);
-    fBp1.connect(fountainMod);
+    const fLp = ctx.createBiquadFilter();
+    fLp.type = 'lowpass';
+    fLp.frequency.value = 4300;
+    fLp.Q.value = 0.7;
+
+    const fountainMod = ctx.createGain();
+    fountainMod.gain.value = 0.72;
+
+    const fModLfo1 = ctx.createOscillator();
+    fModLfo1.type = 'sine';
+    fModLfo1.frequency.value = 1.25;
+    const fModLfo1Depth = ctx.createGain();
+    fModLfo1Depth.gain.value = 0.15;
+    fModLfo1.connect(fModLfo1Depth);
+    fModLfo1Depth.connect(fountainMod.gain);
+    fModLfo1.start();
+    this.activeSources.push(fModLfo1);
+
+    const fModLfo2 = ctx.createOscillator();
+    fModLfo2.type = 'sine';
+    fModLfo2.frequency.value = 2.85;
+    const fModLfo2Depth = ctx.createGain();
+    fModLfo2Depth.gain.value = 0.1;
+    fModLfo2.connect(fModLfo2Depth);
+    fModLfo2Depth.connect(fountainMod.gain);
+    fModLfo2.start();
+    this.activeSources.push(fModLfo2);
+
+    const fountainBedGain = ctx.createGain();
+    fountainBedGain.gain.value = 0.55;
+
+    fountainSrc.connect(fHp);
+    fHp.connect(fBp1);
+    fHp.connect(fBp2);
+    fBp1.connect(fLp);
     fBp2.connect(fBp2Gain);
-    fBp2Gain.connect(fountainMod);
-    fountainMod.connect(this.fountainGain);
+    fBp2Gain.connect(fLp);
+    fLp.connect(fountainMod);
+    fountainMod.connect(fountainBedGain);
+    fountainBedGain.connect(this.fountainGain);
     this.fountainGain.connect(this.masterGain);
     fountainSrc.start();
     this.activeSources.push(fountainSrc);
 
-    // 2. 기포 채널 (잔잔한 수중 저역 앰비언스 + 절차적 기포 보글음)
+    // 2. 기포 채널 (저역 럼블을 배제한 가벼운 수중 공간감 + 수면 물방울 소리)
     this.bubbleAmbientGain = ctx.createGain();
     this.bubbleAmbientGain.gain.value = 0;
 
@@ -231,13 +298,13 @@ export class SoundEngine {
     bubbleSrc.buffer = this.noiseBuffer;
     bubbleSrc.loop = true;
 
-    const bLp = ctx.createBiquadFilter();
-    bLp.type = 'lowpass';
-    bLp.frequency.value = 310;
-    bLp.Q.value = 0.7;
+    const bFilter = ctx.createBiquadFilter();
+    bFilter.type = 'bandpass';
+    bFilter.frequency.value = 580;
+    bFilter.Q.value = 1.8;
 
-    bubbleSrc.connect(bLp);
-    bLp.connect(this.bubbleAmbientGain);
+    bubbleSrc.connect(bFilter);
+    bFilter.connect(this.bubbleAmbientGain);
     this.bubbleAmbientGain.connect(this.masterGain);
     bubbleSrc.start();
     this.activeSources.push(bubbleSrc);
@@ -325,7 +392,7 @@ export class SoundEngine {
     lp.type = 'lowpass';
     lp.frequency.setValueAtTime(860, now);
 
-    const peak = 0.036 * this.channels.bubbles;
+    const peak = 0.032 * this.channels.bubbles;
     gain.gain.setValueAtTime(0.0001, now);
     gain.gain.linearRampToValueAtTime(peak, now + 0.014);
     gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.11);
@@ -338,6 +405,49 @@ export class SoundEngine {
     osc.stop(now + 0.12);
   }
 
+  /**
+   * 분수 물방울이 수면에 떨어질 때 짧은 필터드 노이즈 잔물결 입자를 섞어 "졸졸졸" 질감을 더한다.
+   */
+  public playFountainTrickle(): void {
+    if (
+      !this.ctx ||
+      this.ctx.state !== 'running' ||
+      !this.fountainGain ||
+      !this.trickleNoiseBuffer ||
+      this.muted ||
+      this.channels.fountain <= 0.01
+    ) {
+      return;
+    }
+    const ctx = this.ctx;
+    const now = ctx.currentTime;
+    if (now < this.nextFountainTrickleTime) {
+      return;
+    }
+    this.nextFountainTrickleTime = now + 0.11 + Math.random() * 0.14;
+
+    const src = ctx.createBufferSource();
+    src.buffer = this.trickleNoiseBuffer;
+    const maxOffset = Math.max(0, this.trickleNoiseBuffer.duration - 0.08);
+    const offset = Math.random() * maxOffset;
+
+    const bp = ctx.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.frequency.setValueAtTime(1650 + Math.random() * 1750, now);
+    bp.Q.setValueAtTime(4.5, now);
+
+    const gain = ctx.createGain();
+    gain.gain.setValueAtTime(0.0001, now);
+    gain.gain.linearRampToValueAtTime(0.55, now + 0.008);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.042);
+
+    src.connect(bp);
+    bp.connect(gain);
+    gain.connect(this.fountainGain);
+
+    src.start(now, offset, 0.055);
+  }
+
   private applyGains(): void {
     if (!this.ctx) return;
     const now = this.ctx.currentTime;
@@ -347,14 +457,14 @@ export class SoundEngine {
     }
     if (this.fountainGain) {
       this.fountainGain.gain.setTargetAtTime(
-        this.channels.fountain * 0.15,
+        this.channels.fountain * 0.14,
         now,
         0.12
       );
     }
     if (this.bubbleAmbientGain) {
       this.bubbleAmbientGain.gain.setTargetAtTime(
-        this.channels.bubbles * 0.12,
+        this.channels.bubbles * 0.02,
         now,
         0.12
       );
@@ -395,6 +505,28 @@ export class SoundEngine {
     }
 
     // 루프 경계 크로스페이드 처리로 이음새 잡음 제거
+    const fadeLen = Math.min(2048, Math.floor(length * 0.05));
+    for (let i = 0; i < fadeLen; i++) {
+      const t = i / fadeLen;
+      const tailIdx = length - fadeLen + i;
+      data[i] = data[i] * t + data[tailIdx] * (1 - t);
+    }
+
+    return buffer;
+  }
+
+  /**
+   * 작은 물줄기("졸졸졸") 합성을 위한 부드러운 진폭의 화이트 노이즈 루프 버퍼를 생성한다.
+   */
+  private createWhiteNoiseBuffer(ctx: AudioContext, seconds: number): AudioBuffer {
+    const length = Math.max(1, Math.floor(ctx.sampleRate * seconds));
+    const buffer = ctx.createBuffer(1, length, ctx.sampleRate);
+    const data = buffer.getChannelData(0);
+
+    for (let i = 0; i < length; i++) {
+      data[i] = (Math.random() * 2 - 1) * 0.25;
+    }
+
     const fadeLen = Math.min(2048, Math.floor(length * 0.05));
     for (let i = 0; i < fadeLen; i++) {
       const t = i / fadeLen;

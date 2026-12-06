@@ -18,6 +18,7 @@ export const DEFAULT_SETTINGS: AquariumSettings = {
   volumeFountain: 0.45,
   volumeBubbles: 0.5,
   volumeRain: 0.55,
+  volumeTap: 0.35,
 };
 
 /**
@@ -72,6 +73,10 @@ export function loadSettings(): AquariumSettings {
         typeof p.volumeRain === 'number'
           ? clamp(p.volumeRain, 0, 1)
           : DEFAULT_SETTINGS.volumeRain,
+      volumeTap:
+        typeof p.volumeTap === 'number'
+          ? clamp(p.volumeTap, 0, 1)
+          : DEFAULT_SETTINGS.volumeTap,
     };
   } catch {
     return { ...DEFAULT_SETTINGS };
@@ -93,6 +98,7 @@ export function saveSettings(settings: AquariumSettings): void {
       volumeFountain: settings.volumeFountain,
       volumeBubbles: settings.volumeBubbles,
       volumeRain: settings.volumeRain,
+      volumeTap: settings.volumeTap,
     };
     window.localStorage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify(persisted));
   } catch {

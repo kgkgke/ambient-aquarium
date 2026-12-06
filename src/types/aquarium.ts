@@ -372,6 +372,7 @@ export interface AquariumSettings {
   volumeFountain: number;
   volumeBubbles: number;
   volumeRain: number;
+  volumeTap: number;
 }
 
 export interface EngineMetrics {
