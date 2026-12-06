@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type {
   AirPumpStyle,
   AquariumSettings,
@@ -6,20 +6,27 @@ import type {
   FishDensity,
   FoodType,
   FpsMode,
+  GeocodingResult,
   LightingMode,
   ResolvedLighting,
   ResolvedSeason,
   SeasonMode,
   WeatherMode,
+  WeatherPreviewMode,
 } from '../types/aquarium';
+import { searchCities } from '../services/weatherService';
 
 interface SettingsPanelProps {
   isOpen: boolean;
   settings: AquariumSettings;
   resolvedSeason: ResolvedSeason;
   resolvedLighting: ResolvedLighting;
+  weatherStatusText: string;
+  wakeLockActive: boolean;
   onClose: () => void;
   onUpdateSettings: (patch: Partial<AquariumSettings>) => void;
+  onUseGeolocation: () => void;
+  onSelectCity: (city: GeocodingResult) => void;
 }
 
 const AUTO_HIDE_MS = 5000;
@@ -40,32 +47,47 @@ const LIGHTING_LABELS: Record<ResolvedLighting, string> = {
 
 /**
  * 5초간 입력이 없으면 자동으로 닫히는 한국어 수조 설정 패널.
+ * 도시 검색창 입력 중에는 자동 닫힘 타이머를 일시 정지해 입력 편의를 보장한다.
  */
 export function SettingsPanel({
   isOpen,
   settings,
   resolvedSeason,
   resolvedLighting,
+  weatherStatusText,
+  wakeLockActive,
   onClose,
   onUpdateSettings,
+  onUseGeolocation,
+  onSelectCity,
 }: SettingsPanelProps) {
   const timerRef = useRef<number | null>(null);
+  const inputFocusedRef = useRef(false);
 
-  const resetAutoHideTimer = useCallback(() => {
+  const [cityQuery, setCityQuery] = useState('');
+  const [cityResults, setCityResults] = useState<GeocodingResult[]>([]);
+  const [searching, setSearching] = useState(false);
+  const [searchMessage, setSearchMessage] = useState<string | null>(null);
+
+  const clearAutoHideTimer = useCallback(() => {
     if (timerRef.current !== null) {
       window.clearTimeout(timerRef.current);
+      timerRef.current = null;
     }
+  }, []);
+
+  const resetAutoHideTimer = useCallback(() => {
+    clearAutoHideTimer();
+    if (inputFocusedRef.current) return;
     timerRef.current = window.setTimeout(() => {
       onClose();
     }, AUTO_HIDE_MS);
-  }, [onClose]);
+  }, [clearAutoHideTimer, onClose]);
 
   useEffect(() => {
     if (!isOpen) {
-      if (timerRef.current !== null) {
-        window.clearTimeout(timerRef.current);
-        timerRef.current = null;
-      }
+      clearAutoHideTimer();
+      inputFocusedRef.current = false;
       return;
     }
 
@@ -81,12 +103,34 @@ export function SettingsPanel({
 
     return () => {
       window.removeEventListener('keydown', handleKey);
-      if (timerRef.current !== null) {
-        window.clearTimeout(timerRef.current);
-        timerRef.current = null;
-      }
+      clearAutoHideTimer();
     };
-  }, [isOpen, onClose, resetAutoHideTimer]);
+  }, [isOpen, onClose, resetAutoHideTimer, clearAutoHideTimer]);
+
+  const handleCitySearch = async (e: React.FormEvent) => {
+    e.preventDefault();
+    resetAutoHideTimer();
+    const q = cityQuery.trim();
+    if (!q) {
+      setSearchMessage('도시 이름을 입력해 주세요.');
+      setCityResults([]);
+      return;
+    }
+    setSearching(true);
+    setSearchMessage(null);
+    try {
+      const results = await searchCities(q);
+      setCityResults(results);
+      if (results.length === 0) {
+        setSearchMessage('검색 결과가 없습니다.');
+      }
+    } catch {
+      setCityResults([]);
+      setSearchMessage('네트워크 오류로 도시를 검색할 수 없습니다.');
+    } finally {
+      setSearching(false);
+    }
+  };
 
   if (!isOpen) return null;
 
@@ -123,9 +167,16 @@ export function SettingsPanel({
   ];
 
   const weatherOptions: Array<{ value: WeatherMode; label: string }> = [
+    { value: 'auto', label: '일기예보 자동' },
     { value: 'clear', label: '맑음' },
     { value: 'rain', label: '비' },
     { value: 'snow', label: '눈' },
+  ];
+
+  const previewOptions: Array<{ value: WeatherPreviewMode; label: string }> = [
+    { value: 'none', label: '미리보기 꺼짐' },
+    { value: 'rain', label: '비 미리보기' },
+    { value: 'snow', label: '눈 미리보기' },
   ];
 
   const foodOptions: Array<{ value: FoodType; label: string }> = [
@@ -206,6 +257,26 @@ export function SettingsPanel({
         </section>
 
         <section className="settings-section">
+          <span className="settings-label">물고기 밀도</span>
+          <div className="segmented-group" role="group" aria-label="물고기 밀도 선택">
+            {densityOptions.map((opt) => (
+              <button
+                key={opt.value}
+                id={`density-${opt.value}`}
+                type="button"
+                className={`segmented-btn ${settings.density === opt.value ? 'is-selected' : ''}`}
+                onClick={() => {
+                  resetAutoHideTimer();
+                  onUpdateSettings({ density: opt.value });
+                }}
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
+        </section>
+
+        <section className="settings-section">
           <span className="settings-label">기포기 장식</span>
           <div className="segmented-group" role="group" aria-label="기포기 장식 선택">
             {airPumpOptions.map((opt) => (
@@ -273,7 +344,7 @@ export function SettingsPanel({
 
         <section className="settings-section">
           <span className="settings-label">날씨</span>
-          <div className="segmented-group" role="group" aria-label="날씨 선택">
+          <div className="segmented-group-wrap" role="group" aria-label="날씨 선택">
             {weatherOptions.map((opt) => (
               <button
                 key={opt.value}
@@ -288,6 +359,108 @@ export function SettingsPanel({
                 {opt.label}
               </button>
             ))}
+          </div>
+
+          <div id="weather-status-text" className="weather-status-box">
+            {weatherStatusText}
+          </div>
+
+          <form className="location-row" onSubmit={handleCitySearch}>
+            <button
+              id="use-geolocation-button"
+              type="button"
+              className="action-chip-btn"
+              onClick={() => {
+                resetAutoHideTimer();
+                onUseGeolocation();
+              }}
+            >
+              현재 위치
+            </button>
+            <input
+              id="city-search-input"
+              type="text"
+              className="city-search-input"
+              value={cityQuery}
+              placeholder="도시 검색 (예: 서울, 부산)"
+              onFocus={() => {
+                inputFocusedRef.current = true;
+                clearAutoHideTimer();
+              }}
+              onBlur={() => {
+                inputFocusedRef.current = false;
+                resetAutoHideTimer();
+              }}
+              onChange={(e) => {
+                setCityQuery(e.target.value);
+                clearAutoHideTimer();
+              }}
+            />
+            <button
+              id="city-search-submit"
+              type="submit"
+              className="action-chip-btn"
+              disabled={searching}
+            >
+              {searching ? '검색 중' : '검색'}
+            </button>
+          </form>
+
+          {searchMessage && (
+            <p className="settings-hint">{searchMessage}</p>
+          )}
+
+          {cityResults.length > 0 && (
+            <div className="city-results-list" role="listbox" aria-label="도시 검색 결과">
+              {cityResults.map((city) => (
+                <button
+                  key={city.id}
+                  type="button"
+                  className="city-result-item"
+                  onClick={() => {
+                    onSelectCity(city);
+                    setCityResults([]);
+                    setSearchMessage(null);
+                    resetAutoHideTimer();
+                  }}
+                >
+                  <span>{city.name}</span>
+                  <span className="city-result-sub">
+                    {[city.admin1, city.country].filter(Boolean).join(', ')}
+                  </span>
+                </button>
+              ))}
+            </div>
+          )}
+
+          <div className="segmented-group" role="group" aria-label="날씨 강제 미리보기">
+            {previewOptions.map((opt) => (
+              <button
+                key={opt.value}
+                id={`weather-preview-${opt.value}`}
+                type="button"
+                className={`segmented-btn ${settings.weatherPreview === opt.value ? 'is-selected' : ''}`}
+                onClick={() => {
+                  resetAutoHideTimer();
+                  onUpdateSettings({ weatherPreview: opt.value });
+                }}
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
+
+          <div className="attribution-row">
+            <a
+              id="open-meteo-attribution"
+              className="attribution-link"
+              href="https://open-meteo.com/"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              Weather data by Open-Meteo.com
+            </a>
+            <span>CC BY 4.0 · 비상업적 용도</span>
           </div>
         </section>
 
@@ -333,27 +506,23 @@ export function SettingsPanel({
         </section>
 
         <section className="settings-section">
-          <span className="settings-label">물고기 밀도</span>
-          <div className="segmented-group" role="group" aria-label="물고기 밀도 선택">
-            {densityOptions.map((opt) => (
-              <button
-                key={opt.value}
-                id={`density-${opt.value}`}
-                type="button"
-                className={`segmented-btn ${settings.density === opt.value ? 'is-selected' : ''}`}
-                onClick={() => {
-                  resetAutoHideTimer();
-                  onUpdateSettings({ density: opt.value });
-                }}
-              >
-                {opt.label}
-              </button>
-            ))}
+          <div className="settings-section-row">
+            <span className="settings-label">성능 및 사운드</span>
+            <button
+              id="sound-mute-toggle"
+              type="button"
+              className={`toggle-pill ${!settings.soundMuted ? 'is-on' : ''}`}
+              aria-pressed={!settings.soundMuted}
+              onClick={() => {
+                resetAutoHideTimer();
+                onUpdateSettings({ soundMuted: !settings.soundMuted });
+              }}
+            >
+              <span className="toggle-dot" aria-hidden="true" />
+              <span>{settings.soundMuted ? '음소거' : '소리 켜짐'}</span>
+            </button>
           </div>
-        </section>
 
-        <section className="settings-section">
-          <span className="settings-label">프레임 속도</span>
           <div className="segmented-group" role="group" aria-label="프레임 속도 선택">
             {fpsOptions.map((opt) => (
               <button
@@ -369,6 +538,63 @@ export function SettingsPanel({
                 {opt.label}
               </button>
             ))}
+          </div>
+
+          <div className="slider-list">
+            <label className="slider-row" htmlFor="volume-fountain">
+              <span>분수</span>
+              <input
+                id="volume-fountain"
+                type="range"
+                min={0}
+                max={100}
+                value={Math.round(settings.volumeFountain * 100)}
+                className="volume-slider"
+                onChange={(e) => {
+                  resetAutoHideTimer();
+                  onUpdateSettings({ volumeFountain: Number(e.target.value) / 100 });
+                }}
+              />
+              <span className="slider-value">{Math.round(settings.volumeFountain * 100)}%</span>
+            </label>
+
+            <label className="slider-row" htmlFor="volume-bubbles">
+              <span>기포</span>
+              <input
+                id="volume-bubbles"
+                type="range"
+                min={0}
+                max={100}
+                value={Math.round(settings.volumeBubbles * 100)}
+                className="volume-slider"
+                onChange={(e) => {
+                  resetAutoHideTimer();
+                  onUpdateSettings({ volumeBubbles: Number(e.target.value) / 100 });
+                }}
+              />
+              <span className="slider-value">{Math.round(settings.volumeBubbles * 100)}%</span>
+            </label>
+
+            <label className="slider-row" htmlFor="volume-rain">
+              <span>빗소리</span>
+              <input
+                id="volume-rain"
+                type="range"
+                min={0}
+                max={100}
+                value={Math.round(settings.volumeRain * 100)}
+                className="volume-slider"
+                onChange={(e) => {
+                  resetAutoHideTimer();
+                  onUpdateSettings({ volumeRain: Number(e.target.value) / 100 });
+                }}
+              />
+              <span className="slider-value">{Math.round(settings.volumeRain * 100)}%</span>
+            </label>
+          </div>
+
+          <div id="wake-lock-status" className="wake-lock-badge">
+            {wakeLockActive ? '화면 꺼짐 방지: 켜짐' : '화면 꺼짐 방지: 꺼짐'}
           </div>
         </section>
 

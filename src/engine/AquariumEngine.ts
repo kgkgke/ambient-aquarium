@@ -10,22 +10,26 @@ import {
   createInitialDecor,
   updateDecorLayout,
 } from './layoutSystem';
+import { PixelShiftController } from './pixelShift';
 import { PlantSystem } from './plantSystem';
 import { WeatherSystem } from './weatherSystem';
 import type {
   AirPumpStyle,
   AquariumSettings,
   DecorPiece,
+  EffectiveWeather,
   EngineMetrics,
   FishDensity,
   LightingMode,
+  PixelShiftOffset,
   SeasonMode,
   WeatherMode,
+  WeatherPreviewMode,
   WorldBounds,
 } from '../types/aquarium';
 
 /**
- * 아쿠아리움의 모든 물리, 생물 AI, 먹이, 기포기, 분수, 계절·조명·날씨 상태를 소유하는 핵심 엔진.
+ * 아쿠아리움의 모든 물리, 생물 AI, 먹이, 기포기, 분수, 계절·조명·날씨 및 픽셀 시프트 상태를 소유하는 핵심 엔진.
  * 렌더러와 완전히 분리되어 아트 스타일 전환이나 리사이즈 시에도 상태가 보존된다.
  */
 export class AquariumEngine {
@@ -40,6 +44,7 @@ export class AquariumEngine {
   public readonly fountain = new FountainSystem();
   public readonly ambience: AmbienceSystem;
   public readonly weather = new WeatherSystem();
+  public readonly pixelShift = new PixelShiftController();
 
   public simTime = 0;
   public lastClampedDt = 0;
@@ -56,7 +61,8 @@ export class AquariumEngine {
       initialSettings.seasonMode ?? 'auto',
       initialSettings.lightingMode ?? 'auto'
     );
-    this.weather.setMode(initialSettings.weatherMode ?? 'clear');
+    this.weather.setMode(initialSettings.weatherMode ?? 'auto');
+    this.weather.setPreviewMode(initialSettings.weatherPreview ?? 'none');
 
     this.plants.init(this.bounds);
     this.fish.init(this.bounds, initialSettings.density ?? 'normal');
@@ -73,6 +79,7 @@ export class AquariumEngine {
     this.lastClampedDt = dt;
     this.simTime += dt;
 
+    this.pixelShift.update(dt);
     this.ambience.update(dt);
     this.airPump.update(dt, this.fluid);
     this.fountain.update(dt, this.bounds, this.fluid);
@@ -130,8 +137,28 @@ export class AquariumEngine {
     this.ambience.setLightingMode(mode);
   }
 
+  public setSunTimes(sunriseMin: number, sunsetMin: number): void {
+    this.ambience.setSunTimes(sunriseMin, sunsetMin);
+  }
+
   public setWeatherMode(mode: WeatherMode): void {
     this.weather.setMode(mode);
+  }
+
+  public setForecastWeather(weather: EffectiveWeather): void {
+    this.weather.setForecastWeather(weather);
+  }
+
+  public setWeatherPreview(preview: WeatherPreviewMode): void {
+    this.weather.setPreviewMode(preview);
+  }
+
+  public getEffectiveWeather(): EffectiveWeather {
+    return this.weather.getEffectiveWeather();
+  }
+
+  public getPixelShift(): PixelShiftOffset {
+    return this.pixelShift.getOffset();
   }
 
   public handleGlassTap(x: number, y: number): void {
@@ -172,7 +199,9 @@ export class AquariumEngine {
       floatingPlantCount: this.plants.floatingPlants.length,
       resolvedSeason: this.ambience.resolvedSeason,
       resolvedLighting: this.ambience.resolvedLighting,
+      effectiveWeather: this.weather.getEffectiveWeather(),
       nightFactor: Number(this.ambience.visuals.nightFactor.toFixed(2)),
+      pixelShift: this.pixelShift.getOffset(),
       lastClampedDt: this.lastClampedDt,
       simTime: this.simTime,
     };

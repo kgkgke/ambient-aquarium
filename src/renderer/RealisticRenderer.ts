@@ -24,6 +24,10 @@ export class RealisticRenderer implements AquariumRenderer {
     this.caches.ensureBuilt(engine.bounds, engine.ambience.palette);
   }
 
+  public getCacheRebuildCount(): number {
+    return this.caches.rebuildCount;
+  }
+
   public dispose(): void {
     this.caches.dispose();
   }
@@ -36,6 +40,7 @@ export class RealisticRenderer implements AquariumRenderer {
     const bounds = engine.bounds;
     const palette = engine.ambience.palette;
     const visuals = engine.ambience.visuals;
+    const shift = engine.getPixelShift();
 
     this.caches.ensureBuilt(bounds, palette);
 
@@ -48,8 +53,8 @@ export class RealisticRenderer implements AquariumRenderer {
     // 1. 캐시된 수중 배경
     ctx.drawImage(this.caches.backdropCanvas, 0, 0, w, h);
 
-    // 2. 상단 공기층 (시간대 조명에 따라 부드럽게 색온도 변화)
-    this.drawAirGap(ctx, engine);
+    // 2. 상단 공기층 (시간대 조명에 따라 부드럽게 색온도 변화 + 픽셀 시프트)
+    this.drawAirGap(ctx, engine, shift.y);
 
     // 3. 야간 무드등 달빛 기둥
     if (visuals.moonAlpha > 0.02) {
@@ -75,31 +80,31 @@ export class RealisticRenderer implements AquariumRenderer {
     // 7. 후경 바닥 수초 (계절 팔레트 반영)
     for (const plant of engine.plants.rootedPlants) {
       if (plant.layer === 'back') {
-        this.drawRootedPlant(ctx, plant, engine, palette);
+        this.drawRootedPlant(ctx, plant, engine, palette, shift.x, shift.y);
       }
     }
 
-    // 8. 유목 및 강돌 장식
+    // 8. 유목 및 강돌 장식 (픽셀 시프트)
     for (const piece of engine.decor) {
-      this.drawDecor(ctx, piece);
+      this.drawDecor(ctx, piece, shift.x, shift.y);
     }
 
-    // 9. 캐시된 모래/자갈 바닥
+    // 9. 캐시된 모래/자갈 바닥 (픽셀 시프트)
     ctx.drawImage(
       this.caches.substrateCanvas,
-      0,
-      this.caches.substrateOffsetY,
-      w,
+      -4 + shift.x,
+      this.caches.substrateOffsetY + shift.y,
+      w + 8,
       this.caches.substrateHeight
     );
 
-    // 10. 기포기 장식 (미니어처 조개 / 미니어처 집)
-    this.drawAirPump(ctx, engine, time);
+    // 10. 기포기 장식 (미니어처 조개 / 미니어처 집, 픽셀 시프트)
+    this.drawAirPump(ctx, engine, shift.x, shift.y);
 
     // 11. 전경 바닥 수초
     for (const plant of engine.plants.rootedPlants) {
       if (plant.layer === 'front') {
-        this.drawRootedPlant(ctx, plant, engine, palette);
+        this.drawRootedPlant(ctx, plant, engine, palette, shift.x, shift.y);
       }
     }
 
@@ -148,14 +153,14 @@ export class RealisticRenderer implements AquariumRenderer {
       this.drawFloatingPlant(ctx, fp, time, palette, visuals.nightFactor);
     }
 
-    // 21. 상단 소형 분수 (노즐 + 공기층 포물선 물줄기)
-    this.drawFountain(ctx, engine);
+    // 21. 상단 소형 분수 (노즐 픽셀 시프트 + 공기층 포물선 물줄기)
+    this.drawFountain(ctx, engine, shift.x, shift.y);
 
     // 22. 공기층 내 빗줄기
     this.drawRainDrops(ctx, engine);
 
-    // 23. 수면선 및 메니스커스 반사광
-    this.drawWaterSurface(ctx, engine, time);
+    // 23. 수면선 및 메니스커스 반사광 (픽셀 시프트)
+    this.drawWaterSurface(ctx, engine, time, shift.y);
 
     // 24. 유리 두드리기 동심원 파문
     this.drawRipples(ctx, engine);
@@ -172,7 +177,11 @@ export class RealisticRenderer implements AquariumRenderer {
     ctx.restore();
   }
 
-  private drawAirGap(ctx: CanvasRenderingContext2D, engine: AquariumEngine): void {
+  private drawAirGap(
+    ctx: CanvasRenderingContext2D,
+    engine: AquariumEngine,
+    shiftY: number
+  ): void {
     const { width, waterSurfaceY } = engine.bounds;
     const heights = engine.fluid.surfaceHeights;
     const visuals = engine.ambience.visuals;
@@ -183,7 +192,7 @@ export class RealisticRenderer implements AquariumRenderer {
     ctx.lineTo(width, 0);
     for (let i = heights.length - 1; i >= 0; i--) {
       const x = (i / (heights.length - 1)) * width;
-      ctx.lineTo(x, waterSurfaceY + heights[i]);
+      ctx.lineTo(x, waterSurfaceY + heights[i] + shiftY);
     }
     ctx.closePath();
 
@@ -257,9 +266,14 @@ export class RealisticRenderer implements AquariumRenderer {
     ctx.restore();
   }
 
-  private drawDecor(ctx: CanvasRenderingContext2D, piece: DecorPiece): void {
+  private drawDecor(
+    ctx: CanvasRenderingContext2D,
+    piece: DecorPiece,
+    shiftX: number,
+    shiftY: number
+  ): void {
     ctx.save();
-    ctx.translate(piece.x, piece.y);
+    ctx.translate(piece.x + shiftX, piece.y + shiftY);
 
     if (piece.kind === 'driftwood') {
       ctx.rotate(piece.rotation);
@@ -328,13 +342,14 @@ export class RealisticRenderer implements AquariumRenderer {
   private drawAirPump(
     ctx: CanvasRenderingContext2D,
     engine: AquariumEngine,
-    _time: number
+    shiftX: number,
+    shiftY: number
   ): void {
     const pump = engine.airPump.state;
     const houseGlow = Math.max(0.2, engine.ambience.visuals.houseGlowAlpha);
 
     ctx.save();
-    ctx.translate(pump.x, pump.y);
+    ctx.translate(pump.x + shiftX, pump.y + shiftY);
     const w = pump.width;
     const h = pump.height;
 
@@ -465,7 +480,9 @@ export class RealisticRenderer implements AquariumRenderer {
     ctx: CanvasRenderingContext2D,
     plant: RootedPlant,
     engine: AquariumEngine,
-    palette: SeasonPalette
+    palette: SeasonPalette,
+    shiftX: number,
+    shiftY: number
   ): void {
     const waterDepth = Math.max(120, engine.bounds.substrateBaseY - engine.bounds.waterSurfaceY);
     const maxHeight = waterDepth * plant.heightRatio;
@@ -477,12 +494,10 @@ export class RealisticRenderer implements AquariumRenderer {
     for (const blade of plant.blades) {
       const bladeHeight = maxHeight * blade.lengthRatio;
       const segLen = bladeHeight / blade.segmentCount;
-      const points: Array<{ x: number; y: number }> = [
-        { x: plant.x + blade.offsetX, y: plant.baseY },
-      ];
+      let cx = plant.x + blade.offsetX + shiftX;
+      let cy = plant.baseY + shiftY;
+      const points: Array<{ x: number; y: number }> = [{ x: cx, y: cy }];
 
-      let cx = plant.x + blade.offsetX;
-      let cy = plant.baseY;
       let accumAngle = 0;
 
       for (let s = 0; s < blade.segmentCount; s++) {
@@ -799,20 +814,25 @@ export class RealisticRenderer implements AquariumRenderer {
     ctx.restore();
   }
 
-  private drawFountain(ctx: CanvasRenderingContext2D, engine: AquariumEngine): void {
+  private drawFountain(
+    ctx: CanvasRenderingContext2D,
+    engine: AquariumEngine,
+    shiftX: number,
+    shiftY: number
+  ): void {
     const f = engine.fountain.state;
     const nightDim = 1 - engine.ambience.visuals.nightFactor * 0.45;
 
     ctx.save();
     ctx.globalAlpha = nightDim;
 
-    // 수면 위 작은 분수 노즐
+    // 수면 위 작은 분수 노즐 (정적 요소 픽셀 시프트)
     ctx.fillStyle = '#5f6f73';
     ctx.beginPath();
-    ctx.roundRect(f.x - 5, f.nozzleY - 5, 10, 9, 2);
+    ctx.roundRect(f.x + shiftX - 5, f.nozzleY + shiftY - 5, 10, 9, 2);
     ctx.fill();
     ctx.fillStyle = '#8aa1a6';
-    ctx.fillRect(f.x - 2.5, f.nozzleY - 7, 5, 3);
+    ctx.fillRect(f.x + shiftX - 2.5, f.nozzleY + shiftY - 7, 5, 3);
 
     // 공기층 포물선 물방울 및 물보라
     for (const d of f.droplets) {
@@ -886,7 +906,8 @@ export class RealisticRenderer implements AquariumRenderer {
   private drawWaterSurface(
     ctx: CanvasRenderingContext2D,
     engine: AquariumEngine,
-    time: number
+    time: number,
+    shiftY: number
   ): void {
     const { width, waterSurfaceY } = engine.bounds;
     const heights = engine.fluid.surfaceHeights;
@@ -897,15 +918,15 @@ export class RealisticRenderer implements AquariumRenderer {
     ctx.beginPath();
     for (let i = 0; i < count; i++) {
       const x = (i / (count - 1)) * width;
-      const y = waterSurfaceY + heights[i];
+      const y = waterSurfaceY + heights[i] + shiftY;
       if (i === 0) ctx.moveTo(x, y);
       else ctx.lineTo(x, y);
     }
-    ctx.lineTo(width, waterSurfaceY + 18);
-    ctx.lineTo(0, waterSurfaceY + 18);
+    ctx.lineTo(width, waterSurfaceY + 18 + shiftY);
+    ctx.lineTo(0, waterSurfaceY + 18 + shiftY);
     ctx.closePath();
 
-    const surfaceGrad = ctx.createLinearGradient(0, waterSurfaceY - 4, 0, waterSurfaceY + 18);
+    const surfaceGrad = ctx.createLinearGradient(0, waterSurfaceY - 4 + shiftY, 0, waterSurfaceY + 18 + shiftY);
     surfaceGrad.addColorStop(0, `rgba(174, 240, 245, ${0.24 - nightFactor * 0.12})`);
     surfaceGrad.addColorStop(1, 'rgba(30, 118, 140, 0)');
     ctx.fillStyle = surfaceGrad;
@@ -914,7 +935,7 @@ export class RealisticRenderer implements AquariumRenderer {
     ctx.beginPath();
     for (let i = 0; i < count; i++) {
       const x = (i / (count - 1)) * width;
-      const y = waterSurfaceY + heights[i];
+      const y = waterSurfaceY + heights[i] + shiftY;
       if (i === 0) ctx.moveTo(x, y);
       else ctx.lineTo(x, y);
     }

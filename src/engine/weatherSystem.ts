@@ -2,11 +2,13 @@ import { clamp, createSeededRng } from './math';
 import { getSubstrateY } from './layoutSystem';
 import type { FluidSystem } from './fluidSystem';
 import type {
+  EffectiveWeather,
   RainDrop,
   RainTrail,
   RootedPlant,
   Snowflake,
   WeatherMode,
+  WeatherPreviewMode,
   WorldBounds,
 } from '../types/aquarium';
 
@@ -18,7 +20,10 @@ const MAX_SNOWFLAKES = 90;
  * 수조 내부 비(수면 파문 + 수중 확산 흔적)와 스노우볼 스타일 눈(가라앉음 + 안착 후 녹아내림)을 시뮬레이션한다.
  */
 export class WeatherSystem {
-  public mode: WeatherMode = 'clear';
+  public mode: WeatherMode = 'auto';
+  public forecastWeather: EffectiveWeather = 'clear';
+  public previewMode: WeatherPreviewMode = 'none';
+
   public readonly rainDrops: RainDrop[] = [];
   public readonly rainTrails: RainTrail[] = [];
   public readonly snowflakes: Snowflake[] = [];
@@ -28,6 +33,20 @@ export class WeatherSystem {
 
   public setMode(mode: WeatherMode): void {
     this.mode = mode;
+  }
+
+  public setForecastWeather(weather: EffectiveWeather): void {
+    this.forecastWeather = weather;
+  }
+
+  public setPreviewMode(preview: WeatherPreviewMode): void {
+    this.previewMode = preview;
+  }
+
+  public getEffectiveWeather(): EffectiveWeather {
+    if (this.previewMode !== 'none') return this.previewMode;
+    if (this.mode === 'auto') return this.forecastWeather;
+    return this.mode;
   }
 
   public getParticleCount(): number {
@@ -58,9 +77,10 @@ export class WeatherSystem {
     plants: RootedPlant[]
   ): void {
     this.rainRippleCooldown = Math.max(0, this.rainRippleCooldown - dt);
+    const activeWeather = this.getEffectiveWeather();
 
     // 1. 빗방울 생성 및 수면 충돌 처리
-    if (this.mode === 'rain') {
+    if (activeWeather === 'rain') {
       const targetDrops = clamp(Math.round(bounds.width / 14), 48, MAX_RAIN_DROPS);
       let spawns = 0;
       while (this.rainDrops.length < targetDrops && spawns < 5) {
@@ -125,7 +145,7 @@ export class WeatherSystem {
     }
 
     // 2. 눈송이(스노우볼 스타일) 생성 및 가라앉기/안착/녹기 처리
-    if (this.mode === 'snow') {
+    if (activeWeather === 'snow') {
       const targetFlakes = clamp(Math.round(bounds.width / 15), 45, MAX_SNOWFLAKES);
       let spawns = 0;
       while (this.snowflakes.length < targetFlakes && spawns < 2) {

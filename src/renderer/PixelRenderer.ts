@@ -47,10 +47,13 @@ export class PixelRenderer implements AquariumRenderer {
   private readonly lowResCanvas: HTMLCanvasElement;
   private readonly lowResCtx: CanvasRenderingContext2D;
   private readonly backdropCanvas: HTMLCanvasElement;
+  private readonly sandCanvas: HTMLCanvasElement;
 
+  private sandOffsetPx = 0;
   private cachedLowW = 0;
   private cachedLowH = 0;
   private cachedSeason: ResolvedSeason | null = null;
+  private cacheRebuildCount = 0;
   private currentGrid: PixelGridSpec = { scale: 1, lowResW: 320, lowResH: 240 };
 
   constructor() {
@@ -62,6 +65,7 @@ export class PixelRenderer implements AquariumRenderer {
     this.lowResCtx = ctx;
     this.lowResCtx.imageSmoothingEnabled = false;
     this.backdropCanvas = document.createElement('canvas');
+    this.sandCanvas = document.createElement('canvas');
   }
 
   public getGridSpec(): PixelGridSpec {
@@ -72,12 +76,17 @@ export class PixelRenderer implements AquariumRenderer {
     this.ensureBackdrop(engine.bounds, engine.ambience.palette);
   }
 
+  public getCacheRebuildCount(): number {
+    return this.cacheRebuildCount;
+  }
+
   public dispose(): void {
     this.cachedLowW = 0;
     this.cachedLowH = 0;
     this.cachedSeason = null;
     this.lowResCanvas.width = 0;
     this.backdropCanvas.width = 0;
+    this.sandCanvas.width = 0;
   }
 
   public render(
@@ -89,6 +98,9 @@ export class PixelRenderer implements AquariumRenderer {
     const palette = engine.ambience.palette;
     const visuals = engine.ambience.visuals;
     const grid = this.ensureBackdrop(bounds, palette);
+    const rawShift = engine.getPixelShift();
+    const psx = rawShift.x === 0 ? 0 : Math.sign(rawShift.x);
+    const psy = rawShift.y === 0 ? 0 : Math.sign(rawShift.y);
 
     const pctx = this.lowResCtx;
     const toPx = bounds.dpr / grid.scale;
@@ -97,10 +109,10 @@ export class PixelRenderer implements AquariumRenderer {
 
     pctx.imageSmoothingEnabled = false;
 
-    // 1. 디더링 수중 배경 & 픽셀 모래 바닥 캐시 복사
+    // 1. 디더링 수중 배경 캐시 복사
     pctx.drawImage(this.backdropCanvas, 0, 0);
 
-    // 2. 상단 공기층 채색 (수면 파동선 위쪽까지만 정확히 채색)
+    // 2. 상단 공기층 채색 (수면 파동선 위쪽까지만 정확히 채색 + 픽셀 시프트)
     const airTopH = Math.max(1, Math.round(surfacePxY * 0.55));
     pctx.fillStyle = rgbString(visuals.airTopRgb, 1);
     pctx.fillRect(0, 0, grid.lowResW, airTopH);
@@ -111,7 +123,7 @@ export class PixelRenderer implements AquariumRenderer {
         heights.length - 1,
         Math.floor((x / grid.lowResW) * (heights.length - 1))
       );
-      const waveY = px(bounds.waterSurfaceY + heights[idx]);
+      const waveY = px(bounds.waterSurfaceY + heights[idx]) + psy;
       if (waveY > airTopH) {
         pctx.fillRect(x, airTopH, 1, waveY - airTopH);
       }
@@ -161,25 +173,28 @@ export class PixelRenderer implements AquariumRenderer {
       pctx.fillRect(px(t.x), px(t.y), 1, 2);
     }
 
-    // 6. 픽셀 유목 & 강돌
-    this.drawPixelDecor(pctx, engine, px);
+    // 6. 픽셀 유목 & 강돌 (픽셀 시프트)
+    this.drawPixelDecor(pctx, engine, px, psx, psy);
 
-    // 7. 픽셀 바닥 수초 (후경)
-    this.drawPixelPlants(pctx, engine, px, 'back');
+    // 7. 픽셀 바닥 수초 (후경, 픽셀 시프트)
+    this.drawPixelPlants(pctx, engine, px, 'back', psx, psy);
 
-    // 8. 픽셀 기포기 장식 (미니어처 조개 / 미니어처 집)
-    this.drawPixelAirPump(pctx, engine, px);
+    // 8. 픽셀 모래 바닥 캐시 (픽셀 시프트)
+    pctx.drawImage(this.sandCanvas, -2 + psx, this.sandOffsetPx + psy);
 
-    // 9. 픽셀 바닥 수초 (전경)
-    this.drawPixelPlants(pctx, engine, px, 'front');
+    // 9. 픽셀 기포기 장식 (미니어처 조개 / 미니어처 집, 픽셀 시프트)
+    this.drawPixelAirPump(pctx, engine, px, psx, psy);
 
-    // 10. 야간 배경 휘도 저감
+    // 10. 픽셀 바닥 수초 (전경, 픽셀 시프트)
+    this.drawPixelPlants(pctx, engine, px, 'front', psx, psy);
+
+    // 11. 야간 배경 휘도 저감
     if (visuals.luminanceDimAlpha > 0.01) {
       pctx.fillStyle = `rgba(3, 10, 18, ${(visuals.luminanceDimAlpha * 0.72).toFixed(2)})`;
       pctx.fillRect(0, surfacePxY, grid.lowResW, grid.lowResH - surfacePxY);
     }
 
-    // 11. 픽셀 청소 생물 & 관상어 4종
+    // 12. 픽셀 청소 생물 & 관상어 4종
     for (const c of engine.cleaners.cleaners) {
       if (c.zone !== 'glass') this.drawPixelCleaner(pctx, c, px);
     }
@@ -264,10 +279,10 @@ export class PixelRenderer implements AquariumRenderer {
       }
     }
 
-    // 17. 픽셀 상단 분수
+    // 17. 픽셀 상단 분수 (노즐 픽셀 시프트)
     const f = engine.fountain.state;
     pctx.fillStyle = '#6c7c80';
-    pctx.fillRect(px(f.x) - 2, surfacePxY - 2, 4, 3);
+    pctx.fillRect(px(f.x) + psx - 2, surfacePxY + psy - 2, 4, 3);
     for (const d of f.droplets) {
       pctx.fillStyle = d.isSplash ? '#dcf8ff' : '#9ee5f6';
       pctx.fillRect(px(d.x), px(d.y), 1, 1);
@@ -281,14 +296,14 @@ export class PixelRenderer implements AquariumRenderer {
       this.drawPixelLine(pctx, rx, ry, rx + 1, ry - 4);
     }
 
-    // 19. 픽셀 수면선 및 파문
+    // 19. 픽셀 수면선 및 파문 (픽셀 시프트)
     pctx.fillStyle = visuals.nightFactor > 0.5 ? '#5b8a98' : '#9adbe6';
     for (let x = 0; x < grid.lowResW; x++) {
       const idx = Math.min(
         heights.length - 1,
         Math.floor((x / grid.lowResW) * (heights.length - 1))
       );
-      const wy = px(bounds.waterSurfaceY + heights[idx]);
+      const wy = px(bounds.waterSurfaceY + heights[idx]) + psy;
       pctx.fillRect(x, wy, 1, 1);
     }
 
@@ -343,7 +358,8 @@ export class PixelRenderer implements AquariumRenderer {
       this.cachedLowW === grid.lowResW &&
       this.cachedLowH === grid.lowResH &&
       this.cachedSeason === palette.id &&
-      this.backdropCanvas.width > 0
+      this.backdropCanvas.width > 0 &&
+      this.sandCanvas.width > 0
     ) {
       return grid;
     }
@@ -351,6 +367,7 @@ export class PixelRenderer implements AquariumRenderer {
     this.cachedLowW = grid.lowResW;
     this.cachedLowH = grid.lowResH;
     this.cachedSeason = palette.id;
+    this.cacheRebuildCount += 1;
 
     this.lowResCanvas.width = grid.lowResW;
     this.lowResCanvas.height = grid.lowResH;
@@ -380,18 +397,28 @@ export class PixelRenderer implements AquariumRenderer {
       }
     }
 
-    // 픽셀 모래 바닥 및 알갱이
-    const rng = createSeededRng(41129);
-    for (let x = 0; x < grid.lowResW; x++) {
-      const worldX = x / toPx;
-      const sandY = Math.round(getSubstrateY(worldX, bounds) * toPx);
-      bctx.fillStyle = sandBands[0];
-      bctx.fillRect(x, sandY, 1, 2);
-      for (let y = sandY + 2; y < grid.lowResH; y++) {
-        const depth = (y - sandY) / Math.max(1, grid.lowResH - sandY);
-        const band = depth < 0.35 ? sandBands[1] : sandBands[2];
-        bctx.fillStyle = rng() < 0.14 ? sandBands[0] : band;
-        bctx.fillRect(x, y, 1, 1);
+    // 픽셀 모래 바닥 별도 캐시 생성 (픽셀 시프트 시 틈이 없도록 좌우/하단 여유 확보)
+    const minSandPx = Math.max(
+      0,
+      Math.floor(getSubstrateY(bounds.width * 0.5, bounds) * toPx - 14)
+    );
+    this.sandOffsetPx = minSandPx;
+    this.sandCanvas.width = grid.lowResW + 4;
+    this.sandCanvas.height = Math.max(4, grid.lowResH - minSandPx + 4);
+    const sctx = this.sandCanvas.getContext('2d');
+    if (sctx) {
+      const rng = createSeededRng(41129);
+      for (let x = 0; x < grid.lowResW + 4; x++) {
+        const worldX = clamp((x - 2) / toPx, 0, bounds.width);
+        const sandY = Math.round(getSubstrateY(worldX, bounds) * toPx) - minSandPx;
+        sctx.fillStyle = sandBands[0];
+        sctx.fillRect(x, sandY, 1, 2);
+        for (let y = sandY + 2; y < this.sandCanvas.height; y++) {
+          const depth = (y - sandY) / Math.max(1, this.sandCanvas.height - sandY);
+          const band = depth < 0.35 ? sandBands[1] : sandBands[2];
+          sctx.fillStyle = rng() < 0.14 ? sandBands[0] : band;
+          sctx.fillRect(x, y, 1, 1);
+        }
       }
     }
 
@@ -401,11 +428,13 @@ export class PixelRenderer implements AquariumRenderer {
   private drawPixelDecor(
     pctx: CanvasRenderingContext2D,
     engine: AquariumEngine,
-    px: (v: number) => number
+    px: (v: number) => number,
+    psx: number,
+    psy: number
   ): void {
     for (const d of engine.decor) {
-      const cx = px(d.x);
-      const cy = px(d.y);
+      const cx = px(d.x) + psx;
+      const cy = px(d.y) + psy;
       const w = Math.max(6, px(d.width));
       const h = Math.max(4, px(d.height));
 
@@ -431,7 +460,9 @@ export class PixelRenderer implements AquariumRenderer {
     pctx: CanvasRenderingContext2D,
     engine: AquariumEngine,
     px: (v: number) => number,
-    layer: 'back' | 'front'
+    layer: 'back' | 'front',
+    psx: number,
+    psy: number
   ): void {
     const palette = engine.ambience.palette;
     const [darkC, midC, lightC] = palette.pixelPalette.plantColors;
@@ -472,10 +503,10 @@ export class PixelRenderer implements AquariumRenderer {
               : plant.kind === 'vallisneria'
                 ? 1
                 : 1;
-          this.drawPixelLine(pctx, px(prevX), px(prevY), px(cx), px(cy), thickness);
+          this.drawPixelLine(pctx, px(prevX) + psx, px(prevY) + psy, px(cx) + psx, px(cy) + psy, thickness);
 
           if (plant.kind === 'rotala' && s > 0) {
-            pctx.fillRect(px(cx) - 2, px(cy), 5, 1);
+            pctx.fillRect(px(cx) + psx - 2, px(cy) + psy, 5, 1);
           }
         }
       }
@@ -485,11 +516,13 @@ export class PixelRenderer implements AquariumRenderer {
   private drawPixelAirPump(
     pctx: CanvasRenderingContext2D,
     engine: AquariumEngine,
-    px: (v: number) => number
+    px: (v: number) => number,
+    psx: number,
+    psy: number
   ): void {
     const pump = engine.airPump.state;
-    const cx = px(pump.x);
-    const cy = px(pump.y);
+    const cx = px(pump.x) + psx;
+    const cy = px(pump.y) + psy;
     const w = Math.max(12, px(pump.width));
     const h = Math.max(9, px(pump.height));
 

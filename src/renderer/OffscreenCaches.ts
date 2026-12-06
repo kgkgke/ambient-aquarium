@@ -20,6 +20,7 @@ export class OffscreenCaches {
   public substrateOffsetY = 0;
   public substrateHeight = 1;
   public causticsHeight = 120;
+  public rebuildCount = 0;
 
   private cachedWidth = 0;
   private cachedHeight = 0;
@@ -65,6 +66,7 @@ export class OffscreenCaches {
     this.cachedHeight = h;
     this.cachedDpr = bounds.dpr;
     this.cachedSeason = palette.id;
+    this.rebuildCount += 1;
 
     this.buildBackdrop(bounds, palette);
     this.buildGodRays(bounds, palette);
@@ -393,37 +395,37 @@ export class OffscreenCaches {
       0,
       Math.floor(bounds.substrateBaseY - Math.max(48, bounds.height * 0.08))
     );
-    const subH = Math.max(1, h - offsetY);
+    const subH = Math.max(1, h - offsetY + 6);
 
     this.substrateOffsetY = offsetY;
     this.substrateHeight = subH;
-    this.substrateCanvas.width = w;
+    this.substrateCanvas.width = w + 8;
     this.substrateCanvas.height = subH;
     const ctx = this.substrateCanvas.getContext('2d');
     if (!ctx) return;
 
     ctx.save();
-    ctx.translate(0, -offsetY);
+    ctx.translate(4, -offsetY);
 
     ctx.beginPath();
-    ctx.moveTo(0, h);
-    for (let x = 0; x <= w; x += 8) {
+    ctx.moveTo(-4, h + 6);
+    for (let x = -4; x <= w + 4; x += 8) {
       const y = getSubstrateY(x, bounds) - 8 - Math.sin(x * 0.015 + 1.2) * 3;
       ctx.lineTo(x, y);
     }
-    ctx.lineTo(w, h);
+    ctx.lineTo(w + 4, h + 6);
     ctx.closePath();
     ctx.fillStyle = palette.sandBack;
     ctx.fill();
 
     ctx.save();
     ctx.beginPath();
-    ctx.moveTo(0, h);
-    for (let x = 0; x <= w; x += 6) {
+    ctx.moveTo(-4, h + 6);
+    for (let x = -4; x <= w + 4; x += 6) {
       ctx.lineTo(x, getSubstrateY(x, bounds));
     }
-    ctx.lineTo(w, getSubstrateY(w, bounds));
-    ctx.lineTo(w, h);
+    ctx.lineTo(w + 4, getSubstrateY(w + 4, bounds));
+    ctx.lineTo(w + 4, h + 6);
     ctx.closePath();
 
     const sandGrad = ctx.createLinearGradient(0, bounds.substrateBaseY - 20, 0, h);

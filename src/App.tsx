@@ -1,14 +1,35 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { SoundEngine } from './audio/SoundEngine';
 import { AquariumEngine } from './engine/AquariumEngine';
 import { FrameLoop } from './loop/FrameLoop';
 import type { AquariumRenderer } from './renderer/AquariumRenderer';
 import { PixelRenderer } from './renderer/PixelRenderer';
 import { RealisticRenderer } from './renderer/RealisticRenderer';
-import type { AquariumSettings, EngineMetrics } from './types/aquarium';
+import { loadSettings, saveSettings } from './services/storage';
+import { WakeLockManager } from './services/wakeLock';
+import {
+  buildForecastCacheKey,
+  DEFAULT_SUNRISE_MIN,
+  DEFAULT_SUNSET_MIN,
+  fetchForecastForLocation,
+  getLocalDateString,
+  loadCachedForecast,
+  loadSavedLocation,
+  requestBrowserLocation,
+  saveLocation,
+  weatherLabelKo,
+} from './services/weatherService';
+import type {
+  AquariumSettings,
+  EngineMetrics,
+  GeocodingResult,
+  SavedLocation,
+} from './types/aquarium';
 import { AquariumCanvas } from './ui/AquariumCanvas';
 import { FeedingBadge } from './ui/FeedingBadge';
 import { SettingsButton } from './ui/SettingsButton';
 import { SettingsPanel } from './ui/SettingsPanel';
+import { SoundUnlockBadge } from './ui/SoundUnlockBadge';
 
 interface AquariumDebugHandle {
   getMetrics: () => EngineMetrics;
@@ -19,6 +40,7 @@ interface AquariumDebugHandle {
   tapGlass: (x: number, y: number) => void;
   dropPellet: (x: number) => void;
   placeWafer: (x: number, y: number) => void;
+  advancePixelShift: () => void;
   getFishBoundsCheck: () => { outOfBoundsCount: number; totalCount: number };
 }
 
@@ -29,25 +51,21 @@ declare global {
 }
 
 export function App() {
-  const [settings, setSettings] = useState<AquariumSettings>({
-    artStyle: 'realistic',
-    density: 'normal',
-    airPumpStyle: 'shell',
-    seasonMode: 'auto',
-    lightingMode: 'auto',
-    weatherMode: 'clear',
-    feedingMode: false,
-    foodType: 'pellet',
-    fpsMode: 60,
-  });
+  const [settings, setSettings] = useState<AquariumSettings>(() => loadSettings());
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [soundRunning, setSoundRunning] = useState(false);
+  const [wakeLockActive, setWakeLockActive] = useState(false);
+  const [weatherStatusText, setWeatherStatusText] = useState('위치 및 일기예보 확인 중...');
 
   const stageRef = useRef<HTMLElement | null>(null);
   const contextMenuCountRef = useRef(0);
+  const lastWeatherDateRef = useRef<string>(getLocalDateString());
+  const firstGestureHandledRef = useRef(false);
 
   const settingsRef = useRef(settings);
   useEffect(() => {
     settingsRef.current = settings;
+    saveSettings(settings);
   }, [settings]);
 
   const [engine] = useState(
@@ -63,19 +81,24 @@ export function App() {
   const realisticRendererRef = useRef<RealisticRenderer | null>(null);
   const pixelRendererRef = useRef<PixelRenderer | null>(null);
   const loopRef = useRef<FrameLoop | null>(null);
+  const soundRef = useRef<SoundEngine | null>(null);
+  const wakeLockRef = useRef<WakeLockManager | null>(null);
 
-  const getRendererForStyle = useCallback((style: AquariumSettings['artStyle']): AquariumRenderer => {
-    if (style === 'pixel') {
-      if (!pixelRendererRef.current) {
-        pixelRendererRef.current = new PixelRenderer();
+  const getRendererForStyle = useCallback(
+    (style: AquariumSettings['artStyle']): AquariumRenderer => {
+      if (style === 'pixel') {
+        if (!pixelRendererRef.current) {
+          pixelRendererRef.current = new PixelRenderer();
+        }
+        return pixelRendererRef.current;
       }
-      return pixelRendererRef.current;
-    }
-    if (!realisticRendererRef.current) {
-      realisticRendererRef.current = new RealisticRenderer();
-    }
-    return realisticRendererRef.current;
-  }, []);
+      if (!realisticRendererRef.current) {
+        realisticRendererRef.current = new RealisticRenderer();
+      }
+      return realisticRendererRef.current;
+    },
+    []
+  );
 
   const syncDomTelemetry = useCallback(() => {
     const stage = stageRef.current;
@@ -99,6 +122,18 @@ export function App() {
       .map((f) => `${f.id}:${f.x.toFixed(1)}:${f.y.toFixed(1)}`)
       .join(',');
 
+    // OLED 번인 방지 픽셀 시프트 HTML UI 변수 동기화
+    document.documentElement.style.setProperty(
+      '--oled-shift-x',
+      `${metrics.pixelShift.x}px`
+    );
+    document.documentElement.style.setProperty(
+      '--oled-shift-y',
+      `${metrics.pixelShift.y}px`
+    );
+
+    const activeRenderer = getRendererForStyle(metrics.artStyle);
+
     stage.setAttribute('data-fps', String(metrics.fps));
     stage.setAttribute(
       'data-raf-fps',
@@ -110,6 +145,10 @@ export function App() {
     );
     stage.setAttribute('data-target-fps', String(metrics.targetFps));
     stage.setAttribute('data-art-style', metrics.artStyle);
+    stage.setAttribute(
+      'data-cache-rebuilds',
+      String(activeRenderer.getCacheRebuildCount())
+    );
     if (pixelRendererRef.current && metrics.artStyle === 'pixel') {
       const grid = pixelRendererRef.current.getGridSpec();
       stage.setAttribute('data-pixel-scale', String(grid.scale));
@@ -147,16 +186,130 @@ export function App() {
     stage.setAttribute('data-lighting', metrics.resolvedLighting);
     stage.setAttribute('data-night-factor', metrics.nightFactor.toFixed(2));
     stage.setAttribute('data-weather', engine.weather.mode);
+    stage.setAttribute('data-effective-weather', metrics.effectiveWeather);
     stage.setAttribute('data-weather-particles', String(metrics.weatherParticleCount));
+    stage.setAttribute(
+      'data-pixel-shift',
+      `${metrics.pixelShift.x},${metrics.pixelShift.y}`
+    );
+    stage.setAttribute(
+      'data-audio-state',
+      soundRef.current?.isRunning() ? 'running' : 'locked'
+    );
+    stage.setAttribute(
+      'data-wake-lock',
+      wakeLockRef.current?.isActive() ? 'on' : 'off'
+    );
     stage.setAttribute('data-out-of-bounds', String(outOfBounds));
     stage.setAttribute(
       'data-contextmenu-prevented',
       String(contextMenuCountRef.current)
     );
-  }, [engine]);
+  }, [engine, getRendererForStyle]);
+
+  const syncAudioWithSettings = useCallback(
+    (s: AquariumSettings) => {
+      const sound = soundRef.current;
+      if (!sound) return;
+      sound.setMasterMuted(s.soundMuted);
+      sound.setChannelVolumes({
+        fountain: s.volumeFountain,
+        bubbles: s.volumeBubbles,
+        rain: s.volumeRain,
+      });
+      sound.setRainActive(engine.getEffectiveWeather() === 'rain');
+    },
+    [engine]
+  );
+
+  const syncForecast = useCallback(
+    async (explicitLocation?: SavedLocation, forceGeoRequest = false) => {
+      const today = getLocalDateString();
+      lastWeatherDateRef.current = today;
+
+      let targetLoc = explicitLocation ?? loadSavedLocation();
+
+      if (!targetLoc) {
+        const cachedFallback = loadCachedForecast();
+        if (forceGeoRequest || typeof navigator !== 'undefined') {
+          try {
+            targetLoc = await requestBrowserLocation();
+            saveLocation(targetLoc);
+          } catch (err) {
+            const msg = err instanceof Error ? err.message : '';
+            if (cachedFallback) {
+              engine.setForecastWeather(cachedFallback.weather);
+              engine.setSunTimes(cachedFallback.sunriseMin, cachedFallback.sunsetMin);
+              syncAudioWithSettings(settingsRef.current);
+              setWeatherStatusText(
+                `마지막 예보 유지 중 · ${cachedFallback.cityName} · ${weatherLabelKo(cachedFallback.weather)}`
+              );
+            } else {
+              engine.setForecastWeather('clear');
+              engine.setSunTimes(DEFAULT_SUNRISE_MIN, DEFAULT_SUNSET_MIN);
+              syncAudioWithSettings(settingsRef.current);
+              setWeatherStatusText(
+                msg === 'PERMISSION_DENIED'
+                  ? '위치 권한 없음 · 맑음으로 표시 중'
+                  : '위치 확인 불가 · 맑음으로 표시 중 (도시를 검색해 주세요)'
+              );
+            }
+            return;
+          }
+        }
+      }
+
+      if (!targetLoc) return;
+
+      const cacheKey = buildForecastCacheKey(today, targetLoc.lat, targetLoc.lon);
+      const cached = loadCachedForecast();
+      if (cached && cached.cacheKey === cacheKey) {
+        engine.setForecastWeather(cached.weather);
+        engine.setSunTimes(cached.sunriseMin, cached.sunsetMin);
+        syncAudioWithSettings(settingsRef.current);
+        setWeatherStatusText(
+          `연동됨 · ${cached.cityName} · 오늘: ${weatherLabelKo(cached.weather)}`
+        );
+        return;
+      }
+
+      try {
+        const fresh = await fetchForecastForLocation(targetLoc, today);
+        engine.setForecastWeather(fresh.weather);
+        engine.setSunTimes(fresh.sunriseMin, fresh.sunsetMin);
+        syncAudioWithSettings(settingsRef.current);
+        setWeatherStatusText(
+          `연동됨 · ${fresh.cityName} · 오늘: ${weatherLabelKo(fresh.weather)}`
+        );
+      } catch {
+        if (cached) {
+          engine.setForecastWeather(cached.weather);
+          engine.setSunTimes(cached.sunriseMin, cached.sunsetMin);
+          setWeatherStatusText(
+            `오프라인 · 마지막 예보 유지 중 (${cached.cityName} · ${weatherLabelKo(cached.weather)})`
+          );
+        } else {
+          engine.setForecastWeather('clear');
+          engine.setSunTimes(DEFAULT_SUNRISE_MIN, DEFAULT_SUNSET_MIN);
+          setWeatherStatusText('오프라인 · 기본 맑음으로 표시 중');
+        }
+        syncAudioWithSettings(settingsRef.current);
+      }
+    },
+    [engine, syncAudioWithSettings]
+  );
+
+  const handleFirstOrAnyGesture = useCallback(() => {
+    void soundRef.current?.unlockAndResume();
+    if (!firstGestureHandledRef.current || !wakeLockRef.current?.isActive()) {
+      firstGestureHandledRef.current = true;
+      void wakeLockRef.current?.request();
+    }
+  }, []);
 
   const updateSettings = useCallback(
     (patch: Partial<AquariumSettings>) => {
+      handleFirstOrAnyGesture();
       setSettings((prev) => {
         const next = { ...prev, ...patch };
         const loop = loopRef.current;
@@ -177,19 +330,23 @@ export function App() {
         if (patch.weatherMode && patch.weatherMode !== prev.weatherMode) {
           engine.setWeatherMode(patch.weatherMode);
         }
+        if (patch.weatherPreview && patch.weatherPreview !== prev.weatherPreview) {
+          engine.setWeatherPreview(patch.weatherPreview);
+        }
         if (patch.artStyle && patch.artStyle !== prev.artStyle && loop) {
-          // 렌더러만 즉시 교체하여 위치/속도/먹이 상태 보존
           const nextRenderer = getRendererForStyle(patch.artStyle);
           loop.setRenderer(nextRenderer);
         }
         if (patch.fpsMode && patch.fpsMode !== prev.fpsMode && loop) {
           loop.setFpsMode(patch.fpsMode);
         }
+
+        syncAudioWithSettings(next);
         return next;
       });
       window.setTimeout(syncDomTelemetry, 0);
     },
-    [engine, getRendererForStyle, syncDomTelemetry]
+    [engine, getRendererForStyle, handleFirstOrAnyGesture, syncAudioWithSettings, syncDomTelemetry]
   );
 
   const handleCanvasReady = useCallback(
@@ -221,6 +378,42 @@ export function App() {
   );
 
   useEffect(() => {
+    const sound = new SoundEngine((running) => {
+      setSoundRunning(running);
+      syncDomTelemetry();
+    });
+    soundRef.current = sound;
+    syncAudioWithSettings(settingsRef.current);
+
+    const wakeLock = new WakeLockManager((active) => {
+      setWakeLockActive(active);
+      syncDomTelemetry();
+    });
+    wakeLockRef.current = wakeLock;
+    void wakeLock.request();
+
+    queueMicrotask(() => {
+      void syncForecast();
+    });
+
+    // 단일 자정 setTimeout 대신 60초 주기 및 visibilitychange 복귀 시 날짜 변경 검사
+    const checkDateRollover = () => {
+      const currentDate = getLocalDateString();
+      if (currentDate !== lastWeatherDateRef.current) {
+        void syncForecast();
+      }
+    };
+
+    const rolloverInterval = window.setInterval(checkDateRollover, 60000);
+    const handleVisibility = () => {
+      if (document.visibilityState === 'visible') {
+        void wakeLock.request();
+        void sound.handleVisibilityResume();
+        checkDateRollover();
+      }
+    };
+    document.addEventListener('visibilitychange', handleVisibility);
+
     window.__AQUARIUM__ = {
       getMetrics: () =>
         engine.getMetrics(loopRef.current?.getMeasuredFps() ?? 0, settingsRef.current),
@@ -230,6 +423,7 @@ export function App() {
       closeSettings: () => setSettingsOpen(false),
       tapGlass: (x, y) => {
         engine.handleGlassTap(x, y);
+        sound.playGlassTap();
         syncDomTelemetry();
       },
       dropPellet: (x) => {
@@ -238,6 +432,10 @@ export function App() {
       },
       placeWafer: (x, y) => {
         engine.placeWafer(x, y);
+        syncDomTelemetry();
+      },
+      advancePixelShift: () => {
+        engine.pixelShift.advance();
         syncDomTelemetry();
       },
       getFishBoundsCheck: () => {
@@ -254,15 +452,21 @@ export function App() {
 
     return () => {
       window.clearInterval(telemetryTimer);
+      window.clearInterval(rolloverInterval);
+      document.removeEventListener('visibilitychange', handleVisibility);
       loopRef.current?.stop();
       loopRef.current = null;
       realisticRendererRef.current?.dispose();
       realisticRendererRef.current = null;
       pixelRendererRef.current?.dispose();
       pixelRendererRef.current = null;
+      sound.dispose();
+      soundRef.current = null;
+      void wakeLock.release();
+      wakeLockRef.current = null;
       delete window.__AQUARIUM__;
     };
-  }, [engine, syncDomTelemetry, updateSettings]);
+  }, [engine, syncAudioWithSettings, syncDomTelemetry, syncForecast, updateSettings]);
 
   return (
     <main ref={stageRef} id="aquarium-stage" className="aquarium-stage">
@@ -271,12 +475,25 @@ export function App() {
         settings={settings}
         onCanvasReady={handleCanvasReady}
         onResize={handleResize}
-        onOpenSettings={() => setSettingsOpen(true)}
+        onOpenSettings={() => {
+          handleFirstOrAnyGesture();
+          setSettingsOpen(true);
+        }}
+        onUserGesture={handleFirstOrAnyGesture}
+        onGlassTap={() => soundRef.current?.playGlassTap()}
         onContextMenuPrevented={() => {
           contextMenuCountRef.current += 1;
           syncDomTelemetry();
         }}
       />
+
+      {!soundRunning && (
+        <SoundUnlockBadge
+          onEnableSound={() => {
+            handleFirstOrAnyGesture();
+          }}
+        />
+      )}
 
       <div className="hud-top-right">
         {settings.feedingMode && !settingsOpen && (
@@ -287,7 +504,10 @@ export function App() {
         )}
         <SettingsButton
           isOpen={settingsOpen}
-          onClick={() => setSettingsOpen((open) => !open)}
+          onClick={() => {
+            handleFirstOrAnyGesture();
+            setSettingsOpen((open) => !open);
+          }}
         />
       </div>
 
@@ -296,8 +516,33 @@ export function App() {
         settings={settings}
         resolvedSeason={engine.ambience.resolvedSeason}
         resolvedLighting={engine.ambience.resolvedLighting}
+        weatherStatusText={weatherStatusText}
+        wakeLockActive={wakeLockActive}
         onClose={() => setSettingsOpen(false)}
         onUpdateSettings={updateSettings}
+        onUseGeolocation={() => {
+          handleFirstOrAnyGesture();
+          void (async () => {
+            try {
+              const loc = await requestBrowserLocation();
+              saveLocation(loc);
+              await syncForecast(loc);
+            } catch {
+              setWeatherStatusText('위치 권한 없음 · 맑음 또는 기존 예보로 표시 중');
+            }
+          })();
+        }}
+        onSelectCity={(city: GeocodingResult) => {
+          handleFirstOrAnyGesture();
+          const loc: SavedLocation = {
+            lat: Number(city.latitude.toFixed(4)),
+            lon: Number(city.longitude.toFixed(4)),
+            cityName: city.name,
+            source: 'city',
+          };
+          saveLocation(loc);
+          void syncForecast(loc);
+        }}
       />
     </main>
   );

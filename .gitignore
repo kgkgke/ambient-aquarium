@@ -22,3 +22,7 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# 로컬 검증용 대용량 미리보기 및 스크린샷 제외
+preview/
+screenshots/

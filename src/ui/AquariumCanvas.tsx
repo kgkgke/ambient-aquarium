@@ -9,6 +9,8 @@ interface AquariumCanvasProps {
   onCanvasReady: (canvas: HTMLCanvasElement, ctx: CanvasRenderingContext2D) => void;
   onResize: (width: number, height: number, dpr: number) => void;
   onOpenSettings: () => void;
+  onUserGesture?: () => void;
+  onGlassTap?: () => void;
   onContextMenuPrevented?: () => void;
 }
 
@@ -27,6 +29,8 @@ export function AquariumCanvas({
   onCanvasReady,
   onResize,
   onOpenSettings,
+  onUserGesture,
+  onGlassTap,
   onContextMenuPrevented,
 }: AquariumCanvasProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
@@ -35,12 +39,16 @@ export function AquariumCanvas({
   const settingsRef = useRef(settings);
   const onResizeRef = useRef(onResize);
   const onOpenSettingsRef = useRef(onOpenSettings);
+  const onUserGestureRef = useRef(onUserGesture);
+  const onGlassTapRef = useRef(onGlassTap);
 
   useEffect(() => {
     settingsRef.current = settings;
     onResizeRef.current = onResize;
     onOpenSettingsRef.current = onOpenSettings;
-  }, [settings, onResize, onOpenSettings]);
+    onUserGestureRef.current = onUserGesture;
+    onGlassTapRef.current = onGlassTap;
+  }, [settings, onResize, onOpenSettings, onUserGesture, onGlassTap]);
 
   const [pressRing, setPressRing] = useState<{
     x: number;
@@ -108,6 +116,7 @@ export function AquariumCanvas({
 
   const handlePointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
     if (e.button !== 0 && e.pointerType === 'mouse') return;
+    onUserGestureRef.current?.();
     cancelLongPress();
 
     const startTime = performance.now();
@@ -180,6 +189,7 @@ export function AquariumCanvas({
     if (!currentSettings.feedingMode) {
       // 기본 탭: 유리 두드리기만 동작
       engine.handleGlassTap(x, y);
+      onGlassTapRef.current?.();
     } else if (currentSettings.foodType === 'pellet') {
       engine.dropPellet(x);
     } else {

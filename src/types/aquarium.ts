@@ -1,4 +1,4 @@
-// 아쿠아리움 엔진, 렌더러 및 UI에서 공용으로 사용하는 핵심 타입 정의
+// 아쿠아리움 엔진, 렌더러, 사운드 및 UI에서 공용으로 사용하는 핵심 타입 정의
 
 export type FishSpecies = 'neonTetra' | 'guppy' | 'angelfish' | 'betta';
 
@@ -26,7 +26,44 @@ export type LightingMode = 'auto' | 'morning' | 'day' | 'sunset' | 'night';
 
 export type ResolvedLighting = 'morning' | 'day' | 'sunset' | 'night';
 
-export type WeatherMode = 'clear' | 'rain' | 'snow';
+export type WeatherMode = 'auto' | 'clear' | 'rain' | 'snow';
+
+export type EffectiveWeather = 'clear' | 'rain' | 'snow';
+
+export type WeatherPreviewMode = 'none' | 'rain' | 'snow';
+
+export interface SavedLocation {
+  lat: number;
+  lon: number;
+  cityName: string;
+  source: 'geolocation' | 'city';
+}
+
+export interface CachedForecast {
+  cacheKey: string;
+  date: string;
+  lat: number;
+  lon: number;
+  cityName: string;
+  weather: EffectiveWeather;
+  sunriseMin: number;
+  sunsetMin: number;
+  fetchedAt: number;
+}
+
+export interface GeocodingResult {
+  id: number;
+  name: string;
+  country?: string;
+  admin1?: string;
+  latitude: number;
+  longitude: number;
+}
+
+export interface PixelShiftOffset {
+  x: number;
+  y: number;
+}
 
 export interface WorldBounds {
   width: number;
@@ -326,9 +363,14 @@ export interface AquariumSettings {
   seasonMode: SeasonMode;
   lightingMode: LightingMode;
   weatherMode: WeatherMode;
+  weatherPreview: WeatherPreviewMode;
   feedingMode: boolean;
   foodType: FoodType;
   fpsMode: FpsMode;
+  soundMuted: boolean;
+  volumeFountain: number;
+  volumeBubbles: number;
+  volumeRain: number;
 }
 
 export interface EngineMetrics {
@@ -351,7 +393,9 @@ export interface EngineMetrics {
   floatingPlantCount: number;
   resolvedSeason: ResolvedSeason;
   resolvedLighting: ResolvedLighting;
+  effectiveWeather: EffectiveWeather;
   nightFactor: number;
+  pixelShift: PixelShiftOffset;
   lastClampedDt: number;
   simTime: number;
 }
