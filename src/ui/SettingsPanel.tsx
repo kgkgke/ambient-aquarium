@@ -23,8 +23,11 @@ interface SettingsPanelProps {
   resolvedLighting: ResolvedLighting;
   weatherStatusText: string;
   wakeLockActive: boolean;
+  isFullscreen: boolean;
+  fullscreenSupported: boolean;
   onClose: () => void;
   onUpdateSettings: (patch: Partial<AquariumSettings>) => void;
+  onToggleFullscreen: () => void;
   onUseGeolocation: () => void;
   onSelectCity: (city: GeocodingResult) => void;
 }
@@ -56,8 +59,11 @@ export function SettingsPanel({
   resolvedLighting,
   weatherStatusText,
   wakeLockActive,
+  isFullscreen,
+  fullscreenSupported,
   onClose,
   onUpdateSettings,
+  onToggleFullscreen,
   onUseGeolocation,
   onSelectCity,
 }: SettingsPanelProps) {
@@ -235,6 +241,31 @@ export function SettingsPanel({
             </svg>
           </button>
         </div>
+
+        <section className="settings-section">
+          <div className="settings-section-row">
+            <span className="settings-label">전체화면</span>
+            <button
+              id="fullscreen-toggle"
+              type="button"
+              className={`toggle-pill ${isFullscreen ? 'is-on' : ''}`}
+              aria-pressed={isFullscreen}
+              disabled={!fullscreenSupported}
+              onClick={() => {
+                resetAutoHideTimer();
+                onToggleFullscreen();
+              }}
+            >
+              <span className="toggle-dot" aria-hidden="true" />
+              <span>
+                {!fullscreenSupported ? '미지원' : isFullscreen ? '켜짐' : '꺼짐'}
+              </span>
+            </button>
+          </div>
+          <p className="settings-hint">
+            우측 상단 전체화면 아이콘이나 키보드 F 키로도 언제든 전환할 수 있습니다.
+          </p>
+        </section>
 
         <section className="settings-section">
           <span className="settings-label">그래픽 모드</span>

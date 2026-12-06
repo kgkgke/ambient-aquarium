@@ -17,7 +17,7 @@ export class CleanerSystem {
   private nextId = 1;
   private readonly rng = createSeededRng(55109);
 
-  public init(bounds: WorldBounds, plants: RootedPlant[]): void {
+  public init(bounds: WorldBounds, plants: RootedPlant[], decor: DecorPiece[]): void {
     this.cleaners.length = 0;
 
     // 1. 코리도라스 3마리 — 모래 바닥 구역
@@ -73,20 +73,25 @@ export class CleanerSystem {
       });
     }
 
-    // 3. 달팽이 3마리 — 바닥 / 유리벽 / 장식 표면에서 매우 천천히 이동
-    const snailZones: Array<'bottom' | 'glass' | 'decor'> = ['bottom', 'glass', 'decor'];
+    // 3. 달팽이(다슬기) 3마리 — 바닥 모래 / 강돌 표면에만 밀착해 천천히 이동
+    const stones = decor.filter((d) => d.kind === 'stone');
+    const snailZones: Array<'bottom' | 'decor'> = ['bottom', 'decor', 'bottom'];
+    const bottomXs = [0.28 * bounds.width, 0.5 * bounds.width, 0.76 * bounds.width];
     for (let i = 0; i < 3; i++) {
-      const zone = snailZones[i];
-      const x =
-        zone === 'glass'
-          ? i === 1
-            ? bounds.width * 0.14
-            : bounds.width - 20
-          : (0.32 + i * 0.24) * bounds.width;
-      const y =
-        zone === 'glass'
-          ? bounds.waterSurfaceY + (bounds.substrateBaseY - bounds.waterSurfaceY) * 0.62
-          : getSubstrateY(x, bounds) - 6;
+      const requestedZone = snailZones[i];
+      const size = 13 + this.rng() * 3;
+      const anchorIndex = stones.length > 0 ? 2 % stones.length : 0;
+      const anchorRatio = 0.35 + i * 0.15;
+      const hasStone = requestedZone === 'decor' && Boolean(stones[anchorIndex]);
+      const zone: 'bottom' | 'decor' = hasStone ? 'decor' : 'bottom';
+      let x = bottomXs[i];
+      let y = getSubstrateY(x, bounds) - size * 0.28;
+
+      if (hasStone) {
+        const pos = this.getSnailStonePosition(stones[anchorIndex], anchorRatio, size, bounds);
+        x = pos.x;
+        y = pos.y;
+      }
 
       this.cleaners.push({
         id: this.nextId++,
@@ -97,15 +102,15 @@ export class CleanerSystem {
         vy: 0,
         heading: 0,
         facing: i % 2 === 0 ? 1 : -1,
-        size: 13 + this.rng() * 3,
+        size,
         variant: i,
         zone,
         stateTimer: 4 + this.rng() * 6,
         resting: false,
         hopVy: 0,
         isHopping: false,
-        anchorIndex: i % 2,
-        anchorRatio: 0.4 + i * 0.15,
+        anchorIndex,
+        anchorRatio,
         phase: this.rng() * Math.PI * 2,
       });
     }
@@ -164,9 +169,22 @@ export class CleanerSystem {
     }
   }
 
-  public clampToBounds(bounds: WorldBounds): void {
+  public clampToBounds(bounds: WorldBounds, decor: DecorPiece[] = []): void {
+    const stones = decor.filter((d) => d.kind === 'stone');
     for (const c of this.cleaners) {
       c.x = clamp(c.x, 14, Math.max(22, bounds.width - 14));
+      if (c.kind === 'snail') {
+        if (c.zone === 'decor' && stones.length > 0) {
+          const stone = stones[c.anchorIndex % stones.length];
+          const pos = this.getSnailStonePosition(stone, c.anchorRatio, c.size, bounds);
+          c.x = pos.x;
+          c.y = pos.y;
+        } else {
+          c.zone = 'bottom';
+          c.y = getSubstrateY(c.x, bounds) - c.size * 0.28;
+        }
+        continue;
+      }
       const bottom = getSubstrateY(c.x, bounds) - 6;
       c.y = clamp(c.y, bounds.waterSurfaceY + 18, Math.max(bounds.waterSurfaceY + 26, bottom));
     }
@@ -363,65 +381,60 @@ export class CleanerSystem {
     decor: DecorPiece[],
     food: FoodSystem
   ): void {
-    // 달팽이는 매우 느린 속도(5~9px/s)로 이동
+    // 달팽이는 매우 느린 속도(6.5px/s)로 바닥 모래 또는 강돌 표면에 밀착해 이동 (공중 부유 금지)
     const slowSpeed = 6.5;
-
-    if (food.wafers.length > 0 && c.zone !== 'bottom') {
-      const w = food.wafers[0];
-      const d = distance(c.x, c.y, w.x, w.y);
-      if (d < 220) {
-        if (d > 14) {
-          c.x += ((w.x - c.x) / d) * slowSpeed * dt;
-          c.y += ((w.y - c.y) / d) * slowSpeed * dt;
-          c.facing = w.x >= c.x ? 1 : -1;
-        } else {
-          food.nibbleWafer(w.id, 0.04 * dt);
-        }
-        return;
-      }
-    }
-
-    if (c.zone === 'glass') {
-      c.stateTimer -= dt;
-      if (c.stateTimer <= 0) {
-        c.stateTimer = 5 + this.rng() * 7;
-        const a = (this.rng() - 0.5) * Math.PI * 2;
-        c.vx = Math.cos(a) * slowSpeed;
-        c.vy = Math.sin(a) * slowSpeed;
-      }
-      c.x += c.vx * dt;
-      c.y += c.vy * dt;
-      const minY = bounds.waterSurfaceY + 38;
-      const maxY = getSubstrateY(c.x, bounds) - 12;
-      if (c.x < 18 || c.x > bounds.width - 18) {
-        c.vx = -c.vx;
-        c.x = clamp(c.x, 18, bounds.width - 18);
-      }
-      if (c.y < minY || c.y > maxY) {
-        c.vy = -c.vy;
-        c.y = clamp(c.y, minY, maxY);
-      }
-      c.facing = c.vx >= 0 ? 1 : -1;
-      return;
-    }
+    const footOffset = c.size * 0.28;
 
     if (c.zone === 'decor') {
       const stones = decor.filter((d) => d.kind === 'stone');
       const stone = stones[c.anchorIndex % Math.max(1, stones.length)];
       if (stone) {
-        c.anchorRatio += c.facing * 0.045 * dt;
-        if (c.anchorRatio > 0.85 || c.anchorRatio < 0.15) {
+        c.anchorRatio += c.facing * 0.04 * dt;
+        if (c.anchorRatio > 0.78 || c.anchorRatio < 0.22) {
           c.facing = c.facing === 1 ? -1 : 1;
-          c.anchorRatio = clamp(c.anchorRatio, 0.15, 0.85);
+          c.anchorRatio = clamp(c.anchorRatio, 0.22, 0.78);
         }
-        const angle = lerp(-Math.PI * 0.88, -Math.PI * 0.12, c.anchorRatio);
-        c.x = stone.x + Math.cos(angle) * stone.width * 0.42;
-        c.y = stone.y - stone.height * 0.35 + Math.sin(angle) * stone.height * 0.42;
+        const pos = this.getSnailStonePosition(stone, c.anchorRatio, c.size, bounds);
+        c.x = pos.x;
+        c.y = pos.y;
+        return;
+      }
+      c.zone = 'bottom';
+    }
+
+    // 바닥 근처에 놓인 태블릿 먹이에만 바닥을 따라 수평 접근
+    if (c.zone === 'bottom' && food.wafers.length > 0) {
+      let nearestBottomWafer: (typeof food.wafers)[number] | null = null;
+      let bestDist = 220;
+      for (const w of food.wafers) {
+        const groundAtWafer = getSubstrateY(w.x, bounds);
+        if (w.y < groundAtWafer - 36) continue;
+        const d = Math.abs(w.x - c.x);
+        if (d < bestDist) {
+          bestDist = d;
+          nearestBottomWafer = w;
+        }
+      }
+
+      if (nearestBottomWafer) {
+        const dx = nearestBottomWafer.x - c.x;
+        if (Math.abs(dx) > 12) {
+          c.facing = dx >= 0 ? 1 : -1;
+          c.x = clamp(
+            c.x + c.facing * slowSpeed * dt,
+            24,
+            Math.max(30, bounds.width - 24)
+          );
+        } else {
+          food.nibbleWafer(nearestBottomWafer.id, 0.04 * dt);
+        }
+        c.y = getSubstrateY(c.x, bounds) - footOffset;
         return;
       }
     }
 
     // 바닥 이동
+    c.zone = 'bottom';
     c.x += c.facing * slowSpeed * dt;
     if (c.x < 24) {
       c.x = 24;
@@ -430,7 +443,35 @@ export class CleanerSystem {
       c.x = bounds.width - 24;
       c.facing = -1;
     }
-    c.y = getSubstrateY(c.x, bounds) - 5;
+    c.y = getSubstrateY(c.x, bounds) - footOffset;
+  }
+
+  private getSnailStonePosition(
+    stone: DecorPiece,
+    anchorRatio: number,
+    size: number,
+    bounds: WorldBounds
+  ): { x: number; y: number } {
+    const ratio = clamp(anchorRatio, 0.22, 0.78);
+    const angle = lerp(-Math.PI * 0.72, -Math.PI * 0.28, ratio);
+    const rx = stone.width * 0.5;
+    const ry = stone.height * 0.5;
+    const localX = Math.cos(angle) * rx;
+    const localY = -ry * 0.35 + Math.sin(angle) * ry;
+    const cosR = Math.cos(stone.rotation);
+    const sinR = Math.sin(stone.rotation);
+    const footOffset = size * 0.28;
+
+    const wx = stone.x + localX * cosR - localY * sinR;
+    const wy = stone.y + localX * sinR + localY * cosR - footOffset;
+    const safeX = clamp(wx, 18, Math.max(26, bounds.width - 18));
+    const groundY = getSubstrateY(safeX, bounds) - footOffset;
+    const safeY = clamp(
+      wy,
+      bounds.waterSurfaceY + 38,
+      Math.max(bounds.waterSurfaceY + 42, groundY)
+    );
+    return { x: safeX, y: safeY };
   }
 
   private updateShrimp(
@@ -446,6 +487,12 @@ export class CleanerSystem {
       c.x += c.vx * dt;
       c.y += c.hopVy * dt;
       c.x = clamp(c.x, 18, bounds.width - 18);
+
+      const minWaterY = bounds.waterSurfaceY + 28;
+      if (c.y < minWaterY) {
+        c.y = minWaterY;
+        c.hopVy = Math.max(0, c.hopVy);
+      }
 
       const groundY = getSubstrateY(c.x, bounds) - 5;
       if (c.y >= groundY) {
@@ -530,8 +577,17 @@ export class CleanerSystem {
       const climbHeight = waterDepth * plant.heightRatio * c.anchorRatio;
       const blade = plant.blades[0];
       const swayX = blade ? Math.sin(blade.angles[0] || 0) * climbHeight * 0.7 : 0;
-      c.x = lerp(c.x, plant.x + swayX, clamp(dt * 2.5, 0, 1));
-      c.y = lerp(c.y, plant.baseY - climbHeight, clamp(dt * 2.5, 0, 1));
+      c.x = clamp(
+        lerp(c.x, plant.x + swayX, clamp(dt * 2.5, 0, 1)),
+        18,
+        Math.max(24, bounds.width - 18)
+      );
+      const targetY = clamp(
+        plant.baseY - climbHeight,
+        bounds.waterSurfaceY + 28,
+        getSubstrateY(c.x, bounds) - 5
+      );
+      c.y = lerp(c.y, targetY, clamp(dt * 2.5, 0, 1));
     } else {
       c.vx = c.facing * 14;
       c.x += c.vx * dt;

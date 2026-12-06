@@ -107,7 +107,12 @@ export class FountainSystem {
 
           // 가끔 수면 바로 아래로 작은 미세 기포 유입
           if (this.rng() < 0.14 && fluid.bubbles.length < 36) {
-            fluid.spawnBubble(d.x + (this.rng() - 0.5) * 10, localSurfaceY + 8, 1.5 + this.rng() * 1.3);
+            fluid.spawnBubble(
+              d.x + (this.rng() - 0.5) * 10,
+              localSurfaceY + 8,
+              1.5 + this.rng() * 1.3,
+              true
+            );
           }
         }
         this.state.droplets.splice(i, 1);

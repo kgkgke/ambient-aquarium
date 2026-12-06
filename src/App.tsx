@@ -5,6 +5,12 @@ import { FrameLoop } from './loop/FrameLoop';
 import type { AquariumRenderer } from './renderer/AquariumRenderer';
 import { PixelRenderer } from './renderer/PixelRenderer';
 import { RealisticRenderer } from './renderer/RealisticRenderer';
+import {
+  isFullscreenActive,
+  isFullscreenSupported,
+  subscribeFullscreenChange,
+  toggleFullscreen,
+} from './services/fullscreen';
 import { loadSettings, saveSettings } from './services/storage';
 import { WakeLockManager } from './services/wakeLock';
 import {
@@ -27,6 +33,7 @@ import type {
 } from './types/aquarium';
 import { AquariumCanvas } from './ui/AquariumCanvas';
 import { FeedingBadge } from './ui/FeedingBadge';
+import { FullscreenButton } from './ui/FullscreenButton';
 import { SettingsButton } from './ui/SettingsButton';
 import { SettingsPanel } from './ui/SettingsPanel';
 import { SoundUnlockBadge } from './ui/SoundUnlockBadge';
@@ -37,6 +44,7 @@ interface AquariumDebugHandle {
   updateSettings: (patch: Partial<AquariumSettings>) => void;
   openSettings: () => void;
   closeSettings: () => void;
+  toggleFullscreen: () => Promise<boolean>;
   tapGlass: (x: number, y: number) => void;
   dropPellet: (x: number) => void;
   placeWafer: (x: number, y: number) => void;
@@ -55,6 +63,8 @@ export function App() {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [soundRunning, setSoundRunning] = useState(false);
   const [wakeLockActive, setWakeLockActive] = useState(false);
+  const [isFullscreen, setIsFullscreen] = useState(() => isFullscreenActive());
+  const [fullscreenSupported] = useState(() => isFullscreenSupported());
   const [weatherStatusText, setWeatherStatusText] = useState('위치 및 일기예보 확인 중...');
 
   const stageRef = useRef<HTMLElement | null>(null);
@@ -200,6 +210,7 @@ export function App() {
       'data-wake-lock',
       wakeLockRef.current?.isActive() ? 'on' : 'off'
     );
+    stage.setAttribute('data-fullscreen', isFullscreenActive() ? 'on' : 'off');
     stage.setAttribute('data-out-of-bounds', String(outOfBounds));
     stage.setAttribute(
       'data-contextmenu-prevented',
@@ -307,6 +318,11 @@ export function App() {
     }
   }, []);
 
+  const handleToggleFullscreen = useCallback(() => {
+    handleFirstOrAnyGesture();
+    void toggleFullscreen(document.documentElement);
+  }, [handleFirstOrAnyGesture]);
+
   const updateSettings = useCallback(
     (patch: Partial<AquariumSettings>) => {
       handleFirstOrAnyGesture();
@@ -383,6 +399,7 @@ export function App() {
       syncDomTelemetry();
     });
     soundRef.current = sound;
+    engine.setOnBubbleSurfacePop((radius) => sound.playSurfaceBubblePop(radius));
     syncAudioWithSettings(settingsRef.current);
 
     const wakeLock = new WakeLockManager((active) => {
@@ -391,6 +408,11 @@ export function App() {
     });
     wakeLockRef.current = wakeLock;
     void wakeLock.request();
+
+    const unsubscribeFullscreen = subscribeFullscreenChange((active) => {
+      setIsFullscreen(active);
+      syncDomTelemetry();
+    });
 
     queueMicrotask(() => {
       void syncForecast();
@@ -414,6 +436,24 @@ export function App() {
     };
     document.addEventListener('visibilitychange', handleVisibility);
 
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
+      if (e.key !== 'f' && e.key !== 'F') return;
+      const target = e.target as HTMLElement | null;
+      if (
+        target &&
+        (target.tagName === 'INPUT' ||
+          target.tagName === 'TEXTAREA' ||
+          target.tagName === 'SELECT' ||
+          target.isContentEditable)
+      ) {
+        return;
+      }
+      e.preventDefault();
+      handleToggleFullscreen();
+    };
+    window.addEventListener('keydown', handleKeyDown);
+
     window.__AQUARIUM__ = {
       getMetrics: () =>
         engine.getMetrics(loopRef.current?.getMeasuredFps() ?? 0, settingsRef.current),
@@ -421,6 +461,10 @@ export function App() {
       updateSettings,
       openSettings: () => setSettingsOpen(true),
       closeSettings: () => setSettingsOpen(false),
+      toggleFullscreen: () => {
+        handleFirstOrAnyGesture();
+        return toggleFullscreen(document.documentElement);
+      },
       tapGlass: (x, y) => {
         engine.handleGlassTap(x, y);
         sound.playGlassTap();
@@ -454,6 +498,9 @@ export function App() {
       window.clearInterval(telemetryTimer);
       window.clearInterval(rolloverInterval);
       document.removeEventListener('visibilitychange', handleVisibility);
+      window.removeEventListener('keydown', handleKeyDown);
+      unsubscribeFullscreen();
+      engine.setOnBubbleSurfacePop(null);
       loopRef.current?.stop();
       loopRef.current = null;
       realisticRendererRef.current?.dispose();
@@ -466,7 +513,15 @@ export function App() {
       wakeLockRef.current = null;
       delete window.__AQUARIUM__;
     };
-  }, [engine, syncAudioWithSettings, syncDomTelemetry, syncForecast, updateSettings]);
+  }, [
+    engine,
+    handleFirstOrAnyGesture,
+    handleToggleFullscreen,
+    syncAudioWithSettings,
+    syncDomTelemetry,
+    syncForecast,
+    updateSettings,
+  ]);
 
   return (
     <main ref={stageRef} id="aquarium-stage" className="aquarium-stage">
@@ -502,6 +557,12 @@ export function App() {
             onExitFeeding={() => updateSettings({ feedingMode: false })}
           />
         )}
+        {fullscreenSupported && (
+          <FullscreenButton
+            isFullscreen={isFullscreen}
+            onClick={handleToggleFullscreen}
+          />
+        )}
         <SettingsButton
           isOpen={settingsOpen}
           onClick={() => {
@@ -518,8 +579,11 @@ export function App() {
         resolvedLighting={engine.ambience.resolvedLighting}
         weatherStatusText={weatherStatusText}
         wakeLockActive={wakeLockActive}
+        isFullscreen={isFullscreen}
+        fullscreenSupported={fullscreenSupported}
         onClose={() => setSettingsOpen(false)}
         onUpdateSettings={updateSettings}
+        onToggleFullscreen={handleToggleFullscreen}
         onUseGeolocation={() => {
           handleFirstOrAnyGesture();
           void (async () => {

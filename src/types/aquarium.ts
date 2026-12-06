@@ -224,6 +224,7 @@ export interface AmbientBubble {
   radius: number;
   wobblePhase: number;
   wobbleAmp: number;
+  silent?: boolean;
 }
 
 export interface DecorPiece {

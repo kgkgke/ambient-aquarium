@@ -22,7 +22,12 @@ export class FluidSystem {
   private nextId = 1;
   private bubbleSpawnTimer = 0.6;
   private ambientWaveTimer = 0;
+  private onBubbleSurfacePop: ((radius: number) => void) | null = null;
   private readonly rng = createSeededRng(20260401);
+
+  public setOnBubbleSurfacePop(cb: ((radius: number) => void) | null): void {
+    this.onBubbleSurfacePop = cb;
+  }
 
   public addSurfaceImpulse(x: number, width: number, impulse: number, spread = 2): void {
     if (width <= 0) return;
@@ -83,7 +88,7 @@ export class FluidSystem {
     });
   }
 
-  public spawnBubble(x: number, y: number, radius?: number): void {
+  public spawnBubble(x: number, y: number, radius?: number, silent = false): void {
     const r = radius ?? 1.8 + this.rng() * 3.4;
     this.bubbles.push({
       id: this.nextId++,
@@ -93,6 +98,7 @@ export class FluidSystem {
       radius: r,
       wobblePhase: this.rng() * Math.PI * 2,
       wobbleAmp: 6 + this.rng() * 10,
+      silent,
     });
   }
 
@@ -187,6 +193,9 @@ export class FluidSystem {
       const surfaceY = bounds.waterSurfaceY + this.getSurfaceOffset(b.x, bounds.width);
       if (b.y <= surfaceY + 1) {
         this.addSurfaceImpulse(b.x, bounds.width, -7 - b.radius * 1.5, 1);
+        if (!b.silent) {
+          this.onBubbleSurfacePop?.(b.radius);
+        }
         this.bubbles.splice(i, 1);
       }
     }

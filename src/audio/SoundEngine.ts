@@ -20,7 +20,7 @@ export class SoundEngine {
 
   private noiseBuffer: AudioBuffer | null = null;
   private activeSources: AudioScheduledSourceNode[] = [];
-  private bubbleIntervalId: number | null = null;
+  private nextBubblePopTime = 0;
 
   private unlocked = false;
   private muted = false;
@@ -153,10 +153,7 @@ export class SoundEngine {
   }
 
   public dispose(): void {
-    if (this.bubbleIntervalId !== null) {
-      window.clearInterval(this.bubbleIntervalId);
-      this.bubbleIntervalId = null;
-    }
+    this.nextBubblePopTime = 0;
     for (const src of this.activeSources) {
       try {
         src.stop();
@@ -245,20 +242,6 @@ export class SoundEngine {
     bubbleSrc.start();
     this.activeSources.push(bubbleSrc);
 
-    this.bubbleIntervalId = window.setInterval(() => {
-      if (
-        !this.ctx ||
-        this.ctx.state !== 'running' ||
-        this.muted ||
-        this.channels.bubbles <= 0.01
-      ) {
-        return;
-      }
-      if (Math.random() < 0.72) {
-        this.triggerBubblePop();
-      }
-    }, 520);
-
     // 3. 빗소리 채널 (비 표시 중일 때만 페이드인, 평상시 게인 0)
     this.rainGain = ctx.createGain();
     this.rainGain.gain.value = 0;
@@ -307,17 +290,33 @@ export class SoundEngine {
     };
   }
 
-  private triggerBubblePop(): void {
-    if (!this.ctx || !this.masterGain) return;
+  /**
+   * 상승 기포가 수면에 닿는 순간에만 호출되어 쿨다운을 두고 잔잔한 물방울 톡 소리를 낸다.
+   */
+  public playSurfaceBubblePop(radius = 2.5): void {
+    if (
+      !this.ctx ||
+      this.ctx.state !== 'running' ||
+      !this.masterGain ||
+      this.muted ||
+      this.channels.bubbles <= 0.01
+    ) {
+      return;
+    }
     const ctx = this.ctx;
-    const now = ctx.currentTime + Math.random() * 0.12;
+    const now = ctx.currentTime;
+    if (now < this.nextBubblePopTime) {
+      return;
+    }
+    this.nextBubblePopTime = now + 1.15 + Math.random() * 0.55;
 
     const osc = ctx.createOscillator();
     const lp = ctx.createBiquadFilter();
     const gain = ctx.createGain();
 
-    const startFreq = 240 + Math.random() * 190;
-    const endFreq = startFreq * (1.7 + Math.random() * 0.55);
+    const sizeNorm = clamp((radius - 1.5) / 3.5, 0, 1);
+    const startFreq = 370 - sizeNorm * 130 + (Math.random() - 0.5) * 45;
+    const endFreq = startFreq * (1.72 + Math.random() * 0.42);
 
     osc.type = 'sine';
     osc.frequency.setValueAtTime(startFreq, now);
@@ -328,7 +327,7 @@ export class SoundEngine {
 
     const peak = 0.036 * this.channels.bubbles;
     gain.gain.setValueAtTime(0.0001, now);
-    gain.gain.linearRampToValueAtTime(peak, now + 0.015);
+    gain.gain.linearRampToValueAtTime(peak, now + 0.014);
     gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.11);
 
     osc.connect(lp);

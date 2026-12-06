@@ -414,6 +414,11 @@ body,
   background: var(--accent-teal);
 }
 
+.toggle-pill:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
 .settings-footer-note {
   padding-top: 8px;
   border-top: 1px solid rgba(145, 211, 216, 0.1);

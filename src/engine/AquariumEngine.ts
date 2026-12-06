@@ -66,7 +66,7 @@ export class AquariumEngine {
 
     this.plants.init(this.bounds);
     this.fish.init(this.bounds, initialSettings.density ?? 'normal');
-    this.cleaners.init(this.bounds, this.plants.rootedPlants);
+    this.cleaners.init(this.bounds, this.plants.rootedPlants, this.decor);
     this.airPump.init(this.bounds, initialSettings.airPumpStyle ?? 'shell');
     this.fountain.init(this.bounds);
   }
@@ -118,7 +118,7 @@ export class AquariumEngine {
     this.weather.clampToBounds(this.bounds);
     this.food.clampToBounds(this.bounds);
     this.fish.clampToBounds(this.bounds);
-    this.cleaners.clampToBounds(this.bounds);
+    this.cleaners.clampToBounds(this.bounds, this.decor);
   }
 
   public setDensity(density: FishDensity): void {
@@ -159,6 +159,10 @@ export class AquariumEngine {
 
   public getPixelShift(): PixelShiftOffset {
     return this.pixelShift.getOffset();
+  }
+
+  public setOnBubbleSurfacePop(cb: ((radius: number) => void) | null): void {
+    this.fluid.setOnBubbleSurfacePop(cb);
   }
 
   public handleGlassTap(x: number, y: number): void {

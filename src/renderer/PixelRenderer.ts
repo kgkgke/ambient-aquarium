@@ -447,7 +447,7 @@ export class PixelRenderer implements AquariumRenderer {
         this.drawPixelLine(pctx, cx - Math.round(w * 0.28), cy - 2, cx + dir * Math.round(w * 0.2), cy - Math.round(h * 0.55), 1);
       } else {
         const rw = Math.max(4, Math.round(w * 0.5));
-        const rh = Math.max(3, Math.round(h * 0.45));
+        const rh = Math.max(3, Math.round(h * 0.62));
         pctx.fillStyle = '#3c4546';
         pctx.fillRect(cx - rw, cy - rh, rw * 2, rh);
         pctx.fillStyle = '#5f6969';

@@ -52,8 +52,8 @@ export class AirPumpSystem {
       if (this.state.openAmount > 0.36) {
         this.state.bubbleTimer -= dt;
         if (this.state.bubbleTimer <= 0 && fluid.bubbles.length < 36) {
-          this.state.bubbleTimer = 0.22 + this.rng() * 0.26;
-          const burst = 1 + Math.floor(this.rng() * 2);
+          this.state.bubbleTimer = 0.34 + this.rng() * 0.34;
+          const burst = this.rng() < 0.32 ? 2 : 1;
           for (let i = 0; i < burst; i++) {
             const bx = this.state.x + (this.rng() - 0.5) * this.state.width * 0.24;
             const by = this.state.y - this.state.height * 0.28 - this.rng() * 4;
@@ -68,7 +68,7 @@ export class AirPumpSystem {
       this.state.openAmount = 0;
       this.state.bubbleTimer -= dt;
       if (this.state.bubbleTimer <= 0 && fluid.bubbles.length < 36) {
-        this.state.bubbleTimer = 0.24 + this.rng() * 0.32;
+        this.state.bubbleTimer = 0.38 + this.rng() * 0.4;
         const chimneyX = this.state.x + this.state.width * 0.22;
         const chimneyY = this.state.y - this.state.height * 0.96;
         fluid.spawnBubble(

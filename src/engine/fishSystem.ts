@@ -108,9 +108,9 @@ const SPECIES_SPECS: Record<FishSpecies, SpeciesSpec> = {
 };
 
 const DENSITY_TARGETS: Record<FishDensity, Record<FishSpecies, number>> = {
-  low: { neonTetra: 4, guppy: 2, angelfish: 2, betta: 1 },
-  normal: { neonTetra: 7, guppy: 4, angelfish: 3, betta: 2 },
-  high: { neonTetra: 12, guppy: 6, angelfish: 5, betta: 2 },
+  low: { neonTetra: 12, guppy: 6, angelfish: 6, betta: 3 },
+  normal: { neonTetra: 21, guppy: 12, angelfish: 9, betta: 6 },
+  high: { neonTetra: 36, guppy: 18, angelfish: 15, betta: 6 },
 };
 
 const GUPPY_PALETTES = [
@@ -268,16 +268,21 @@ export class FishSystem {
       let cohX = 0;
       let cohY = 0;
       let neighborCount = 0;
+      const maxCheckRadius = Math.max(spec.schoolRadius, spec.separationRadius);
+      const maxCheckRadiusSq = maxCheckRadius * maxCheckRadius;
 
       for (const other of this.fishes) {
         if (other.id === fish.id || other.leaving) continue;
         const dx = other.x - fish.x;
         const dy = other.y - fish.y;
-        const d = Math.hypot(dx, dy);
-        if (d <= 0.001) continue;
+        const dSq = dx * dx + dy * dy;
+        if (dSq <= 0.0001 || dSq > maxCheckRadiusSq) continue;
+        const d = Math.sqrt(dSq);
 
         const sameKind = other.species === fish.species;
-        const minGap = sameKind ? spec.separationRadius : spec.separationRadius * 0.78;
+        const minGap = sameKind
+          ? spec.separationRadius
+          : Math.min(spec.separationRadius * 0.78, 48);
         if (d < minGap) {
           const push = (minGap - d) / minGap;
           sepX -= (dx / d) * push * 85;
@@ -291,6 +296,13 @@ export class FishSystem {
           cohY += other.y;
           neighborCount++;
         }
+      }
+
+      const sepMag = Math.hypot(sepX, sepY);
+      if (sepMag > 165) {
+        const scale = 165 / sepMag;
+        sepX *= scale;
+        sepY *= scale;
       }
 
       steerX += sepX * spec.separationWeight;
