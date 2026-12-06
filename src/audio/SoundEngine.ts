@@ -7,23 +7,37 @@ export interface SoundChannels {
   tap: number;
 }
 
+const AUDIO_BASE = `${import.meta.env.BASE_URL}audio/`;
+const FOUNTAIN_AUDIO_URL = `${AUDIO_BASE}fountain.mp3`;
+const BUBBLE_AUDIO_URLS = [
+  `${AUDIO_BASE}bubble-1.mp3`,
+  `${AUDIO_BASE}bubble-2.mp3`,
+  `${AUDIO_BASE}bubble-3.mp3`,
+  `${AUDIO_BASE}bubble-4.mp3`,
+];
+
 /**
- * Web Audio API 기반 절차적 수조 사운드 엔진.
- * 잔잔한 졸졸졸 분수 소리, 기포, 빗소리(비 표시 시에만 활성), 유리 두드리기 소리를
- * 부드러운 필터와 다중 모듈레이션으로 합성한다.
+ * Web Audio API 기반 수조 사운드 엔진.
+ * 분수(기본 물소리)와 기포(수면 도달 시 4종 공기 방울 소리)는 실제 MP3 음원을
+ * 무이음 루프 및 랜덤 배분으로 재생하고, 빗소리·유리 두드리기는 절차적으로 합성한다.
  */
 export class SoundEngine {
   private ctx: AudioContext | null = null;
   private masterGain: GainNode | null = null;
   private fountainGain: GainNode | null = null;
-  private bubbleAmbientGain: GainNode | null = null;
+  private bubbleGain: GainNode | null = null;
   private rainGain: GainNode | null = null;
 
   private noiseBuffer: AudioBuffer | null = null;
-  private trickleNoiseBuffer: AudioBuffer | null = null;
+  private fountainBuffer: AudioBuffer | null = null;
+  private fountainSource: AudioBufferSourceNode | null = null;
+  private bubbleBuffers: AudioBuffer[] = [];
+  private lastBubbleIndex = -1;
+  private audioAssetsLoading = false;
+  private disposed = false;
+
   private activeSources: AudioScheduledSourceNode[] = [];
   private nextBubblePopTime = 0;
-  private nextFountainTrickleTime = 0;
 
   private unlocked = false;
   private muted = false;
@@ -70,10 +84,11 @@ export class SoundEngine {
   }
 
   /**
-   * 첫 사용자 제스처에서 AudioContext를 생성·해제하고 루프 노드를 연결한다.
+   * 첫 사용자 제스처에서 AudioContext를 생성·해제하고 MP3 음원 및 오디오 그래프를 초기화한다.
    */
   public async unlockAndResume(): Promise<boolean> {
     this.unlocked = true;
+    this.disposed = false;
     try {
       if (!this.ctx) {
         const AudioCtor =
@@ -92,6 +107,10 @@ export class SoundEngine {
         await this.ctx.resume();
       }
       this.applyGains();
+      void this.loadAudioAssets(this.ctx);
+      if (this.fountainBuffer && !this.fountainSource) {
+        this.startFountainLoop(this.ctx);
+      }
       const running = this.ctx.state === 'running';
       this.onStateChange?.(running);
       return running;
@@ -111,6 +130,9 @@ export class SoundEngine {
         await this.ctx.resume();
       }
       this.applyGains();
+      if (this.fountainBuffer && !this.fountainSource) {
+        this.startFountainLoop(this.ctx);
+      }
       this.onStateChange?.(this.ctx.state === 'running');
     } catch {
       // 자동재생 제한 등 일시적 실패는 무시
@@ -168,9 +190,68 @@ export class SoundEngine {
     osc2.stop(now + 0.095);
   }
 
+  /**
+   * 상승 기포가 수면에 닿는 순간에만 호출되며, 긴 쿨다운으로 빈도를 낮춰 4종 공기 방울 소리를 랜덤 재생한다.
+   */
+  public playSurfaceBubblePop(_radius = 2.5): void {
+    if (
+      !this.ctx ||
+      this.ctx.state !== 'running' ||
+      !this.bubbleGain ||
+      this.muted ||
+      this.channels.bubbles <= 0.01 ||
+      this.bubbleBuffers.length === 0
+    ) {
+      return;
+    }
+    const ctx = this.ctx;
+    const now = ctx.currentTime;
+    if (now < this.nextBubblePopTime) {
+      return;
+    }
+
+    const count = this.bubbleBuffers.length;
+    let idx = 0;
+    if (count > 1) {
+      idx = Math.floor(Math.random() * count);
+      if (idx === this.lastBubbleIndex) {
+        idx = (idx + 1 + Math.floor(Math.random() * (count - 1))) % count;
+      }
+    }
+    this.lastBubbleIndex = idx;
+
+    const chosen = this.bubbleBuffers[idx];
+    const cooldown = Math.max(chosen.duration + 2.5, 4.5 + Math.random() * 2.5);
+    this.nextBubblePopTime = now + cooldown;
+
+    const src = ctx.createBufferSource();
+    src.buffer = chosen;
+    src.playbackRate.value = 0.96 + Math.random() * 0.08;
+
+    const hitGain = ctx.createGain();
+    hitGain.gain.value = 0.85 + Math.random() * 0.2;
+
+    src.connect(hitGain);
+    hitGain.connect(this.bubbleGain);
+    src.start(now);
+  }
+
   public dispose(): void {
+    this.disposed = true;
     this.nextBubblePopTime = 0;
-    this.nextFountainTrickleTime = 0;
+    this.audioAssetsLoading = false;
+    this.lastBubbleIndex = -1;
+
+    if (this.fountainSource) {
+      try {
+        this.fountainSource.stop();
+        this.fountainSource.disconnect();
+      } catch {
+        // 이미 정지된 노드 무시
+      }
+      this.fountainSource = null;
+    }
+
     for (const src of this.activeSources) {
       try {
         src.stop();
@@ -185,129 +266,30 @@ export class SoundEngine {
       this.ctx = null;
     }
     this.noiseBuffer = null;
-    this.trickleNoiseBuffer = null;
+    this.fountainBuffer = null;
+    this.bubbleBuffers = [];
     this.masterGain = null;
     this.fountainGain = null;
-    this.bubbleAmbientGain = null;
+    this.bubbleGain = null;
     this.rainGain = null;
   }
 
   private setupGraph(ctx: AudioContext): void {
     this.noiseBuffer = this.createPinkNoiseBuffer(ctx, 3);
-    this.trickleNoiseBuffer = this.createWhiteNoiseBuffer(ctx, 3);
 
     this.masterGain = ctx.createGain();
     this.masterGain.gain.value = this.muted ? 0 : 1;
     this.masterGain.connect(ctx.destination);
 
-    // 1. 분수 물줄기 채널 (고역 통과 + 흔들리는 2중 밴드패스 + 다중 잔물결 LFO -> 졸졸졸 작은 물소리)
+    // 1. 분수(기본 물소리) 채널
     this.fountainGain = ctx.createGain();
     this.fountainGain.gain.value = 0;
-
-    const fountainSrc = ctx.createBufferSource();
-    fountainSrc.buffer = this.trickleNoiseBuffer;
-    fountainSrc.loop = true;
-
-    const fHp = ctx.createBiquadFilter();
-    fHp.type = 'highpass';
-    fHp.frequency.value = 980;
-    fHp.Q.value = 0.7;
-
-    const fBp1 = ctx.createBiquadFilter();
-    fBp1.type = 'bandpass';
-    fBp1.frequency.value = 1520;
-    fBp1.Q.value = 2.8;
-
-    const fBp1Lfo = ctx.createOscillator();
-    fBp1Lfo.type = 'sine';
-    fBp1Lfo.frequency.value = 1.7;
-    const fBp1LfoDepth = ctx.createGain();
-    fBp1LfoDepth.gain.value = 240;
-    fBp1Lfo.connect(fBp1LfoDepth);
-    fBp1LfoDepth.connect(fBp1.frequency);
-    fBp1Lfo.start();
-    this.activeSources.push(fBp1Lfo);
-
-    const fBp2 = ctx.createBiquadFilter();
-    fBp2.type = 'bandpass';
-    fBp2.frequency.value = 2850;
-    fBp2.Q.value = 3.4;
-
-    const fBp2Lfo = ctx.createOscillator();
-    fBp2Lfo.type = 'sine';
-    fBp2Lfo.frequency.value = 2.55;
-    const fBp2LfoDepth = ctx.createGain();
-    fBp2LfoDepth.gain.value = 340;
-    fBp2Lfo.connect(fBp2LfoDepth);
-    fBp2LfoDepth.connect(fBp2.frequency);
-    fBp2Lfo.start();
-    this.activeSources.push(fBp2Lfo);
-
-    const fBp2Gain = ctx.createGain();
-    fBp2Gain.gain.value = 0.48;
-
-    const fLp = ctx.createBiquadFilter();
-    fLp.type = 'lowpass';
-    fLp.frequency.value = 4300;
-    fLp.Q.value = 0.7;
-
-    const fountainMod = ctx.createGain();
-    fountainMod.gain.value = 0.72;
-
-    const fModLfo1 = ctx.createOscillator();
-    fModLfo1.type = 'sine';
-    fModLfo1.frequency.value = 1.25;
-    const fModLfo1Depth = ctx.createGain();
-    fModLfo1Depth.gain.value = 0.15;
-    fModLfo1.connect(fModLfo1Depth);
-    fModLfo1Depth.connect(fountainMod.gain);
-    fModLfo1.start();
-    this.activeSources.push(fModLfo1);
-
-    const fModLfo2 = ctx.createOscillator();
-    fModLfo2.type = 'sine';
-    fModLfo2.frequency.value = 2.85;
-    const fModLfo2Depth = ctx.createGain();
-    fModLfo2Depth.gain.value = 0.1;
-    fModLfo2.connect(fModLfo2Depth);
-    fModLfo2Depth.connect(fountainMod.gain);
-    fModLfo2.start();
-    this.activeSources.push(fModLfo2);
-
-    const fountainBedGain = ctx.createGain();
-    fountainBedGain.gain.value = 0.55;
-
-    fountainSrc.connect(fHp);
-    fHp.connect(fBp1);
-    fHp.connect(fBp2);
-    fBp1.connect(fLp);
-    fBp2.connect(fBp2Gain);
-    fBp2Gain.connect(fLp);
-    fLp.connect(fountainMod);
-    fountainMod.connect(fountainBedGain);
-    fountainBedGain.connect(this.fountainGain);
     this.fountainGain.connect(this.masterGain);
-    fountainSrc.start();
-    this.activeSources.push(fountainSrc);
 
-    // 2. 기포 채널 (저역 럼블을 배제한 가벼운 수중 공간감 + 수면 물방울 소리)
-    this.bubbleAmbientGain = ctx.createGain();
-    this.bubbleAmbientGain.gain.value = 0;
-
-    const bubbleSrc = ctx.createBufferSource();
-    bubbleSrc.buffer = this.noiseBuffer;
-    bubbleSrc.loop = true;
-
-    const bFilter = ctx.createBiquadFilter();
-    bFilter.type = 'bandpass';
-    bFilter.frequency.value = 580;
-    bFilter.Q.value = 1.8;
-
-    bubbleSrc.connect(bFilter);
-    bFilter.connect(this.bubbleAmbientGain);
-    this.bubbleAmbientGain.connect(this.masterGain);
-    bubbleSrc.start();
-    this.activeSources.push(bubbleSrc);
+    // 2. 공기 방울(물방울) 채널
+    this.bubbleGain = ctx.createGain();
+    this.bubbleGain.gain.value = 0;
+    this.bubbleGain.connect(this.masterGain);
 
     // 3. 빗소리 채널 (비 표시 중일 때만 페이드인, 평상시 게인 0)
     this.rainGain = ctx.createGain();
@@ -357,95 +339,167 @@ export class SoundEngine {
     };
   }
 
-  /**
-   * 상승 기포가 수면에 닿는 순간에만 호출되어 쿨다운을 두고 잔잔한 물방울 톡 소리를 낸다.
-   */
-  public playSurfaceBubblePop(radius = 2.5): void {
+  private async loadAudioAssets(ctx: AudioContext): Promise<void> {
+    if (this.audioAssetsLoading) return;
     if (
-      !this.ctx ||
-      this.ctx.state !== 'running' ||
-      !this.masterGain ||
-      this.muted ||
-      this.channels.bubbles <= 0.01
+      this.fountainBuffer &&
+      this.bubbleBuffers.length === BUBBLE_AUDIO_URLS.length
     ) {
       return;
     }
-    const ctx = this.ctx;
-    const now = ctx.currentTime;
-    if (now < this.nextBubblePopTime) {
+
+    this.audioAssetsLoading = true;
+    try {
+      const fetchAndDecode = async (url: string): Promise<AudioBuffer | null> => {
+        try {
+          const res = await fetch(url);
+          if (!res.ok) return null;
+          const arr = await res.arrayBuffer();
+          if (this.disposed || this.ctx !== ctx) return null;
+          return await ctx.decodeAudioData(arr);
+        } catch {
+          return null;
+        }
+      };
+
+      const needsFountain = !this.fountainBuffer;
+      const needsBubbles = this.bubbleBuffers.length === 0;
+
+      const [fountainDecoded, bubbleDecodedList] = await Promise.all([
+        needsFountain ? fetchAndDecode(FOUNTAIN_AUDIO_URL) : Promise.resolve(null),
+        needsBubbles
+          ? Promise.all(BUBBLE_AUDIO_URLS.map((u) => fetchAndDecode(u)))
+          : Promise.resolve([]),
+      ]);
+
+      if (this.disposed || this.ctx !== ctx) return;
+
+      if (needsFountain && fountainDecoded) {
+        this.fountainBuffer = this.makeSeamlessLoopBuffer(ctx, fountainDecoded);
+        this.startFountainLoop(ctx);
+      }
+
+      if (needsBubbles && bubbleDecodedList.length > 0) {
+        const trimmed: AudioBuffer[] = [];
+        for (const buf of bubbleDecodedList) {
+          if (buf) {
+            trimmed.push(this.trimEdgePadding(ctx, buf, 0.04));
+          }
+        }
+        if (trimmed.length > 0) {
+          this.bubbleBuffers = trimmed;
+        }
+      }
+    } finally {
+      this.audioAssetsLoading = false;
+    }
+  }
+
+  private startFountainLoop(ctx: AudioContext): void {
+    if (
+      this.disposed ||
+      this.ctx !== ctx ||
+      !this.fountainBuffer ||
+      !this.fountainGain ||
+      this.fountainSource
+    ) {
       return;
     }
-    this.nextBubblePopTime = now + 1.15 + Math.random() * 0.55;
-
-    const osc = ctx.createOscillator();
-    const lp = ctx.createBiquadFilter();
-    const gain = ctx.createGain();
-
-    const sizeNorm = clamp((radius - 1.5) / 3.5, 0, 1);
-    const startFreq = 370 - sizeNorm * 130 + (Math.random() - 0.5) * 45;
-    const endFreq = startFreq * (1.72 + Math.random() * 0.42);
-
-    osc.type = 'sine';
-    osc.frequency.setValueAtTime(startFreq, now);
-    osc.frequency.exponentialRampToValueAtTime(endFreq, now + 0.085);
-
-    lp.type = 'lowpass';
-    lp.frequency.setValueAtTime(860, now);
-
-    const peak = 0.032 * this.channels.bubbles;
-    gain.gain.setValueAtTime(0.0001, now);
-    gain.gain.linearRampToValueAtTime(peak, now + 0.014);
-    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.11);
-
-    osc.connect(lp);
-    lp.connect(gain);
-    gain.connect(this.masterGain);
-
-    osc.start(now);
-    osc.stop(now + 0.12);
+    const src = ctx.createBufferSource();
+    src.buffer = this.fountainBuffer;
+    src.loop = true;
+    src.connect(this.fountainGain);
+    src.start();
+    this.fountainSource = src;
   }
 
   /**
-   * 분수 물방울이 수면에 떨어질 때 짧은 필터드 노이즈 잔물결 입자를 섞어 "졸졸졸" 질감을 더한다.
+   * MP3 디코딩 앞뒤 패딩을 잘라내고 꼬리 1.2초를 머리에 equal-power 크로스페이드하여
+   * 이음새 없는 무한 루프 AudioBuffer를 생성한다.
    */
-  public playFountainTrickle(): void {
-    if (
-      !this.ctx ||
-      this.ctx.state !== 'running' ||
-      !this.fountainGain ||
-      !this.trickleNoiseBuffer ||
-      this.muted ||
-      this.channels.fountain <= 0.01
-    ) {
-      return;
+  private makeSeamlessLoopBuffer(
+    ctx: AudioContext,
+    decoded: AudioBuffer
+  ): AudioBuffer {
+    const sr = decoded.sampleRate;
+    const chCount = decoded.numberOfChannels;
+    const trimSamples = Math.min(
+      Math.floor(sr * 0.06),
+      Math.floor(decoded.length * 0.08)
+    );
+    const usableLen = decoded.length - trimSamples * 2;
+    if (usableLen < sr * 2) {
+      return decoded;
     }
-    const ctx = this.ctx;
-    const now = ctx.currentTime;
-    if (now < this.nextFountainTrickleTime) {
-      return;
+
+    const fadeSamples = Math.min(
+      Math.floor(sr * 1.2),
+      Math.floor(usableLen * 0.15)
+    );
+    const outLen = usableLen - fadeSamples;
+    const outBuf = ctx.createBuffer(chCount, outLen, sr);
+
+    for (let ch = 0; ch < chCount; ch++) {
+      const src = decoded.getChannelData(ch);
+      const dst = outBuf.getChannelData(ch);
+
+      for (let i = fadeSamples; i < outLen; i++) {
+        dst[i] = src[trimSamples + i];
+      }
+
+      for (let i = 0; i < fadeSamples; i++) {
+        const t = i / fadeSamples;
+        const fadeIn = Math.sin(t * Math.PI * 0.5);
+        const fadeOut = Math.cos(t * Math.PI * 0.5);
+        dst[i] =
+          src[trimSamples + i] * fadeIn +
+          src[trimSamples + outLen + i] * fadeOut;
+      }
     }
-    this.nextFountainTrickleTime = now + 0.11 + Math.random() * 0.14;
 
-    const src = ctx.createBufferSource();
-    src.buffer = this.trickleNoiseBuffer;
-    const maxOffset = Math.max(0, this.trickleNoiseBuffer.duration - 0.08);
-    const offset = Math.random() * maxOffset;
+    return outBuf;
+  }
 
-    const bp = ctx.createBiquadFilter();
-    bp.type = 'bandpass';
-    bp.frequency.setValueAtTime(1650 + Math.random() * 1750, now);
-    bp.Q.setValueAtTime(4.5, now);
+  /**
+   * 원샷 공기 방울 MP3의 앞뒤 디코더 패딩을 제거하고 끝단 클릭 방지 미세 페이드를 적용한다.
+   */
+  private trimEdgePadding(
+    ctx: AudioContext,
+    decoded: AudioBuffer,
+    padSec = 0.04
+  ): AudioBuffer {
+    const sr = decoded.sampleRate;
+    const chCount = decoded.numberOfChannels;
+    const trimSamples = Math.min(
+      Math.floor(sr * padSec),
+      Math.floor(decoded.length * 0.08)
+    );
+    const outLen = decoded.length - trimSamples * 2;
+    if (outLen < Math.floor(sr * 0.1)) {
+      return decoded;
+    }
 
-    const gain = ctx.createGain();
-    gain.gain.setValueAtTime(0.0001, now);
-    gain.gain.linearRampToValueAtTime(0.55, now + 0.008);
-    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.042);
+    const outBuf = ctx.createBuffer(chCount, outLen, sr);
+    const fadeInSamples = Math.min(Math.floor(sr * 0.002), outLen);
+    const fadeOutSamples = Math.min(Math.floor(sr * 0.006), outLen);
 
-    src.connect(bp);
-    bp.connect(gain);
-    gain.connect(this.fountainGain);
+    for (let ch = 0; ch < chCount; ch++) {
+      const src = decoded.getChannelData(ch);
+      const dst = outBuf.getChannelData(ch);
+      for (let i = 0; i < outLen; i++) {
+        let s = src[trimSamples + i];
+        if (i < fadeInSamples) {
+          s *= i / fadeInSamples;
+        }
+        const tailRem = outLen - 1 - i;
+        if (tailRem < fadeOutSamples) {
+          s *= tailRem / fadeOutSamples;
+        }
+        dst[i] = s;
+      }
+    }
 
-    src.start(now, offset, 0.055);
+    return outBuf;
   }
 
   private applyGains(): void {
@@ -457,14 +511,14 @@ export class SoundEngine {
     }
     if (this.fountainGain) {
       this.fountainGain.gain.setTargetAtTime(
-        this.channels.fountain * 0.14,
+        this.channels.fountain * 0.55,
         now,
         0.12
       );
     }
-    if (this.bubbleAmbientGain) {
-      this.bubbleAmbientGain.gain.setTargetAtTime(
-        this.channels.bubbles * 0.02,
+    if (this.bubbleGain) {
+      this.bubbleGain.gain.setTargetAtTime(
+        this.channels.bubbles * 0.65,
         now,
         0.12
       );
@@ -505,28 +559,6 @@ export class SoundEngine {
     }
 
     // 루프 경계 크로스페이드 처리로 이음새 잡음 제거
-    const fadeLen = Math.min(2048, Math.floor(length * 0.05));
-    for (let i = 0; i < fadeLen; i++) {
-      const t = i / fadeLen;
-      const tailIdx = length - fadeLen + i;
-      data[i] = data[i] * t + data[tailIdx] * (1 - t);
-    }
-
-    return buffer;
-  }
-
-  /**
-   * 작은 물줄기("졸졸졸") 합성을 위한 부드러운 진폭의 화이트 노이즈 루프 버퍼를 생성한다.
-   */
-  private createWhiteNoiseBuffer(ctx: AudioContext, seconds: number): AudioBuffer {
-    const length = Math.max(1, Math.floor(ctx.sampleRate * seconds));
-    const buffer = ctx.createBuffer(1, length, ctx.sampleRate);
-    const data = buffer.getChannelData(0);
-
-    for (let i = 0; i < length; i++) {
-      data[i] = (Math.random() * 2 - 1) * 0.25;
-    }
-
     const fadeLen = Math.min(2048, Math.floor(length * 0.05));
     for (let i = 0; i < fadeLen; i++) {
       const t = i / fadeLen;
