@@ -40,6 +40,11 @@ import { SettingsButton } from './ui/SettingsButton';
 import { SettingsPanel } from './ui/SettingsPanel';
 import { SoundUnlockBadge } from './ui/SoundUnlockBadge';
 
+interface AndroidAquariumBridge {
+  openLiveWallpaperPicker?: () => void;
+  notifySettingsChanged?: () => void;
+}
+
 interface AquariumDebugHandle {
   getMetrics: () => EngineMetrics;
   getSettings: () => AquariumSettings;
@@ -52,17 +57,36 @@ interface AquariumDebugHandle {
   placeWafer: (x: number, y: number) => void;
   advancePixelShift: () => void;
   getFishBoundsCheck: () => { outOfBoundsCount: number; totalCount: number };
+  setWallpaperPaused: (paused: boolean) => void;
+  reloadSettingsFromStorage: () => void;
 }
 
 declare global {
   interface Window {
     __AQUARIUM__?: AquariumDebugHandle;
+    AndroidAquarium?: AndroidAquariumBridge;
   }
 }
 
 export function App() {
+  const [isWallpaperMode] = useState(
+    () =>
+      typeof window !== 'undefined' &&
+      new URLSearchParams(window.location.search).get('wallpaper') === '1'
+  );
+  const [canSetLiveWallpaper] = useState(
+    () =>
+      !isWallpaperMode &&
+      typeof window !== 'undefined' &&
+      typeof window.AndroidAquarium?.openLiveWallpaperPicker === 'function'
+  );
   const [settings, setSettings] = useState<AquariumSettings>(() => loadSettings());
-  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(
+    () =>
+      !isWallpaperMode &&
+      typeof window !== 'undefined' &&
+      new URLSearchParams(window.location.search).get('openSettings') === '1'
+  );
   const [soundRunning, setSoundRunning] = useState(false);
   const [wakeLockActive, setWakeLockActive] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(() => isFullscreenActive());
@@ -73,12 +97,16 @@ export function App() {
   const contextMenuCountRef = useRef(0);
   const lastWeatherDateRef = useRef<string>(getLocalDateString());
   const firstGestureHandledRef = useRef(false);
+  const wallpaperPausedRef = useRef(false);
 
   const settingsRef = useRef(settings);
   useEffect(() => {
     settingsRef.current = settings;
-    saveSettings(settings);
-  }, [settings]);
+    if (!isWallpaperMode) {
+      saveSettings(settings);
+      window.AndroidAquarium?.notifySettingsChanged?.();
+    }
+  }, [settings, isWallpaperMode]);
 
   const [engine] = useState(
     () =>
@@ -246,6 +274,16 @@ export function App() {
 
       if (!targetLoc) {
         const cachedFallback = loadCachedForecast();
+        if (isWallpaperMode) {
+          if (cachedFallback) {
+            engine.setForecastWeather(cachedFallback.weather);
+            engine.setSunTimes(cachedFallback.sunriseMin, cachedFallback.sunsetMin);
+          } else {
+            engine.setForecastWeather('clear');
+            engine.setSunTimes(DEFAULT_SUNRISE_MIN, DEFAULT_SUNSET_MIN);
+          }
+          return;
+        }
         if (forceGeoRequest || typeof navigator !== 'undefined') {
           try {
             targetLoc = await requestBrowserLocation();
@@ -311,7 +349,7 @@ export function App() {
         syncAudioWithSettings(settingsRef.current);
       }
     },
-    [engine, syncAudioWithSettings]
+    [engine, isWallpaperMode, syncAudioWithSettings]
   );
 
   const handleFirstOrAnyGesture = useCallback(() => {
@@ -398,7 +436,9 @@ export function App() {
         settingsRef.current.fpsMode
       );
       loopRef.current = loop;
-      loop.start();
+      if (!wallpaperPausedRef.current) {
+        loop.start();
+      }
       syncDomTelemetry();
     },
     [engine, getRendererForStyle, syncDomTelemetry]
@@ -414,20 +454,29 @@ export function App() {
   );
 
   useEffect(() => {
-    const sound = new SoundEngine((running) => {
-      setSoundRunning(running);
-      syncDomTelemetry();
-    });
-    soundRef.current = sound;
-    engine.setOnBubbleSurfacePop((radius) => sound.playSurfaceBubblePop(radius));
-    syncAudioWithSettings(settingsRef.current);
+    let sound: SoundEngine | null = null;
+    let wakeLock: WakeLockManager | null = null;
 
-    const wakeLock = new WakeLockManager((active) => {
-      setWakeLockActive(active);
-      syncDomTelemetry();
-    });
-    wakeLockRef.current = wakeLock;
-    void wakeLock.request();
+    if (!isWallpaperMode) {
+      sound = new SoundEngine((running) => {
+        setSoundRunning(running);
+        syncDomTelemetry();
+      });
+      soundRef.current = sound;
+      engine.setOnBubbleSurfacePop((radius) => sound?.playSurfaceBubblePop(radius));
+      syncAudioWithSettings(settingsRef.current);
+
+      wakeLock = new WakeLockManager((active) => {
+        setWakeLockActive(active);
+        syncDomTelemetry();
+      });
+      wakeLockRef.current = wakeLock;
+      void wakeLock.request();
+    } else {
+      soundRef.current = null;
+      wakeLockRef.current = null;
+      engine.setOnBubbleSurfacePop(null);
+    }
 
     const unsubscribeFullscreen = subscribeFullscreenChange((active) => {
       setIsFullscreen(active);
@@ -449,14 +498,17 @@ export function App() {
     const rolloverInterval = window.setInterval(checkDateRollover, 60000);
     const handleVisibility = () => {
       if (document.visibilityState === 'visible') {
-        void wakeLock.request();
-        void sound.handleVisibilityResume();
+        if (!isWallpaperMode) {
+          void wakeLock?.request();
+          void sound?.handleVisibilityResume();
+        }
         checkDateRollover();
       }
     };
     document.addEventListener('visibilitychange', handleVisibility);
 
     const handleKeyDown = (e: KeyboardEvent) => {
+      if (isWallpaperMode) return;
       if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
       if (e.key !== 'f' && e.key !== 'F') return;
       const target = e.target as HTMLElement | null;
@@ -479,7 +531,9 @@ export function App() {
         engine.getMetrics(loopRef.current?.getMeasuredFps() ?? 0, settingsRef.current),
       getSettings: () => settingsRef.current,
       updateSettings,
-      openSettings: () => setSettingsOpen(true),
+      openSettings: () => {
+        if (!isWallpaperMode) setSettingsOpen(true);
+      },
       closeSettings: () => setSettingsOpen(false),
       toggleFullscreen: () => {
         handleFirstOrAnyGesture();
@@ -487,7 +541,7 @@ export function App() {
       },
       tapGlass: (x, y) => {
         engine.handleGlassTap(x, y);
-        sound.playGlassTap();
+        sound?.playGlassTap();
         syncDomTelemetry();
       },
       dropPellet: (x) => {
@@ -510,6 +564,44 @@ export function App() {
         );
         return { outOfBoundsCount: out.length, totalCount: active.length };
       },
+      setWallpaperPaused: (paused: boolean) => {
+        wallpaperPausedRef.current = paused;
+        const loop = loopRef.current;
+        if (!loop) return;
+        if (paused) {
+          loop.stop();
+        } else {
+          loop.start();
+        }
+      },
+      reloadSettingsFromStorage: () => {
+        const reloaded = loadSettings();
+        engine.setAquascapeTheme(reloaded.aquascapeTheme);
+        engine.setFishCounts(reloaded.fishCounts);
+        engine.setCleanerCounts(reloaded.cleanerCounts);
+        engine.setAirPumpStyle(reloaded.airPumpStyle);
+        engine.setSeasonMode(reloaded.seasonMode);
+        engine.setLightingMode(reloaded.lightingMode);
+        engine.setWeatherMode(reloaded.weatherMode);
+
+        const targetRenderer = getRendererForStyle(reloaded.artStyle);
+        const loop = loopRef.current;
+        if (loop) {
+          if (settingsRef.current.artStyle !== reloaded.artStyle) {
+            loop.setRenderer(targetRenderer);
+          } else {
+            targetRenderer.rebuildCaches(engine);
+          }
+          loop.setFpsMode(reloaded.fpsMode);
+        } else {
+          targetRenderer.rebuildCaches(engine);
+        }
+
+        settingsRef.current = reloaded;
+        setSettings(reloaded);
+        void syncForecast();
+        syncDomTelemetry();
+      },
     };
 
     const telemetryTimer = window.setInterval(syncDomTelemetry, 120);
@@ -527,16 +619,20 @@ export function App() {
       realisticRendererRef.current = null;
       pixelRendererRef.current?.dispose();
       pixelRendererRef.current = null;
-      sound.dispose();
+      sound?.dispose();
       soundRef.current = null;
-      void wakeLock.release();
+      if (wakeLock) {
+        void wakeLock.release();
+      }
       wakeLockRef.current = null;
       delete window.__AQUARIUM__;
     };
   }, [
     engine,
+    getRendererForStyle,
     handleFirstOrAnyGesture,
     handleToggleFullscreen,
+    isWallpaperMode,
     syncAudioWithSettings,
     syncDomTelemetry,
     syncForecast,
@@ -548,9 +644,11 @@ export function App() {
       <AquariumCanvas
         engine={engine}
         settings={settings}
+        disableLongPress={isWallpaperMode}
         onCanvasReady={handleCanvasReady}
         onResize={handleResize}
         onOpenSettings={() => {
+          if (isWallpaperMode) return;
           handleFirstOrAnyGesture();
           setSettingsOpen(true);
         }}
@@ -562,7 +660,7 @@ export function App() {
         }}
       />
 
-      {!soundRunning && (
+      {!isWallpaperMode && !soundRunning && (
         <SoundUnlockBadge
           onEnableSound={() => {
             handleFirstOrAnyGesture();
@@ -570,64 +668,73 @@ export function App() {
         />
       )}
 
-      <div className="hud-top-right">
-        {settings.feedingMode && !settingsOpen && (
-          <FeedingBadge
-            foodType={settings.foodType}
-            onExitFeeding={() => updateSettings({ feedingMode: false })}
+      {!isWallpaperMode && (
+        <div className="hud-top-right">
+          {settings.feedingMode && !settingsOpen && (
+            <FeedingBadge
+              foodType={settings.foodType}
+              onExitFeeding={() => updateSettings({ feedingMode: false })}
+            />
+          )}
+          {fullscreenSupported && (
+            <FullscreenButton
+              isFullscreen={isFullscreen}
+              onClick={handleToggleFullscreen}
+            />
+          )}
+          <SettingsButton
+            isOpen={settingsOpen}
+            onClick={() => {
+              handleFirstOrAnyGesture();
+              setSettingsOpen((open) => !open);
+            }}
           />
-        )}
-        {fullscreenSupported && (
-          <FullscreenButton
-            isFullscreen={isFullscreen}
-            onClick={handleToggleFullscreen}
-          />
-        )}
-        <SettingsButton
+        </div>
+      )}
+
+      {!isWallpaperMode && (
+        <SettingsPanel
           isOpen={settingsOpen}
-          onClick={() => {
+          settings={settings}
+          resolvedSeason={engine.ambience.resolvedSeason}
+          resolvedLighting={engine.ambience.resolvedLighting}
+          weatherStatusText={weatherStatusText}
+          wakeLockActive={wakeLockActive}
+          isFullscreen={isFullscreen}
+          fullscreenSupported={fullscreenSupported}
+          canSetLiveWallpaper={canSetLiveWallpaper}
+          onOpenLiveWallpaperPicker={() => {
             handleFirstOrAnyGesture();
-            setSettingsOpen((open) => !open);
+            window.AndroidAquarium?.openLiveWallpaperPicker?.();
+          }}
+          onClose={() => setSettingsOpen(false)}
+          onUpdateSettings={updateSettings}
+          onToggleFullscreen={handleToggleFullscreen}
+          onUseGeolocation={() => {
+            handleFirstOrAnyGesture();
+            void (async () => {
+              try {
+                const loc = await requestBrowserLocation();
+                saveLocation(loc);
+                await syncForecast(loc);
+              } catch {
+                setWeatherStatusText('위치 권한 없음 · 맑음 또는 기존 예보로 표시 중');
+              }
+            })();
+          }}
+          onSelectCity={(city: GeocodingResult) => {
+            handleFirstOrAnyGesture();
+            const loc: SavedLocation = {
+              lat: Number(city.latitude.toFixed(4)),
+              lon: Number(city.longitude.toFixed(4)),
+              cityName: city.name,
+              source: 'city',
+            };
+            saveLocation(loc);
+            void syncForecast(loc);
           }}
         />
-      </div>
-
-      <SettingsPanel
-        isOpen={settingsOpen}
-        settings={settings}
-        resolvedSeason={engine.ambience.resolvedSeason}
-        resolvedLighting={engine.ambience.resolvedLighting}
-        weatherStatusText={weatherStatusText}
-        wakeLockActive={wakeLockActive}
-        isFullscreen={isFullscreen}
-        fullscreenSupported={fullscreenSupported}
-        onClose={() => setSettingsOpen(false)}
-        onUpdateSettings={updateSettings}
-        onToggleFullscreen={handleToggleFullscreen}
-        onUseGeolocation={() => {
-          handleFirstOrAnyGesture();
-          void (async () => {
-            try {
-              const loc = await requestBrowserLocation();
-              saveLocation(loc);
-              await syncForecast(loc);
-            } catch {
-              setWeatherStatusText('위치 권한 없음 · 맑음 또는 기존 예보로 표시 중');
-            }
-          })();
-        }}
-        onSelectCity={(city: GeocodingResult) => {
-          handleFirstOrAnyGesture();
-          const loc: SavedLocation = {
-            lat: Number(city.latitude.toFixed(4)),
-            lon: Number(city.longitude.toFixed(4)),
-            cityName: city.name,
-            source: 'city',
-          };
-          saveLocation(loc);
-          void syncForecast(loc);
-        }}
-      />
+      )}
     </main>
   );
 }

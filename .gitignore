@@ -26,3 +26,7 @@ dist-ssr
 # 로컬 검증용 대용량 미리보기 및 스크린샷 제외
 preview/
 screenshots/
+
+# Android 번들 및 APK 빌드 산출물 제외
+dist-android/
+android/build/

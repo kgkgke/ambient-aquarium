@@ -36,6 +36,8 @@ interface SettingsPanelProps {
   wakeLockActive: boolean;
   isFullscreen: boolean;
   fullscreenSupported: boolean;
+  canSetLiveWallpaper?: boolean;
+  onOpenLiveWallpaperPicker?: () => void;
   onClose: () => void;
   onUpdateSettings: (patch: Partial<AquariumSettings>) => void;
   onToggleFullscreen: () => void;
@@ -88,6 +90,8 @@ export function SettingsPanel({
   wakeLockActive,
   isFullscreen,
   fullscreenSupported,
+  canSetLiveWallpaper = false,
+  onOpenLiveWallpaperPicker,
   onClose,
   onUpdateSettings,
   onToggleFullscreen,
@@ -309,6 +313,29 @@ export function SettingsPanel({
             </svg>
           </button>
         </div>
+
+        {canSetLiveWallpaper && (
+          <section className="settings-section">
+            <div className="settings-section-row">
+              <span className="settings-label">갤럭시 라이브 배경화면</span>
+              <span className="settings-status-pill">안드로이드 전용</span>
+            </div>
+            <button
+              id="set-live-wallpaper-button"
+              type="button"
+              className="action-chip-btn wallpaper-primary-btn"
+              onClick={() => {
+                resetAutoHideTimer();
+                onOpenLiveWallpaperPicker?.();
+              }}
+            >
+              배경화면으로 설정하기
+            </button>
+            <p className="settings-hint">
+              현재 설정한 어항 디자인·물고기·계절·조명 상태가 홈화면과 잠금화면 배경에 그대로 반영됩니다.
+            </p>
+          </section>
+        )}
 
         <section className="settings-section">
           <div className="settings-section-row">

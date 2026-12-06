@@ -485,6 +485,20 @@ body,
   border-color: rgba(94, 194, 198, 0.4);
 }
 
+.wallpaper-primary-btn {
+  width: 100%;
+  padding: 9px 12px;
+  font-size: 13px;
+  font-weight: 600;
+  background: var(--accent-teal-soft);
+  border-color: rgba(94, 194, 198, 0.48);
+}
+
+.wallpaper-primary-btn:hover {
+  background: rgba(94, 194, 198, 0.34);
+  border-color: rgba(94, 194, 198, 0.7);
+}
+
 .city-results-list {
   display: flex;
   flex-direction: column;

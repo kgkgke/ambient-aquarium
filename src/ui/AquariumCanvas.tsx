@@ -6,6 +6,7 @@ import type { AquariumSettings } from '../types/aquarium';
 interface AquariumCanvasProps {
   engine: AquariumEngine;
   settings: AquariumSettings;
+  disableLongPress?: boolean;
   onCanvasReady: (canvas: HTMLCanvasElement, ctx: CanvasRenderingContext2D) => void;
   onResize: (width: number, height: number, dpr: number) => void;
   onOpenSettings: () => void;
@@ -26,6 +27,7 @@ const RING_CIRCUMFERENCE = 2 * Math.PI * 22;
 export function AquariumCanvas({
   engine,
   settings,
+  disableLongPress = false,
   onCanvasReady,
   onResize,
   onOpenSettings,
@@ -154,7 +156,9 @@ export function AquariumCanvas({
       current.rafId = window.requestAnimationFrame(updateHoldProgress);
     };
 
-    pointerState.rafId = window.requestAnimationFrame(updateHoldProgress);
+    pointerState.rafId = disableLongPress
+      ? null
+      : window.requestAnimationFrame(updateHoldProgress);
   };
 
   const handlePointerMove = (e: React.PointerEvent<HTMLCanvasElement>) => {
