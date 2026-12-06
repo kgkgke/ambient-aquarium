@@ -3,11 +3,12 @@ import { getSubstrateY } from './layoutSystem';
 import type { FluidSystem } from './fluidSystem';
 import type { PelletFood, WaferFood, WorldBounds } from '../types/aquarium';
 
-export const MAX_PELLETS = 40;
-export const MAX_WAFERS = 3;
+export const MAX_PELLETS = 50;
+export const MAX_WAFERS = 5;
+export const WAFER_CAPACITY_SCALE = 3.0;
 
 /**
- * 알갱이 먹이(최대 40개)와 벽면 태블릿 먹이(최대 3개)의 생성, 침강 및 선입선출 제한을 관리한다.
+ * 알갱이 먹이(최대 50개, 2회분)와 벽면 태블릿 먹이(최대 5개, 3배 용량)의 생성, 침강 및 제한을 관리한다.
  */
 export class FoodSystem {
   public readonly pellets: PelletFood[] = [];
@@ -17,7 +18,7 @@ export class FoodSystem {
   private readonly rng = createSeededRng(91823);
 
   /**
-   * 수면선에서 알갱이 먹이를 투하한다. 40개 초과 시 가장 오래된 먹이를 제거한다.
+   * 수면선에서 알갱이 먹이를 투하한다. 50개 초과 시 가장 오래된 먹이를 제거한다.
    */
   public addPellet(x: number, bounds: WorldBounds, fluid: FluidSystem): PelletFood {
     const safeX = clamp(x + (this.rng() - 0.5) * 14, 16, Math.max(24, bounds.width - 16));
@@ -33,10 +34,12 @@ export class FoodSystem {
       y: surfaceY + 2,
       vx: (this.rng() - 0.5) * 12,
       vy: 18 + this.rng() * 14,
-      radius: 2.8 + this.rng() * 1.1,
+      radius: 3.4 + this.rng() * 1.2,
       phase: this.rng() * Math.PI * 2,
       settled: false,
       age: 0,
+      bitesLeft: 2,
+      maxBites: 2,
     };
 
     this.pellets.push(pellet);
@@ -46,7 +49,7 @@ export class FoodSystem {
   }
 
   /**
-   * 탭한 지점의 유리벽에 둥근 태블릿 먹이를 부착한다. 3개 초과 시 가장 오래된 태블릿을 제거한다.
+   * 탭한 지점의 유리벽에 둥근 태블릿 먹이를 부착한다. 5개 초과 시 가장 오래된 태블릿을 제거한다.
    */
   public addWafer(x: number, y: number, bounds: WorldBounds, fluid: FluidSystem): WaferFood {
     const safeX = clamp(x, 26, Math.max(32, bounds.width - 26));
@@ -62,7 +65,7 @@ export class FoodSystem {
       x: safeX,
       y: safeY,
       amount: 1.0,
-      maxRadius: 11.5,
+      maxRadius: 13.0,
       nibblers: 0,
       age: 0,
       crumbPhase: this.rng() * Math.PI * 2,
@@ -80,10 +83,24 @@ export class FoodSystem {
     }
   }
 
+  /** 알갱이 먹이를 한 입씩 소비하고, 모두 먹히면 목록에서 제거한다. */
+  public eatPelletBite(id: number): boolean {
+    const idx = this.pellets.findIndex((p) => p.id === id);
+    if (idx === -1) return false;
+    const p = this.pellets[idx];
+    p.bitesLeft -= 1;
+    if (p.bitesLeft <= 0) {
+      this.pellets.splice(idx, 1);
+    } else {
+      p.radius = Math.max(2.3, p.radius * 0.78);
+    }
+    return true;
+  }
+
   public nibbleWafer(waferId: number, amount: number): void {
     const idx = this.wafers.findIndex((w) => w.id === waferId);
     if (idx === -1) return;
-    this.wafers[idx].amount -= amount;
+    this.wafers[idx].amount -= amount / WAFER_CAPACITY_SCALE;
     this.wafers[idx].nibblers += 1;
     if (this.wafers[idx].amount <= 0.03) {
       this.wafers.splice(idx, 1);
@@ -114,8 +131,8 @@ export class FoodSystem {
         p.y = groundY;
       }
 
-      // 바닥에 오래 남아 물에 녹아 자연스럽게 사라지도록 처리 (최대 55초)
-      if (p.age > 55) {
+      // 바닥에 오래 남아 물에 녹아 자연스럽게 사라지도록 처리 (최대 90초)
+      if (p.age > 90) {
         this.pellets.splice(i, 1);
       }
     }

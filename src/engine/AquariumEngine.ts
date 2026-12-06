@@ -76,6 +76,9 @@ export class AquariumEngine {
     this.weather.setPreviewMode(initialSettings.weatherPreview ?? 'none');
 
     const density = initialSettings.density ?? 'normal';
+    const creatureScale = initialSettings.creatureScale ?? 1.0;
+    this.fish.creatureScale = creatureScale;
+    this.cleaners.creatureScale = creatureScale;
     this.plants.init(this.bounds, this.aquascapeTheme);
     this.fish.init(
       this.bounds,
@@ -169,6 +172,16 @@ export class AquariumEngine {
       this.bounds,
       this.plants.rootedPlants,
       this.decor
+    );
+  }
+
+  public setCreatureScale(scale: number): void {
+    this.fish.setCreatureScale(scale);
+    this.cleaners.setCreatureScale(
+      scale,
+      this.bounds,
+      this.decor,
+      this.plants.rootedPlants
     );
   }
 

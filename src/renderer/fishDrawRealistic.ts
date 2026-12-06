@@ -1,7 +1,8 @@
 import { clamp, lerp } from '../engine/math';
+import { drawExtraRealisticFish } from './fishDrawExtra';
 import type { CleanerEntity, FishEntity, SpineSegment } from '../types/aquarium';
 
-interface SpineFrame {
+export interface SpineFrame {
   x: number;
   y: number;
   nx: number;
@@ -133,8 +134,10 @@ export function drawRealisticFish(
     drawHastatus(ctx, fish, frames, dorsalSign);
   } else if (fish.species === 'glowTetra') {
     drawGlowTetra(ctx, fish, frames, dorsalSign);
-  } else {
+  } else if (fish.species === 'betta') {
     drawBetta(ctx, fish, frames, dorsalSign, time);
+  } else {
+    drawExtraRealisticFish(ctx, fish, frames);
   }
 
   ctx.restore();

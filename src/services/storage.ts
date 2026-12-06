@@ -17,6 +17,8 @@ import type {
   FishCounts,
   FishDensity,
   FishSpecies,
+  WallpaperChangeIntervalMin,
+  WallpaperChangeMode,
 } from '../types/aquarium';
 
 const SETTINGS_STORAGE_KEY = 'aquarium_settings_v1';
@@ -32,6 +34,20 @@ function resolveAquascapeTheme(raw: unknown): AquascapeTheme {
     return raw;
   }
   return 'planted';
+}
+
+function resolveWallpaperChangeMode(raw: unknown): WallpaperChangeMode {
+  if (raw === 'onWake' || raw === 'interval' || raw === 'both' || raw === 'off') {
+    return raw;
+  }
+  return 'off';
+}
+
+function resolveWallpaperInterval(raw: unknown): WallpaperChangeIntervalMin {
+  if (raw === 5 || raw === 15 || raw === 30 || raw === 60) {
+    return raw;
+  }
+  return 15;
 }
 
 export const DEFAULT_SETTINGS: AquariumSettings = {
@@ -53,6 +69,12 @@ export const DEFAULT_SETTINGS: AquariumSettings = {
   volumeBubbles: 0.5,
   volumeRain: 0.55,
   volumeTap: 0.35,
+  zoomScale: 1.0,
+  creatureScale: 1.0,
+  wallpaperChangeMode: 'off',
+  wallpaperChangeIntervalMin: 15,
+  wallpaperShuffleTheme: true,
+  wallpaperShuffleCreatures: true,
 };
 
 function resolveFishCounts(
@@ -164,6 +186,24 @@ export function loadSettings(): AquariumSettings {
         typeof p.volumeTap === 'number'
           ? clamp(p.volumeTap, 0, 1)
           : DEFAULT_SETTINGS.volumeTap,
+      zoomScale:
+        typeof p.zoomScale === 'number'
+          ? clamp(p.zoomScale, 0.7, 1.5)
+          : DEFAULT_SETTINGS.zoomScale,
+      creatureScale:
+        typeof p.creatureScale === 'number'
+          ? clamp(p.creatureScale, 0.6, 1.6)
+          : DEFAULT_SETTINGS.creatureScale,
+      wallpaperChangeMode: resolveWallpaperChangeMode(p.wallpaperChangeMode),
+      wallpaperChangeIntervalMin: resolveWallpaperInterval(p.wallpaperChangeIntervalMin),
+      wallpaperShuffleTheme:
+        typeof p.wallpaperShuffleTheme === 'boolean'
+          ? p.wallpaperShuffleTheme
+          : DEFAULT_SETTINGS.wallpaperShuffleTheme,
+      wallpaperShuffleCreatures:
+        typeof p.wallpaperShuffleCreatures === 'boolean'
+          ? p.wallpaperShuffleCreatures
+          : DEFAULT_SETTINGS.wallpaperShuffleCreatures,
     };
   } catch {
     return {
@@ -193,6 +233,12 @@ export function saveSettings(settings: AquariumSettings): void {
       volumeBubbles: settings.volumeBubbles,
       volumeRain: settings.volumeRain,
       volumeTap: settings.volumeTap,
+      zoomScale: settings.zoomScale,
+      creatureScale: settings.creatureScale,
+      wallpaperChangeMode: settings.wallpaperChangeMode,
+      wallpaperChangeIntervalMin: settings.wallpaperChangeIntervalMin,
+      wallpaperShuffleTheme: settings.wallpaperShuffleTheme,
+      wallpaperShuffleCreatures: settings.wallpaperShuffleCreatures,
     };
     window.localStorage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify(persisted));
   } catch {

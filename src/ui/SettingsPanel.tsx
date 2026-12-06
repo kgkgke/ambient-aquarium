@@ -22,6 +22,8 @@ import type {
   ResolvedLighting,
   ResolvedSeason,
   SeasonMode,
+  WallpaperChangeIntervalMin,
+  WallpaperChangeMode,
   WeatherMode,
   WeatherPreviewMode,
 } from '../types/aquarium';
@@ -38,6 +40,7 @@ interface SettingsPanelProps {
   fullscreenSupported: boolean;
   canSetLiveWallpaper?: boolean;
   onOpenLiveWallpaperPicker?: () => void;
+  onPreviewRandomScene: () => void;
   onClose: () => void;
   onUpdateSettings: (patch: Partial<AquariumSettings>) => void;
   onToggleFullscreen: () => void;
@@ -92,6 +95,7 @@ export function SettingsPanel({
   fullscreenSupported,
   canSetLiveWallpaper = false,
   onOpenLiveWallpaperPicker,
+  onPreviewRandomScene,
   onClose,
   onUpdateSettings,
   onToggleFullscreen,
@@ -184,6 +188,20 @@ export function SettingsPanel({
     { value: 'classic', label: '일반 어항' },
   ];
 
+  const wallpaperModeOptions: Array<{ value: WallpaperChangeMode; label: string }> = [
+    { value: 'off', label: '꺼짐' },
+    { value: 'onWake', label: '화면 켤 때' },
+    { value: 'interval', label: '시간마다' },
+    { value: 'both', label: '둘 다' },
+  ];
+
+  const wallpaperIntervalOptions: Array<{ value: WallpaperChangeIntervalMin; label: string }> = [
+    { value: 5, label: '5분' },
+    { value: 15, label: '15분' },
+    { value: 30, label: '30분' },
+    { value: 60, label: '60분' },
+  ];
+
   const densityOptions: Array<{ value: FishDensity; label: string }> = [
     { value: 'low', label: '적음' },
     { value: 'normal', label: '보통' },
@@ -234,13 +252,28 @@ export function SettingsPanel({
     { value: 30, label: '30fps 절전' },
   ];
 
-  const fishSliderItems: Array<{ key: FishSpecies; label: string }> = [
+  const freshwaterFishItems: Array<{ key: FishSpecies; label: string }> = [
     { key: 'neonTetra', label: '네온 테트라' },
     { key: 'guppy', label: '구피' },
     { key: 'angelfish', label: '엔젤피시' },
     { key: 'betta', label: '베타' },
     { key: 'hastatus', label: '하스타투스' },
     { key: 'glowTetra', label: '형광테트라' },
+    { key: 'discus', label: '디스커스' },
+    { key: 'rasbora', label: '하레퀸 라스보라' },
+    { key: 'rummyNose', label: '러미노즈 테트라' },
+    { key: 'rainbowfish', label: '보세마니 레인보우' },
+  ];
+
+  const reefFishItems: Array<{ key: FishSpecies; label: string }> = [
+    { key: 'clownfish', label: '크라운피시 (니모)' },
+    { key: 'blueTang', label: '블루탱' },
+    { key: 'yellowTang', label: '옐로우탱' },
+    { key: 'butterflyfish', label: '나비고기' },
+  ];
+
+  const specialCreatureItems: Array<{ key: FishSpecies; label: string }> = [
+    { key: 'miniTurtle', label: '미니 거북이' },
   ];
 
   const bottomCleanerItems: Array<{ key: CleanerKind; label: string }> = [
@@ -410,6 +443,152 @@ export function SettingsPanel({
 
         <section className="settings-section">
           <div className="settings-section-row">
+            <span className="settings-label">화면 배율 · 생물 크기</span>
+            <button
+              id="reset-scales-button"
+              type="button"
+              className="action-chip-btn"
+              onClick={() => {
+                resetAutoHideTimer();
+                onUpdateSettings({ zoomScale: 1.0, creatureScale: 1.0 });
+              }}
+            >
+              100% 초기화
+            </button>
+          </div>
+          <div className="slider-list">
+            <label className="species-slider-row" htmlFor="zoom-scale-slider">
+              <span>어항 확대/축소</span>
+              <input
+                id="zoom-scale-slider"
+                type="range"
+                min={70}
+                max={150}
+                step={5}
+                value={Math.round(settings.zoomScale * 100)}
+                className="volume-slider"
+                onChange={(e) => {
+                  resetAutoHideTimer();
+                  onUpdateSettings({ zoomScale: Number(e.target.value) / 100 });
+                }}
+              />
+              <span className="slider-value">{Math.round(settings.zoomScale * 100)}%</span>
+            </label>
+
+            <label className="species-slider-row" htmlFor="creature-scale-slider">
+              <span>생물 크기 비율</span>
+              <input
+                id="creature-scale-slider"
+                type="range"
+                min={60}
+                max={160}
+                step={5}
+                value={Math.round(settings.creatureScale * 100)}
+                className="volume-slider"
+                onChange={(e) => {
+                  resetAutoHideTimer();
+                  onUpdateSettings({ creatureScale: Number(e.target.value) / 100 });
+                }}
+              />
+              <span className="slider-value">{Math.round(settings.creatureScale * 100)}%</span>
+            </label>
+          </div>
+        </section>
+
+        <section className="settings-section">
+          <div className="settings-section-row">
+            <span className="settings-label">배경화면 자동 변화</span>
+            <button
+              id="preview-random-scene"
+              type="button"
+              className="action-chip-btn"
+              onClick={() => {
+                resetAutoHideTimer();
+                onPreviewRandomScene();
+              }}
+            >
+              랜덤 조합 미리보기
+            </button>
+          </div>
+
+          <div className="segmented-group-wrap" role="group" aria-label="배경화면 자동 변화 방식">
+            {wallpaperModeOptions.map((opt) => (
+              <button
+                key={opt.value}
+                id={`wallpaper-change-mode-${opt.value}`}
+                type="button"
+                className={`segmented-btn ${settings.wallpaperChangeMode === opt.value ? 'is-selected' : ''}`}
+                onClick={() => {
+                  resetAutoHideTimer();
+                  onUpdateSettings({ wallpaperChangeMode: opt.value });
+                }}
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
+
+          {(settings.wallpaperChangeMode === 'interval' ||
+            settings.wallpaperChangeMode === 'both') && (
+            <div className="segmented-group" role="group" aria-label="배경화면 자동 변화 간격">
+              {wallpaperIntervalOptions.map((opt) => (
+                <button
+                  key={opt.value}
+                  id={`wallpaper-interval-${opt.value}`}
+                  type="button"
+                  className={`segmented-btn ${settings.wallpaperChangeIntervalMin === opt.value ? 'is-selected' : ''}`}
+                  onClick={() => {
+                    resetAutoHideTimer();
+                    onUpdateSettings({ wallpaperChangeIntervalMin: opt.value });
+                  }}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
+          )}
+
+          <div className="settings-section-row">
+            <span className="settings-hint">배경 테마 랜덤 변경</span>
+            <button
+              id="wallpaper-shuffle-theme"
+              type="button"
+              className={`toggle-pill ${settings.wallpaperShuffleTheme ? 'is-on' : ''}`}
+              aria-pressed={settings.wallpaperShuffleTheme}
+              onClick={() => {
+                resetAutoHideTimer();
+                onUpdateSettings({ wallpaperShuffleTheme: !settings.wallpaperShuffleTheme });
+              }}
+            >
+              <span className="toggle-dot" aria-hidden="true" />
+              <span>{settings.wallpaperShuffleTheme ? '켜짐' : '꺼짐'}</span>
+            </button>
+          </div>
+
+          <div className="settings-section-row">
+            <span className="settings-hint">어종 · 개체수 랜덤 변경</span>
+            <button
+              id="wallpaper-shuffle-creatures"
+              type="button"
+              className={`toggle-pill ${settings.wallpaperShuffleCreatures ? 'is-on' : ''}`}
+              aria-pressed={settings.wallpaperShuffleCreatures}
+              onClick={() => {
+                resetAutoHideTimer();
+                onUpdateSettings({ wallpaperShuffleCreatures: !settings.wallpaperShuffleCreatures });
+              }}
+            >
+              <span className="toggle-dot" aria-hidden="true" />
+              <span>{settings.wallpaperShuffleCreatures ? '켜짐' : '꺼짐'}</span>
+            </button>
+          </div>
+
+          <p className="settings-hint">
+            라이브 배경화면에서 화면을 껐다 켜거나 지정한 시간마다 저장 설정을 덮어쓰지 않고 테마와 생물 조합이 자동으로 바뀝니다.
+          </p>
+        </section>
+
+        <section className="settings-section">
+          <div className="settings-section-row">
             <span className="settings-label">물고기 · 생물 개체수</span>
             <span className="settings-status-pill">총 {totalCreatures}마리</span>
           </div>
@@ -435,8 +614,8 @@ export function SettingsPanel({
           </div>
 
           <div className="slider-list">
-            <div className="slider-sublabel">관상어</div>
-            {fishSliderItems.map((item) => {
+            <div className="slider-sublabel">담수 관상어</div>
+            {freshwaterFishItems.map((item) => {
               const count = settings.fishCounts[item.key];
               return (
                 <label
@@ -496,6 +675,76 @@ export function SettingsPanel({
                   : `${settings.cleanerCounts.pleco}마리`}
               </span>
             </label>
+
+            <div className="slider-sublabel">산호초 관상어</div>
+            {reefFishItems.map((item) => {
+              const count = settings.fishCounts[item.key];
+              return (
+                <label
+                  key={item.key}
+                  className="species-slider-row"
+                  htmlFor={`count-fish-${item.key}`}
+                >
+                  <span>{item.label}</span>
+                  <input
+                    id={`count-fish-${item.key}`}
+                    type="range"
+                    min={0}
+                    max={FISH_MAX_COUNTS[item.key]}
+                    step={1}
+                    value={count}
+                    className="volume-slider"
+                    onChange={(e) => {
+                      resetAutoHideTimer();
+                      onUpdateSettings({
+                        fishCounts: {
+                          ...settings.fishCounts,
+                          [item.key]: Number(e.target.value),
+                        },
+                      });
+                    }}
+                  />
+                  <span className="slider-value">
+                    {count === 0 ? '없음' : `${count}마리`}
+                  </span>
+                </label>
+              );
+            })}
+
+            <div className="slider-sublabel">특수 생물</div>
+            {specialCreatureItems.map((item) => {
+              const count = settings.fishCounts[item.key];
+              return (
+                <label
+                  key={item.key}
+                  className="species-slider-row"
+                  htmlFor={`count-fish-${item.key}`}
+                >
+                  <span>{item.label}</span>
+                  <input
+                    id={`count-fish-${item.key}`}
+                    type="range"
+                    min={0}
+                    max={FISH_MAX_COUNTS[item.key]}
+                    step={1}
+                    value={count}
+                    className="volume-slider"
+                    onChange={(e) => {
+                      resetAutoHideTimer();
+                      onUpdateSettings({
+                        fishCounts: {
+                          ...settings.fishCounts,
+                          [item.key]: Number(e.target.value),
+                        },
+                      });
+                    }}
+                  />
+                  <span className="slider-value">
+                    {count === 0 ? '없음' : `${count}마리`}
+                  </span>
+                </label>
+              );
+            })}
 
             <div className="slider-sublabel">바닥 · 청소 생물</div>
             {bottomCleanerItems.map((item) => {
@@ -759,7 +1008,7 @@ export function SettingsPanel({
           </div>
 
           <p className="settings-hint">
-            기본 탭은 유리 두드리기입니다. 먹이 주기 모드를 켜면 화면을 탭해 선택한 먹이를 줄 수 있어요.
+            기본 탭은 유리 두드리기입니다. 벽면 태블릿은 최대 5개(대용량 3배), 알갱이 먹이도 대용량(2회분)으로 늘었으며, 생물은 2분 내 최대 3회만 먹어 배부르면 무리하게 쫓지 않습니다.
           </p>
         </section>
 

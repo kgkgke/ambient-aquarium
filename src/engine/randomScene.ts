@@ -1,0 +1,153 @@
+import type {
+  AquascapeTheme,
+  CleanerCounts,
+  FishCounts,
+  FishSpecies,
+} from '../types/aquarium';
+
+export interface RandomSceneOptions {
+  currentTheme: AquascapeTheme;
+  shuffleTheme: boolean;
+  shuffleCreatures: boolean;
+  currentFishCounts: FishCounts;
+  currentCleanerCounts: CleanerCounts;
+}
+
+export interface GeneratedRandomScene {
+  aquascapeTheme: AquascapeTheme;
+  fishCounts: FishCounts;
+  cleanerCounts: CleanerCounts;
+}
+
+const ALL_THEMES: AquascapeTheme[] = ['coral', 'wood', 'rock', 'planted', 'classic'];
+
+function randInt(min: number, max: number): number {
+  return Math.floor(Math.random() * (max - min + 1)) + min;
+}
+
+function pickRandom<T>(arr: readonly T[]): T {
+  return arr[Math.floor(Math.random() * arr.length)];
+}
+
+function zeroFishCounts(): FishCounts {
+  return {
+    neonTetra: 0,
+    guppy: 0,
+    angelfish: 0,
+    betta: 0,
+    hastatus: 0,
+    glowTetra: 0,
+    discus: 0,
+    rasbora: 0,
+    rummyNose: 0,
+    rainbowfish: 0,
+    clownfish: 0,
+    blueTang: 0,
+    yellowTang: 0,
+    butterflyfish: 0,
+    miniTurtle: 0,
+  };
+}
+
+function buildRandomCountsForTheme(
+  theme: AquascapeTheme
+): { fishCounts: FishCounts; cleanerCounts: CleanerCounts } {
+  const fish = zeroFishCounts();
+
+  if (theme === 'coral') {
+    // 산호초 어항 테마: 해수 리프 어종 + 거북이(선택)
+    fish.clownfish = randInt(2, 6);
+    fish.blueTang = randInt(1, 3);
+    fish.yellowTang = randInt(1, 4);
+    fish.butterflyfish = randInt(1, 4);
+    if (Math.random() < 0.35) fish.rainbowfish = randInt(2, 5);
+    if (Math.random() < 0.65) fish.miniTurtle = randInt(1, 2);
+
+    return {
+      fishCounts: fish,
+      cleanerCounts: {
+        pleco: 0,
+        corydoras: 0,
+        shrimp: randInt(4, 10),
+        snail: randInt(2, 5),
+      },
+    };
+  }
+
+  // 담수 테마별 어울리는 군영/포인트 조합
+  const schoolingPool: FishSpecies[] =
+    theme === 'wood'
+      ? ['neonTetra', 'rummyNose', 'rasbora', 'hastatus']
+      : theme === 'rock'
+        ? ['neonTetra', 'rasbora', 'rummyNose', 'glowTetra']
+        : theme === 'classic'
+          ? ['neonTetra', 'guppy', 'rummyNose']
+          : ['neonTetra', 'rummyNose', 'rasbora', 'hastatus', 'glowTetra'];
+
+  const pickedSchoolers = [...schoolingPool].sort(() => Math.random() - 0.5).slice(0, randInt(2, 3));
+  for (const sp of pickedSchoolers) {
+    fish[sp] = theme === 'classic' ? randInt(6, 16) : randInt(8, 22);
+  }
+
+  if (theme === 'planted' || theme === 'wood') {
+    if (Math.random() < 0.65) fish.discus = randInt(2, 4);
+    if (Math.random() < 0.6) fish.angelfish = randInt(2, 6);
+    if (Math.random() < 0.7) fish.rainbowfish = randInt(3, 6);
+    if (Math.random() < 0.65) fish.guppy = randInt(4, 10);
+    if (Math.random() < 0.35) fish.betta = randInt(1, 3);
+  } else if (theme === 'rock') {
+    fish.rainbowfish = randInt(3, 6);
+    if (Math.random() < 0.65) fish.guppy = randInt(4, 10);
+    if (Math.random() < 0.45) fish.angelfish = randInt(2, 5);
+  } else {
+    fish.guppy = fish.guppy || randInt(6, 12);
+    if (Math.random() < 0.55) fish.angelfish = randInt(2, 5);
+    if (Math.random() < 0.35) fish.betta = randInt(1, 2);
+  }
+
+  if (Math.random() < 0.68) {
+    fish.miniTurtle = randInt(1, 2);
+  }
+
+  const cleanerCounts: CleanerCounts =
+    theme === 'classic'
+      ? {
+          pleco: randInt(1, 2),
+          corydoras: randInt(2, 4),
+          shrimp: randInt(3, 6),
+          snail: randInt(1, 3),
+        }
+      : {
+          pleco: randInt(2, 4),
+          corydoras: randInt(2, 5),
+          shrimp: randInt(4, 10),
+          snail: randInt(2, 4),
+        };
+
+  return { fishCounts: fish, cleanerCounts };
+}
+
+/**
+ * 배경화면 화면 켜짐 또는 일정 주기마다 수조 테마 및 어종·개체수를 조화롭게 랜덤 전환한다.
+ */
+export function generateRandomAquascapeScene(
+  options: RandomSceneOptions
+): GeneratedRandomScene {
+  let aquascapeTheme = options.currentTheme;
+
+  if (options.shuffleTheme) {
+    const candidates = ALL_THEMES.filter((t) => t !== options.currentTheme);
+    aquascapeTheme = pickRandom(candidates.length > 0 ? candidates : ALL_THEMES);
+  }
+
+  if (options.shuffleCreatures) {
+    const { fishCounts, cleanerCounts } = buildRandomCountsForTheme(aquascapeTheme);
+    return { aquascapeTheme, fishCounts, cleanerCounts };
+  }
+
+  return {
+    aquascapeTheme,
+    fishCounts: { ...options.currentFishCounts },
+    cleanerCounts: { ...options.currentCleanerCounts },
+  };
+}

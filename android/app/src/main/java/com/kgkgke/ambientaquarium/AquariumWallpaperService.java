@@ -89,6 +89,7 @@ public class AquariumWallpaperService extends WallpaperService {
         private float currentDensity = 1.0f;
         private boolean isVisible = false;
         private boolean pageReady = false;
+        private long lastHiddenAtMs = 0L;
 
         private VirtualDisplay virtualDisplay;
         private WallpaperPresentation presentation;
@@ -188,15 +189,22 @@ public class AquariumWallpaperService extends WallpaperService {
         private void syncVisibilityState() {
             if (webView == null) return;
             if (isVisible) {
+                boolean wasLongHidden = lastHiddenAtMs > 0L
+                        && (System.currentTimeMillis() - lastHiddenAtMs) >= 3000L;
+                lastHiddenAtMs = 0L;
                 webView.onResume();
                 if (pageReady) {
-                    webView.evaluateJavascript(
-                            "window.__AQUARIUM__?.reloadSettingsFromStorage?.();"
-                                    + "window.__AQUARIUM__?.setWallpaperPaused?.(false);",
-                            null
-                    );
+                    String js = "window.__AQUARIUM__?.reloadSettingsFromStorage?.();"
+                            + "window.__AQUARIUM__?.setWallpaperPaused?.(false);";
+                    if (wasLongHidden) {
+                        js += "window.__AQUARIUM__?.onWallpaperWake?.();";
+                    }
+                    webView.evaluateJavascript(js, null);
                 }
             } else {
+                if (lastHiddenAtMs == 0L) {
+                    lastHiddenAtMs = System.currentTimeMillis();
+                }
                 if (pageReady) {
                     webView.evaluateJavascript(
                             "window.__AQUARIUM__?.setWallpaperPaused?.(true);",

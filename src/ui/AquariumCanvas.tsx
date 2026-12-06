@@ -43,6 +43,7 @@ export function AquariumCanvas({
   const onOpenSettingsRef = useRef(onOpenSettings);
   const onUserGestureRef = useRef(onUserGesture);
   const onGlassTapRef = useRef(onGlassTap);
+  const applySizeRef = useRef<(() => void) | null>(null);
 
   useEffect(() => {
     settingsRef.current = settings;
@@ -77,19 +78,25 @@ export function AquariumCanvas({
 
     const applySize = () => {
       const rect = container.getBoundingClientRect();
-      const width = Math.max(240, Math.round(rect.width));
-      const height = Math.max(240, Math.round(rect.height));
-      const dpr = clamp(window.devicePixelRatio || 1, 1, 3);
+      const cssWidth = Math.max(240, Math.round(rect.width));
+      const cssHeight = Math.max(240, Math.round(rect.height));
+      const deviceDpr = clamp(window.devicePixelRatio || 1, 1, 3);
 
-      const targetW = Math.round(width * dpr);
-      const targetH = Math.round(height * dpr);
+      const targetW = Math.round(cssWidth * deviceDpr);
+      const targetH = Math.round(cssHeight * deviceDpr);
       if (canvas.width !== targetW || canvas.height !== targetH) {
         canvas.width = targetW;
         canvas.height = targetH;
       }
-      onResizeRef.current(width, height, dpr);
+
+      const zoom = clamp(settingsRef.current.zoomScale || 1, 0.7, 1.5);
+      const worldW = Math.max(240, Math.round(cssWidth / zoom));
+      const worldH = Math.max(240, Math.round(cssHeight / zoom));
+      const renderDpr = targetW / worldW;
+      onResizeRef.current(worldW, worldH, renderDpr);
     };
 
+    applySizeRef.current = applySize;
     applySize();
     onCanvasReady(canvas, ctx);
 
@@ -102,10 +109,15 @@ export function AquariumCanvas({
     window.addEventListener('resize', handleDprChange);
 
     return () => {
+      applySizeRef.current = null;
       observer.disconnect();
       window.removeEventListener('resize', handleDprChange);
     };
   }, [onCanvasReady]);
+
+  useEffect(() => {
+    applySizeRef.current?.();
+  }, [settings.zoomScale]);
 
   const cancelLongPress = () => {
     const active = activePointerRef.current;
@@ -186,8 +198,8 @@ export function AquariumCanvas({
     }
 
     const rect = e.currentTarget.getBoundingClientRect();
-    const x = e.clientX - rect.left;
-    const y = e.clientY - rect.top;
+    const x = ((e.clientX - rect.left) / Math.max(1, rect.width)) * engine.bounds.width;
+    const y = ((e.clientY - rect.top) / Math.max(1, rect.height)) * engine.bounds.height;
 
     const currentSettings = settingsRef.current;
     if (!currentSettings.feedingMode) {

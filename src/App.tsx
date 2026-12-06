@@ -3,6 +3,8 @@ import { SoundEngine } from './audio/SoundEngine';
 import { AquariumEngine } from './engine/AquariumEngine';
 import { DENSITY_CLEANER_PRESETS } from './engine/cleanerSystem';
 import { DENSITY_FISH_PRESETS } from './engine/fishSystem';
+import { clamp } from './engine/math';
+import { generateRandomAquascapeScene } from './engine/randomScene';
 import { FrameLoop } from './loop/FrameLoop';
 import type { AquariumRenderer } from './renderer/AquariumRenderer';
 import { PixelRenderer } from './renderer/PixelRenderer';
@@ -59,6 +61,7 @@ interface AquariumDebugHandle {
   getFishBoundsCheck: () => { outOfBoundsCount: number; totalCount: number };
   setWallpaperPaused: (paused: boolean) => void;
   reloadSettingsFromStorage: () => void;
+  onWallpaperWake: () => void;
 }
 
 declare global {
@@ -98,6 +101,10 @@ export function App() {
   const lastWeatherDateRef = useRef<string>(getLocalDateString());
   const firstGestureHandledRef = useRef(false);
   const wallpaperPausedRef = useRef(false);
+  const lastAutoChangeAtRef = useRef<number>(0);
+  const lastStorageRawRef = useRef<string | null>(
+    typeof window !== 'undefined' ? window.localStorage.getItem('aquarium_settings_v1') : null
+  );
 
   const settingsRef = useRef(settings);
   useEffect(() => {
@@ -108,15 +115,17 @@ export function App() {
     }
   }, [settings, isWallpaperMode]);
 
-  const [engine] = useState(
-    () =>
-      new AquariumEngine(
-        typeof window !== 'undefined' ? window.innerWidth : 1280,
-        typeof window !== 'undefined' ? window.innerHeight : 800,
-        typeof window !== 'undefined' ? Math.min(window.devicePixelRatio || 1, 3) : 1,
-        settings
-      )
-  );
+  const [engine] = useState(() => {
+    const cssW = typeof window !== 'undefined' ? window.innerWidth : 1280;
+    const cssH = typeof window !== 'undefined' ? window.innerHeight : 800;
+    const deviceDpr =
+      typeof window !== 'undefined' ? clamp(window.devicePixelRatio || 1, 1, 3) : 1;
+    const initZoom = clamp(settings.zoomScale || 1, 0.7, 1.5);
+    const worldW = Math.max(240, Math.round(cssW / initZoom));
+    const worldH = Math.max(240, Math.round(cssH / initZoom));
+    const renderDpr = (cssW * deviceDpr) / worldW;
+    return new AquariumEngine(worldW, worldH, renderDpr, settings);
+  });
 
   const realisticRendererRef = useRef<RealisticRenderer | null>(null);
   const pixelRendererRef = useRef<PixelRenderer | null>(null);
@@ -387,6 +396,9 @@ export function App() {
         if (patch.cleanerCounts) {
           engine.setCleanerCounts(next.cleanerCounts);
         }
+        if (typeof patch.creatureScale === 'number' && patch.creatureScale !== prev.creatureScale) {
+          engine.setCreatureScale(patch.creatureScale);
+        }
         if (patch.aquascapeTheme && patch.aquascapeTheme !== prev.aquascapeTheme) {
           engine.setAquascapeTheme(patch.aquascapeTheme);
           getRendererForStyle(next.artStyle).rebuildCaches(engine);
@@ -423,6 +435,52 @@ export function App() {
     [engine, getRendererForStyle, handleFirstOrAnyGesture, syncAudioWithSettings, syncDomTelemetry]
   );
 
+  const applyRandomWallpaperScene = useCallback(() => {
+    const cur = settingsRef.current;
+    if (!cur.wallpaperShuffleTheme && !cur.wallpaperShuffleCreatures) return;
+    const scene = generateRandomAquascapeScene({
+      currentTheme: cur.aquascapeTheme,
+      shuffleTheme: cur.wallpaperShuffleTheme,
+      shuffleCreatures: cur.wallpaperShuffleCreatures,
+      currentFishCounts: cur.fishCounts,
+      currentCleanerCounts: cur.cleanerCounts,
+    });
+    if (scene.aquascapeTheme !== cur.aquascapeTheme) {
+      engine.setAquascapeTheme(scene.aquascapeTheme);
+      getRendererForStyle(cur.artStyle).rebuildCaches(engine);
+    }
+    engine.setFishCounts(scene.fishCounts);
+    engine.setCleanerCounts(scene.cleanerCounts);
+    lastAutoChangeAtRef.current = Date.now();
+    const next: AquariumSettings = {
+      ...cur,
+      aquascapeTheme: scene.aquascapeTheme,
+      fishCounts: scene.fishCounts,
+      cleanerCounts: scene.cleanerCounts,
+    };
+    settingsRef.current = next;
+    setSettings(next);
+    syncDomTelemetry();
+  }, [engine, getRendererForStyle, syncDomTelemetry]);
+
+  const handlePreviewRandomScene = useCallback(() => {
+    const cur = settingsRef.current;
+    const shuffleBoth = !cur.wallpaperShuffleTheme && !cur.wallpaperShuffleCreatures;
+    const scene = generateRandomAquascapeScene({
+      currentTheme: cur.aquascapeTheme,
+      shuffleTheme: shuffleBoth || cur.wallpaperShuffleTheme,
+      shuffleCreatures: shuffleBoth || cur.wallpaperShuffleCreatures,
+      currentFishCounts: cur.fishCounts,
+      currentCleanerCounts: cur.cleanerCounts,
+    });
+    lastAutoChangeAtRef.current = Date.now();
+    updateSettings({
+      aquascapeTheme: scene.aquascapeTheme,
+      fishCounts: scene.fishCounts,
+      cleanerCounts: scene.cleanerCounts,
+    });
+  }, [updateSettings]);
+
   const handleCanvasReady = useCallback(
     (_canvas: HTMLCanvasElement, ctx: CanvasRenderingContext2D) => {
       if (loopRef.current) {
@@ -454,6 +512,9 @@ export function App() {
   );
 
   useEffect(() => {
+    if (lastAutoChangeAtRef.current === 0) {
+      lastAutoChangeAtRef.current = Date.now();
+    }
     let sound: SoundEngine | null = null;
     let wakeLock: WakeLockManager | null = null;
 
@@ -540,7 +601,9 @@ export function App() {
         return toggleFullscreen(document.documentElement);
       },
       tapGlass: (x, y) => {
-        engine.handleGlassTap(x, y);
+        const wx = (x / Math.max(1, window.innerWidth)) * engine.bounds.width;
+        const wy = (y / Math.max(1, window.innerHeight)) * engine.bounds.height;
+        engine.handleGlassTap(wx, wy);
         sound?.playGlassTap();
         syncDomTelemetry();
       },
@@ -572,13 +635,43 @@ export function App() {
           loop.stop();
         } else {
           loop.start();
+          if (isWallpaperMode) {
+            const cur = settingsRef.current;
+            if (
+              (cur.wallpaperChangeMode === 'interval' || cur.wallpaperChangeMode === 'both') &&
+              Date.now() - lastAutoChangeAtRef.current >= cur.wallpaperChangeIntervalMin * 60_000
+            ) {
+              applyRandomWallpaperScene();
+            }
+          }
+        }
+      },
+      onWallpaperWake: () => {
+        if (!isWallpaperMode) return;
+        const cur = settingsRef.current;
+        const elapsed = Date.now() - lastAutoChangeAtRef.current;
+        if (
+          (cur.wallpaperChangeMode === 'onWake' || cur.wallpaperChangeMode === 'both') &&
+          elapsed >= 2500
+        ) {
+          applyRandomWallpaperScene();
+        } else if (
+          cur.wallpaperChangeMode === 'interval' &&
+          elapsed >= cur.wallpaperChangeIntervalMin * 60_000
+        ) {
+          applyRandomWallpaperScene();
         }
       },
       reloadSettingsFromStorage: () => {
+        const rawNow = window.localStorage.getItem('aquarium_settings_v1');
+        if (rawNow === lastStorageRawRef.current) return;
+        lastStorageRawRef.current = rawNow;
+
         const reloaded = loadSettings();
         engine.setAquascapeTheme(reloaded.aquascapeTheme);
         engine.setFishCounts(reloaded.fishCounts);
         engine.setCleanerCounts(reloaded.cleanerCounts);
+        engine.setCreatureScale(reloaded.creatureScale);
         engine.setAirPumpStyle(reloaded.airPumpStyle);
         engine.setSeasonMode(reloaded.seasonMode);
         engine.setLightingMode(reloaded.lightingMode);
@@ -597,6 +690,7 @@ export function App() {
           targetRenderer.rebuildCaches(engine);
         }
 
+        lastAutoChangeAtRef.current = Date.now();
         settingsRef.current = reloaded;
         setSettings(reloaded);
         void syncForecast();
@@ -605,9 +699,24 @@ export function App() {
     };
 
     const telemetryTimer = window.setInterval(syncDomTelemetry, 120);
+    const wallpaperAutoTimer = isWallpaperMode
+      ? window.setInterval(() => {
+          if (wallpaperPausedRef.current) return;
+          const cur = settingsRef.current;
+          if (
+            (cur.wallpaperChangeMode === 'interval' || cur.wallpaperChangeMode === 'both') &&
+            Date.now() - lastAutoChangeAtRef.current >= cur.wallpaperChangeIntervalMin * 60_000
+          ) {
+            applyRandomWallpaperScene();
+          }
+        }, 30000)
+      : null;
 
     return () => {
       window.clearInterval(telemetryTimer);
+      if (wallpaperAutoTimer !== null) {
+        window.clearInterval(wallpaperAutoTimer);
+      }
       window.clearInterval(rolloverInterval);
       document.removeEventListener('visibilitychange', handleVisibility);
       window.removeEventListener('keydown', handleKeyDown);
@@ -628,6 +737,7 @@ export function App() {
       delete window.__AQUARIUM__;
     };
   }, [
+    applyRandomWallpaperScene,
     engine,
     getRendererForStyle,
     handleFirstOrAnyGesture,
@@ -707,6 +817,7 @@ export function App() {
             handleFirstOrAnyGesture();
             window.AndroidAquarium?.openLiveWallpaperPicker?.();
           }}
+          onPreviewRandomScene={handlePreviewRandomScene}
           onClose={() => setSettingsOpen(false)}
           onUpdateSettings={updateSettings}
           onToggleFullscreen={handleToggleFullscreen}

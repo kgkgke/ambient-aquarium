@@ -140,6 +140,159 @@ const SPECIES_SPECS: Record<FishSpecies, SpeciesSpec> = {
     cohesionWeight: 0.85,
     separationWeight: 1.7,
   },
+  discus: {
+    segmentCount: 6,
+    length: 64,
+    bodyHeight: 34,
+    baseSpeed: 24,
+    minSpeed: 12,
+    maxSpeed: 54,
+    turnSpeed: 1.85,
+    depthMin: 0.24,
+    depthMax: 0.72,
+    curiousChance: 0.65,
+    schoolRadius: 145,
+    separationRadius: 58,
+    alignWeight: 0.7,
+    cohesionWeight: 0.65,
+    separationWeight: 1.85,
+  },
+  rasbora: {
+    segmentCount: 5,
+    length: 28,
+    bodyHeight: 8.5,
+    baseSpeed: 52,
+    minSpeed: 32,
+    maxSpeed: 100,
+    turnSpeed: 3.4,
+    depthMin: 0.24,
+    depthMax: 0.64,
+    curiousChance: 0.35,
+    schoolRadius: 125,
+    separationRadius: 27,
+    alignWeight: 1.55,
+    cohesionWeight: 1.2,
+    separationWeight: 1.9,
+  },
+  rummyNose: {
+    segmentCount: 5,
+    length: 32,
+    bodyHeight: 8.5,
+    baseSpeed: 58,
+    minSpeed: 36,
+    maxSpeed: 112,
+    turnSpeed: 3.5,
+    depthMin: 0.32,
+    depthMax: 0.74,
+    curiousChance: 0.3,
+    schoolRadius: 130,
+    separationRadius: 26,
+    alignWeight: 1.75,
+    cohesionWeight: 1.35,
+    separationWeight: 1.95,
+  },
+  rainbowfish: {
+    segmentCount: 6,
+    length: 44,
+    bodyHeight: 13.5,
+    baseSpeed: 48,
+    minSpeed: 28,
+    maxSpeed: 94,
+    turnSpeed: 2.8,
+    depthMin: 0.18,
+    depthMax: 0.62,
+    curiousChance: 0.58,
+    schoolRadius: 125,
+    separationRadius: 38,
+    alignWeight: 1.1,
+    cohesionWeight: 0.85,
+    separationWeight: 1.75,
+  },
+  clownfish: {
+    segmentCount: 6,
+    length: 40,
+    bodyHeight: 15,
+    baseSpeed: 38,
+    minSpeed: 20,
+    maxSpeed: 76,
+    turnSpeed: 2.8,
+    depthMin: 0.38,
+    depthMax: 0.82,
+    curiousChance: 0.82,
+    schoolRadius: 105,
+    separationRadius: 36,
+    alignWeight: 0.8,
+    cohesionWeight: 0.9,
+    separationWeight: 1.7,
+  },
+  blueTang: {
+    segmentCount: 6,
+    length: 56,
+    bodyHeight: 24,
+    baseSpeed: 46,
+    minSpeed: 24,
+    maxSpeed: 92,
+    turnSpeed: 2.5,
+    depthMin: 0.2,
+    depthMax: 0.7,
+    curiousChance: 0.66,
+    schoolRadius: 130,
+    separationRadius: 48,
+    alignWeight: 0.65,
+    cohesionWeight: 0.5,
+    separationWeight: 1.8,
+  },
+  yellowTang: {
+    segmentCount: 6,
+    length: 50,
+    bodyHeight: 26,
+    baseSpeed: 42,
+    minSpeed: 22,
+    maxSpeed: 84,
+    turnSpeed: 2.6,
+    depthMin: 0.22,
+    depthMax: 0.72,
+    curiousChance: 0.62,
+    schoolRadius: 125,
+    separationRadius: 46,
+    alignWeight: 0.6,
+    cohesionWeight: 0.45,
+    separationWeight: 1.8,
+  },
+  butterflyfish: {
+    segmentCount: 6,
+    length: 48,
+    bodyHeight: 24,
+    baseSpeed: 36,
+    minSpeed: 18,
+    maxSpeed: 74,
+    turnSpeed: 2.4,
+    depthMin: 0.24,
+    depthMax: 0.72,
+    curiousChance: 0.54,
+    schoolRadius: 120,
+    separationRadius: 44,
+    alignWeight: 0.65,
+    cohesionWeight: 0.55,
+    separationWeight: 1.75,
+  },
+  miniTurtle: {
+    segmentCount: 5,
+    length: 46,
+    bodyHeight: 24,
+    baseSpeed: 24,
+    minSpeed: 12,
+    maxSpeed: 48,
+    turnSpeed: 1.65,
+    depthMin: 0.22,
+    depthMax: 0.78,
+    curiousChance: 0.78,
+    schoolRadius: 110,
+    separationRadius: 56,
+    alignWeight: 0.2,
+    cohesionWeight: 0.15,
+    separationWeight: 2.0,
+  },
 };
 
 export const DEFAULT_FISH_COUNTS: FishCounts = {
@@ -149,6 +302,15 @@ export const DEFAULT_FISH_COUNTS: FishCounts = {
   betta: 6,
   hastatus: 12,
   glowTetra: 9,
+  discus: 0,
+  rasbora: 8,
+  rummyNose: 8,
+  rainbowfish: 4,
+  clownfish: 0,
+  blueTang: 0,
+  yellowTang: 0,
+  butterflyfish: 0,
+  miniTurtle: 1,
 };
 
 export const FISH_MAX_COUNTS: FishCounts = {
@@ -158,6 +320,15 @@ export const FISH_MAX_COUNTS: FishCounts = {
   betta: 18,
   hastatus: 36,
   glowTetra: 27,
+  discus: 12,
+  rasbora: 24,
+  rummyNose: 24,
+  rainbowfish: 12,
+  clownfish: 12,
+  blueTang: 9,
+  yellowTang: 9,
+  butterflyfish: 9,
+  miniTurtle: 6,
 };
 
 export const DENSITY_FISH_PRESETS: Record<FishDensity, FishCounts> = {
@@ -168,6 +339,15 @@ export const DENSITY_FISH_PRESETS: Record<FishDensity, FishCounts> = {
     betta: 3,
     hastatus: 6,
     glowTetra: 5,
+    discus: 0,
+    rasbora: 4,
+    rummyNose: 4,
+    rainbowfish: 2,
+    clownfish: 0,
+    blueTang: 0,
+    yellowTang: 0,
+    butterflyfish: 0,
+    miniTurtle: 1,
   },
   normal: { ...DEFAULT_FISH_COUNTS },
   high: {
@@ -177,6 +357,15 @@ export const DENSITY_FISH_PRESETS: Record<FishDensity, FishCounts> = {
     betta: 6,
     hastatus: 20,
     glowTetra: 15,
+    discus: 4,
+    rasbora: 14,
+    rummyNose: 14,
+    rainbowfish: 8,
+    clownfish: 0,
+    blueTang: 0,
+    yellowTang: 0,
+    butterflyfish: 0,
+    miniTurtle: 2,
   },
 };
 
@@ -204,13 +393,32 @@ const GLOW_TETRA_PALETTES = [
   { primary: '#b56bff', secondary: '#ecd4ff', fin: '#d19eff' },
 ];
 
+const DISCUS_PALETTES = [
+  { primary: '#2ca9cc', secondary: '#e47c44', fin: '#5cd2eb' },
+  { primary: '#e45c42', secondary: '#f2ce78', fin: '#f58868' },
+  { primary: '#3a8ebc', secondary: '#243a50', fin: '#6ebee0' },
+];
+
+const RAINBOW_PALETTES = [
+  { primary: '#3b83c6', secondary: '#f08f3c', fin: '#f6b352' },
+  { primary: '#e85d4c', secondary: '#76c5d4', fin: '#f2826e' },
+];
+
+const BUTTERFLY_PALETTES = [
+  { primary: '#f8f0df', secondary: '#eab338', fin: '#f2c54a' },
+  { primary: '#f5db56', secondary: '#26303c', fin: '#fae678' },
+];
+
 const SPATIAL_CELL_SIZE = 155;
+const MEAL_WINDOW_SEC = 120;
+const MAX_MEALS_PER_WINDOW = 3;
 
 /**
- * 관상어 6종의 척추 세그먼트 물리, 공간 격자 기반 군영(Boids), 성격별 반응 및 먹이 탐색을 담당한다.
+ * 관상어 14종 및 미니 거북이의 척추 물리, 공간 격자 기반 군영(Boids), 먹이 포만감 및 부상 호흡을 담당한다.
  */
 export class FishSystem {
   public readonly fishes: FishEntity[] = [];
+  public creatureScale = 1.0;
 
   private nextId = 1;
   private glowColorCursor = 0;
@@ -245,6 +453,35 @@ export class FishSystem {
    */
   public applyDensity(density: FishDensity, bounds: WorldBounds): void {
     this.applyCounts(DENSITY_FISH_PRESETS[density], bounds);
+  }
+
+  /**
+   * 생물 크기 배율 슬라이더 변경 시 기존 개체 크기를 즉시 비례 조정한다.
+   */
+  public setCreatureScale(scale: number): void {
+    const clamped = clamp(scale, 0.5, 2.0);
+    this.creatureScale = clamped;
+    for (const fish of this.fishes) {
+      fish.length = fish.baseLength * clamped;
+      fish.bodyHeight = fish.baseBodyHeight * clamped;
+      fish.segmentSpacing = fish.baseSegmentSpacing * clamped;
+    }
+  }
+
+  private pruneExpiredMeals(mealTimes: number[], time: number): void {
+    while (mealTimes.length > 0 && time - mealTimes[0] >= MEAL_WINDOW_SEC) {
+      mealTimes.shift();
+    }
+  }
+
+  private canEatNow(mealTimes: number[], time: number): boolean {
+    this.pruneExpiredMeals(mealTimes, time);
+    return mealTimes.length < MAX_MEALS_PER_WINDOW;
+  }
+
+  private recordMeal(mealTimes: number[], time: number): void {
+    this.pruneExpiredMeals(mealTimes, time);
+    mealTimes.push(time);
   }
 
   /**
@@ -394,13 +631,22 @@ export class FishSystem {
       steerX += Math.cos(wanderHeading) * 28;
       steerY += Math.sin(wanderHeading) * 16;
 
-      // 2. 선호 수심 유지
+      if (fish.species === 'miniTurtle' && !fish.leaving) {
+        fish.breathTimer -= dt;
+        if (fish.breathTimer <= 0 && !fish.surfacingForAir) {
+          fish.surfacingForAir = true;
+        }
+      }
+
+      // 2. 선호 수심 유지 (미니 거북이 수면 호흡 중일 때는 하강 유도 생략)
+      const turtleSurfacing =
+        fish.species === 'miniTurtle' && fish.surfacingForAir;
       const minPrefY = waterTop + waterHeight * fish.preferredDepthMin;
       const maxPrefY = Math.min(
         getSubstrateY(fish.x, bounds) - 24,
         waterTop + waterHeight * fish.preferredDepthMax
       );
-      if (fish.y < minPrefY) {
+      if (!turtleSurfacing && fish.y < minPrefY) {
         steerY += (minPrefY - fish.y) * 0.75;
       } else if (fish.y > maxPrefY) {
         steerY -= (fish.y - maxPrefY) * 0.75;
@@ -487,7 +733,7 @@ export class FishSystem {
         steerY += cy * 0.35 * spec.cohesionWeight;
       }
 
-      // 4. 유리 두드리기 성격별 반응 / 먹이 탐색 / 퇴장 조향
+      // 4. 유리 두드리기 성격별 반응 / 거북이 호흡 / 먹이 탐색 / 퇴장 조향
       if (fish.leaving) {
         const dirX = fish.leaveTargetX - fish.x;
         steerX = Math.sign(dirX || 1) * 140;
@@ -505,6 +751,17 @@ export class FishSystem {
           (0.75 + 0.25 * clamp(fish.reactionTimer / 1.8, 0, 1));
         if (fish.reactionTimer <= 0) {
           fish.reactionMode = 'none';
+        }
+      } else if (turtleSurfacing) {
+        const targetAirY = bounds.waterSurfaceY + 12;
+        const dy = targetAirY - fish.y;
+        steerX += Math.cos(fish.heading) * 26;
+        steerY += clamp(dy * 2.6, -180, 60);
+        targetSpeed = fish.baseSpeed * 1.25;
+        if (fish.y <= bounds.waterSurfaceY + 18) {
+          fish.surfacingForAir = false;
+          fish.breathTimer = 24 + this.rng() * 18;
+          fluid.addSurfaceImpulse(fish.x, bounds.width, 6.5, 1);
         }
       } else if (
         fish.reactionMode === 'curiousApproach' ||
@@ -533,7 +790,7 @@ export class FishSystem {
         if (fish.reactionTimer <= 0) {
           fish.reactionMode = 'none';
         }
-      } else {
+      } else if (this.canEatNow(fish.mealTimes, time)) {
         const foodTarget = this.findNearestFoodTarget(fish, food);
         if (foodTarget) {
           const dx = foodTarget.x - fish.x;
@@ -549,7 +806,9 @@ export class FishSystem {
               spec.maxSpeed * 0.92
             );
             if (d < fish.length * 0.34 + 6) {
-              food.removePelletById(foodTarget.id);
+              if (food.eatPelletBite(foodTarget.id)) {
+                this.recordMeal(fish.mealTimes, time);
+              }
             }
           } else {
             const stopDist = 26 + fish.length * 0.42;
@@ -564,6 +823,11 @@ export class FishSystem {
               steerY += Math.sin(orbit) * 44;
               targetSpeed = spec.minSpeed * 0.95;
               food.nibbleWafer(foodTarget.id, 0.085 * dt);
+              fish.waferNibbleAccum += dt;
+              if (fish.waferNibbleAccum >= 4.0) {
+                fish.waferNibbleAccum = 0;
+                this.recordMeal(fish.mealTimes, time);
+              }
             }
           }
         }
@@ -572,6 +836,9 @@ export class FishSystem {
       // 5. 수조 유리벽 및 수면/바닥 부드러운 회피
       const marginX = clamp(bounds.width * 0.075, 36, 76);
       const localBottom = getSubstrateY(fish.x, bounds) - 24;
+      const surfaceGuardY = turtleSurfacing
+        ? bounds.waterSurfaceY + 11
+        : waterTop + 8;
       if (!fish.leaving) {
         if (fish.x < marginX) {
           steerX += ((marginX - fish.x) / marginX) * 190;
@@ -579,8 +846,8 @@ export class FishSystem {
           steerX -= ((fish.x - (bounds.width - marginX)) / marginX) * 190;
         }
       }
-      if (fish.y < waterTop + 8) {
-        steerY += (waterTop + 8 - fish.y) * 5.2;
+      if (fish.y < surfaceGuardY) {
+        steerY += (surfaceGuardY - fish.y) * 5.2;
       } else if (fish.y > localBottom) {
         steerY -= (fish.y - localBottom) * 5.2;
       }
@@ -619,7 +886,9 @@ export class FishSystem {
         getSubstrateY(clamp(fish.x, 0, bounds.width), bounds) - 18;
       fish.y = clamp(
         fish.y,
-        bounds.waterSurfaceY + 14,
+        turtleSurfacing
+          ? bounds.waterSurfaceY + 10
+          : bounds.waterSurfaceY + 14,
         Math.max(bounds.waterSurfaceY + 24, clampedBottom)
       );
 
@@ -663,17 +932,25 @@ export class FishSystem {
     head.angle = fish.heading;
 
     const baseAmp =
-      fish.species === 'angelfish'
-        ? 0.055
-        : fish.species === 'betta'
-          ? 0.12
-          : fish.species === 'guppy'
-            ? 0.11
-            : fish.species === 'hastatus'
-              ? 0.09
-              : fish.species === 'glowTetra'
-                ? 0.085
-                : 0.095;
+      fish.species === 'miniTurtle'
+        ? 0.018
+        : fish.species === 'angelfish' || fish.species === 'discus'
+          ? 0.055
+          : fish.species === 'yellowTang' || fish.species === 'butterflyfish'
+            ? 0.068
+            : fish.species === 'betta'
+              ? 0.12
+              : fish.species === 'guppy'
+                ? 0.11
+                : fish.species === 'rainbowfish'
+                  ? 0.092
+                  : fish.species === 'hastatus'
+                    ? 0.09
+                    : fish.species === 'glowTetra' ||
+                        fish.species === 'blueTang' ||
+                        fish.species === 'clownfish'
+                      ? 0.085
+                      : 0.095;
 
     for (let i = 1; i < fish.segments.length; i++) {
       const prev = fish.segments[i - 1];
@@ -768,12 +1045,18 @@ export class FishSystem {
         ? (this.rng() - 0.5) * 0.7
         : Math.PI + (this.rng() - 0.5) * 0.7;
 
-    const segmentSpacing = spec.length / Math.max(1, spec.segmentCount - 1);
+    const sizeScale = 0.92 + this.rng() * 0.16;
+    const baseSegmentSpacing =
+      (spec.length / Math.max(1, spec.segmentCount - 1)) * sizeScale;
+    const baseLength = spec.length * sizeScale;
+    const baseBodyHeight = spec.bodyHeight * sizeScale;
+    const scale = this.creatureScale;
+
     const segments: SpineSegment[] = [];
     for (let i = 0; i < spec.segmentCount; i++) {
       segments.push({
-        x: x - Math.cos(heading) * segmentSpacing * i,
-        y: y - Math.sin(heading) * segmentSpacing * i,
+        x: x - Math.cos(heading) * baseSegmentSpacing * scale * i,
+        y: y - Math.sin(heading) * baseSegmentSpacing * scale * i,
         angle: heading,
       });
     }
@@ -808,11 +1091,49 @@ export class FishSystem {
       primaryColor = p.primary;
       secondaryColor = p.secondary;
       finColor = p.fin;
+    } else if (species === 'discus') {
+      const p = DISCUS_PALETTES[variant % DISCUS_PALETTES.length];
+      primaryColor = p.primary;
+      secondaryColor = p.secondary;
+      finColor = p.fin;
+    } else if (species === 'rasbora') {
+      primaryColor = '#e2885c';
+      secondaryColor = '#1c2430';
+      finColor = '#f4b078';
+    } else if (species === 'rummyNose') {
+      primaryColor = '#dce6e8';
+      secondaryColor = '#e83d38';
+      finColor = '#cddae0';
+    } else if (species === 'rainbowfish') {
+      const p = RAINBOW_PALETTES[variant % RAINBOW_PALETTES.length];
+      primaryColor = p.primary;
+      secondaryColor = p.secondary;
+      finColor = p.fin;
+    } else if (species === 'clownfish') {
+      primaryColor = '#f56e28';
+      secondaryColor = '#f8fafc';
+      finColor = '#ff9648';
+    } else if (species === 'blueTang') {
+      primaryColor = '#2062d8';
+      secondaryColor = '#161c28';
+      finColor = '#f6d232';
+    } else if (species === 'yellowTang') {
+      primaryColor = '#f6d42e';
+      secondaryColor = '#f0b818';
+      finColor = '#ffe868';
+    } else if (species === 'butterflyfish') {
+      const p = BUTTERFLY_PALETTES[variant % BUTTERFLY_PALETTES.length];
+      primaryColor = p.primary;
+      secondaryColor = p.secondary;
+      finColor = p.fin;
+    } else if (species === 'miniTurtle') {
+      primaryColor = '#567844';
+      secondaryColor = '#c8b878';
+      finColor = '#6f9256';
     }
 
     const personality: FishPersonality =
       this.rng() < spec.curiousChance ? 'curious' : 'shy';
-    const sizeScale = 0.92 + this.rng() * 0.16;
 
     return {
       id: this.nextId++,
@@ -825,10 +1146,13 @@ export class FishSystem {
       heading: normalizeAngle(heading),
       speed: spec.baseSpeed * (0.85 + this.rng() * 0.25),
       baseSpeed: spec.baseSpeed * (0.92 + this.rng() * 0.16),
-      length: spec.length * sizeScale,
-      bodyHeight: spec.bodyHeight * sizeScale,
+      length: baseLength * scale,
+      bodyHeight: baseBodyHeight * scale,
       segmentCount: spec.segmentCount,
-      segmentSpacing: segmentSpacing * sizeScale,
+      segmentSpacing: baseSegmentSpacing * scale,
+      baseLength,
+      baseBodyHeight,
+      baseSegmentSpacing,
       segments,
       swimPhase: this.rng() * Math.PI * 2,
       turnRate: 0,
@@ -847,6 +1171,10 @@ export class FishSystem {
       opacity: spawnAtEdge ? 0.05 : 1.0,
       leaving: false,
       leaveTargetX: x,
+      mealTimes: [],
+      waferNibbleAccum: 0,
+      breathTimer: species === 'miniTurtle' ? 16 + this.rng() * 20 : 9999,
+      surfacingForAir: false,
     };
   }
 }

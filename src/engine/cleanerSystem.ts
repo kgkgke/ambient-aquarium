@@ -31,11 +31,15 @@ export const DENSITY_CLEANER_PRESETS: Record<FishDensity, CleanerCounts> = {
   high: { pleco: 5, corydoras: 5, shrimp: 12, snail: 5 },
 };
 
+const MEAL_WINDOW_SEC = 120;
+const MAX_MEALS_PER_WINDOW = 3;
+
 /**
- * 구역이 분리된 청소 생물(코리도라스, 안시 플레코, 달팽이, 새우 3색)의 생성·개체수 조절·움직임을 관리한다.
+ * 구역이 분리된 청소 생물(코리도라스, 안시 플레코, 달팽이, 새우 3색)의 생성·개체수 조절·움직임 및 포만감을 관리한다.
  */
 export class CleanerSystem {
   public readonly cleaners: CleanerEntity[] = [];
+  public creatureScale = 1.0;
 
   private nextId = 1;
   private readonly rng = createSeededRng(55109);
@@ -48,6 +52,36 @@ export class CleanerSystem {
   ): void {
     this.cleaners.length = 0;
     this.applyCounts(counts, bounds, plants, decor);
+  }
+
+  public setCreatureScale(
+    scale: number,
+    bounds: WorldBounds,
+    decor: DecorPiece[] = [],
+    plants: RootedPlant[] = []
+  ): void {
+    const clamped = clamp(scale, 0.5, 2.0);
+    this.creatureScale = clamped;
+    for (const c of this.cleaners) {
+      c.size = c.baseSize * clamped;
+    }
+    this.clampToBounds(bounds, decor, plants);
+  }
+
+  private pruneExpiredMeals(mealTimes: number[], time: number): void {
+    while (mealTimes.length > 0 && time - mealTimes[0] >= MEAL_WINDOW_SEC) {
+      mealTimes.shift();
+    }
+  }
+
+  private canEatNow(mealTimes: number[], time: number): boolean {
+    this.pruneExpiredMeals(mealTimes, time);
+    return mealTimes.length < MAX_MEALS_PER_WINDOW;
+  }
+
+  private recordMeal(mealTimes: number[], time: number): void {
+    this.pruneExpiredMeals(mealTimes, time);
+    mealTimes.push(time);
   }
 
   public applyCounts(
@@ -99,6 +133,7 @@ export class CleanerSystem {
       Math.max(36, bounds.width - 28)
     );
     const y = getSubstrateY(x, bounds) - 9;
+    const baseSize = 27 + this.rng() * 4;
     return {
       id: this.nextId++,
       kind: 'corydoras',
@@ -108,7 +143,8 @@ export class CleanerSystem {
       vy: 0,
       heading: 0,
       facing: this.rng() < 0.5 ? 1 : -1,
-      size: 27 + this.rng() * 4,
+      size: baseSize * this.creatureScale,
+      baseSize,
       variant: index % 2,
       zone: 'bottom',
       stateTimer: 2 + this.rng() * 3,
@@ -118,6 +154,8 @@ export class CleanerSystem {
       anchorIndex: 0,
       anchorRatio: 0,
       phase: this.rng() * Math.PI * 2,
+      mealTimes: [],
+      waferNibbleAccum: 0,
     };
   }
 
@@ -143,6 +181,7 @@ export class CleanerSystem {
       heading = wood.rotation - Math.PI * 0.15;
     }
 
+    const baseSize = 40 + this.rng() * 6;
     return {
       id: this.nextId++,
       kind: 'pleco',
@@ -152,7 +191,8 @@ export class CleanerSystem {
       vy: -8,
       heading,
       facing: 1,
-      size: 40 + this.rng() * 6,
+      size: baseSize * this.creatureScale,
+      baseSize,
       // 0, 1: 골든 L144 노랑 안시, 2: 브라운 스팟 안시
       variant: index % 3,
       zone: onGlass ? 'glass' : 'decor',
@@ -163,6 +203,8 @@ export class CleanerSystem {
       anchorIndex,
       anchorRatio,
       phase: this.rng() * Math.PI * 2,
+      mealTimes: [],
+      waferNibbleAccum: 0,
     };
   }
 
@@ -172,7 +214,8 @@ export class CleanerSystem {
     decor: DecorPiece[]
   ): CleanerEntity {
     const stones = decor.filter((d) => d.kind === 'stone');
-    const size = 13 + this.rng() * 3;
+    const baseSize = 13 + this.rng() * 3;
+    const size = baseSize * this.creatureScale;
     const useStone = index % 3 === 1 && stones.length > 0;
     const anchorIndex = stones.length > 0 ? (2 + Math.floor(index / 3)) % stones.length : 0;
     const anchorRatio = 0.32 + ((index * 0.17) % 0.44);
@@ -200,6 +243,7 @@ export class CleanerSystem {
       heading: 0,
       facing: index % 2 === 0 ? 1 : -1,
       size,
+      baseSize,
       variant: index,
       zone: useStone ? 'decor' : 'bottom',
       stateTimer: 4 + this.rng() * 6,
@@ -209,6 +253,8 @@ export class CleanerSystem {
       anchorIndex,
       anchorRatio,
       phase: this.rng() * Math.PI * 2,
+      mealTimes: [],
+      waferNibbleAccum: 0,
     };
   }
 
@@ -234,7 +280,8 @@ export class CleanerSystem {
           22,
           Math.max(28, bounds.width - 22)
         );
-    const size = 19.2 + this.rng() * 3.6;
+    const baseSize = 19.2 + this.rng() * 3.6;
+    const size = baseSize * this.creatureScale;
     const y = getSubstrateY(x, bounds) - size * 0.3;
 
     return {
@@ -247,6 +294,7 @@ export class CleanerSystem {
       heading: 0,
       facing: this.rng() < 0.5 ? 1 : -1,
       size,
+      baseSize,
       variant: chosenVariant,
       zone: onPlant ? 'plant' : 'bottom',
       stateTimer: 1.5 + this.rng() * 2.5,
@@ -256,6 +304,8 @@ export class CleanerSystem {
       anchorIndex: plantIdx,
       anchorRatio: 0.25 + this.rng() * 0.4,
       phase: this.rng() * Math.PI * 2,
+      mealTimes: [],
+      waferNibbleAccum: 0,
     };
   }
 
@@ -271,13 +321,13 @@ export class CleanerSystem {
       c.phase += dt * 3.5;
 
       if (c.kind === 'corydoras') {
-        this.updateCorydoras(c, dt, bounds, food);
+        this.updateCorydoras(c, dt, time, bounds, food);
       } else if (c.kind === 'pleco') {
         this.updatePleco(c, dt, time, bounds, decor, food);
       } else if (c.kind === 'snail') {
-        this.updateSnail(c, dt, bounds, decor, food);
+        this.updateSnail(c, dt, time, bounds, decor, food);
       } else {
-        this.updateShrimp(c, dt, bounds, plants, food);
+        this.updateShrimp(c, dt, time, bounds, plants, food);
       }
     }
   }
@@ -328,6 +378,7 @@ export class CleanerSystem {
   private updateCorydoras(
     c: CleanerEntity,
     dt: number,
+    time: number,
     bounds: WorldBounds,
     food: FoodSystem
   ): void {
@@ -336,34 +387,43 @@ export class CleanerSystem {
     let eatPelletId: number | null = null;
     let nibbleWaferId: number | null = null;
 
-    let bestDist = 260;
-    for (const p of food.pellets) {
-      if (!p.settled && p.y < bounds.substrateBaseY - 90) continue;
-      const d = distance(c.x, c.y, p.x, p.y);
-      if (d < bestDist) {
-        bestDist = d;
-        targetX = p.x;
-        targetY = p.y;
-        if (d < 16) eatPelletId = p.id;
+    if (this.canEatNow(c.mealTimes, time)) {
+      let bestDist = 260;
+      for (const p of food.pellets) {
+        if (!p.settled && p.y < bounds.substrateBaseY - 90) continue;
+        const d = distance(c.x, c.y, p.x, p.y);
+        if (d < bestDist) {
+          bestDist = d;
+          targetX = p.x;
+          targetY = p.y;
+          if (d < 16) eatPelletId = p.id;
+        }
       }
-    }
 
-    for (const w of food.wafers) {
-      if (w.y < bounds.substrateBaseY - 120) continue;
-      const d = distance(c.x, c.y, w.x, w.y);
-      if (d < bestDist) {
-        bestDist = d;
-        targetX = w.x;
-        targetY = w.y;
-        if (d < 22) nibbleWaferId = w.id;
+      for (const w of food.wafers) {
+        if (w.y < bounds.substrateBaseY - 120) continue;
+        const d = distance(c.x, c.y, w.x, w.y);
+        if (d < bestDist) {
+          bestDist = d;
+          targetX = w.x;
+          targetY = w.y;
+          if (d < 22) nibbleWaferId = w.id;
+        }
       }
     }
 
     if (eatPelletId !== null) {
-      food.removePelletById(eatPelletId);
+      if (food.eatPelletBite(eatPelletId)) {
+        this.recordMeal(c.mealTimes, time);
+      }
     }
     if (nibbleWaferId !== null) {
       food.nibbleWafer(nibbleWaferId, 0.095 * dt);
+      c.waferNibbleAccum += dt;
+      if (c.waferNibbleAccum >= 4.5) {
+        c.waferNibbleAccum = 0;
+        this.recordMeal(c.mealTimes, time);
+      }
       c.resting = true;
       c.vx = 0;
       return;
@@ -423,7 +483,7 @@ export class CleanerSystem {
     decor: DecorPiece[],
     food: FoodSystem
   ): void {
-    if (food.wafers.length > 0) {
+    if (food.wafers.length > 0 && this.canEatNow(c.mealTimes, time)) {
       let nearest = food.wafers[0];
       let bestDist = distance(c.x, c.y, nearest.x, nearest.y);
       for (const w of food.wafers) {
@@ -450,6 +510,11 @@ export class CleanerSystem {
         c.vy = 0;
         c.heading = Math.atan2(dy, dx);
         food.nibbleWafer(nearest.id, 0.12 * dt);
+        c.waferNibbleAccum += dt;
+        if (c.waferNibbleAccum >= 4.5) {
+          c.waferNibbleAccum = 0;
+          this.recordMeal(c.mealTimes, time);
+        }
       }
       return;
     }
@@ -510,6 +575,7 @@ export class CleanerSystem {
   private updateSnail(
     c: CleanerEntity,
     dt: number,
+    time: number,
     bounds: WorldBounds,
     decor: DecorPiece[],
     food: FoodSystem
@@ -534,7 +600,7 @@ export class CleanerSystem {
       c.zone = 'bottom';
     }
 
-    if (c.zone === 'bottom' && food.wafers.length > 0) {
+    if (c.zone === 'bottom' && food.wafers.length > 0 && this.canEatNow(c.mealTimes, time)) {
       let nearestBottomWafer: (typeof food.wafers)[number] | null = null;
       let bestDist = 220;
       for (const w of food.wafers) {
@@ -558,6 +624,11 @@ export class CleanerSystem {
           );
         } else {
           food.nibbleWafer(nearestBottomWafer.id, 0.04 * dt);
+          c.waferNibbleAccum += dt;
+          if (c.waferNibbleAccum >= 4.5) {
+            c.waferNibbleAccum = 0;
+            this.recordMeal(c.mealTimes, time);
+          }
         }
         c.y = getSubstrateY(c.x, bounds) - footOffset;
         return;
@@ -607,6 +678,7 @@ export class CleanerSystem {
   private updateShrimp(
     c: CleanerEntity,
     dt: number,
+    time: number,
     bounds: WorldBounds,
     plants: RootedPlant[],
     food: FoodSystem
@@ -641,31 +713,40 @@ export class CleanerSystem {
     let targetY: number | null = null;
     let bestDist = 200;
 
-    for (const p of food.pellets) {
-      const d = distance(c.x, c.y, p.x, p.y);
-      if (d < bestDist && p.y > bounds.substrateBaseY - 120) {
-        bestDist = d;
-        targetX = p.x;
-        targetY = p.y;
-        if (d < 13) {
-          food.removePelletById(p.id);
-          return;
+    if (this.canEatNow(c.mealTimes, time)) {
+      for (const p of food.pellets) {
+        const d = distance(c.x, c.y, p.x, p.y);
+        if (d < bestDist && p.y > bounds.substrateBaseY - 120) {
+          bestDist = d;
+          targetX = p.x;
+          targetY = p.y;
+          if (d < 13) {
+            if (food.eatPelletBite(p.id)) {
+              this.recordMeal(c.mealTimes, time);
+            }
+            return;
+          }
         }
       }
-    }
 
-    for (const w of food.wafers) {
-      const d = distance(c.x, c.y, w.x, w.y);
-      if (d < bestDist && w.y > bounds.substrateBaseY - 140) {
-        bestDist = d;
-        targetX = w.x;
-        targetY = w.y;
-        if (d < 18) {
-          food.nibbleWafer(w.id, 0.065 * dt);
-          c.resting = true;
-          c.vx = 0;
-          c.phase += dt * 1.1;
-          return;
+      for (const w of food.wafers) {
+        const d = distance(c.x, c.y, w.x, w.y);
+        if (d < bestDist && w.y > bounds.substrateBaseY - 140) {
+          bestDist = d;
+          targetX = w.x;
+          targetY = w.y;
+          if (d < 18) {
+            food.nibbleWafer(w.id, 0.065 * dt);
+            c.waferNibbleAccum += dt;
+            if (c.waferNibbleAccum >= 4.5) {
+              c.waferNibbleAccum = 0;
+              this.recordMeal(c.mealTimes, time);
+            }
+            c.resting = true;
+            c.vx = 0;
+            c.phase += dt * 1.1;
+            return;
+          }
         }
       }
     }

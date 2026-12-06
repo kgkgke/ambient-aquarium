@@ -6,7 +6,16 @@ export type FishSpecies =
   | 'angelfish'
   | 'betta'
   | 'hastatus'
-  | 'glowTetra';
+  | 'glowTetra'
+  | 'discus'
+  | 'rasbora'
+  | 'rummyNose'
+  | 'rainbowfish'
+  | 'clownfish'
+  | 'blueTang'
+  | 'yellowTang'
+  | 'butterflyfish'
+  | 'miniTurtle';
 
 export type FishPersonality = 'curious' | 'shy';
 
@@ -47,6 +56,10 @@ export type WeatherMode = 'auto' | 'clear' | 'rain' | 'snow';
 export type EffectiveWeather = 'clear' | 'rain' | 'snow';
 
 export type WeatherPreviewMode = 'none' | 'rain' | 'snow';
+
+export type WallpaperChangeMode = 'off' | 'onWake' | 'interval' | 'both';
+
+export type WallpaperChangeIntervalMin = 5 | 15 | 30 | 60;
 
 export interface SavedLocation {
   lat: number;
@@ -110,6 +123,10 @@ export interface FishEntity {
   bodyHeight: number;
   segmentCount: number;
   segmentSpacing: number;
+  /** 생물 크기 비율(creatureScale) 조절을 위한 기본 크기 */
+  baseLength: number;
+  baseBodyHeight: number;
+  baseSegmentSpacing: number;
   segments: SpineSegment[];
   swimPhase: number;
   turnRate: number;
@@ -131,6 +148,12 @@ export interface FishEntity {
   opacity: number;
   leaving: boolean;
   leaveTargetX: number;
+  /** 최근 식사 시각(초, O(1) 2분 최대 3회 제한) 및 웨이퍼 누적 섭식량 */
+  mealTimes: number[];
+  waferNibbleAccum: number;
+  /** 미니 거북이 수면 호흡 타이머 및 부상 상태 */
+  breathTimer: number;
+  surfacingForAir: boolean;
 }
 
 export interface CleanerEntity {
@@ -143,6 +166,8 @@ export interface CleanerEntity {
   heading: number;
   facing: 1 | -1;
   size: number;
+  /** 생물 크기 비율(creatureScale) 조절을 위한 기본 크기 */
+  baseSize: number;
   variant: number;
   /** 코리도라스/플레코/새우/달팽이 구역 행동 모드 */
   zone: 'bottom' | 'glass' | 'decor' | 'plant';
@@ -155,6 +180,9 @@ export interface CleanerEntity {
   anchorIndex: number;
   anchorRatio: number;
   phase: number;
+  /** 최근 식사 시각(초, O(1) 2분 최대 3회 제한) 및 웨이퍼 누적 섭식량 */
+  mealTimes: number[];
+  waferNibbleAccum: number;
 }
 
 export interface RootedPlant {
@@ -210,6 +238,8 @@ export interface PelletFood {
   phase: number;
   settled: boolean;
   age: number;
+  bitesLeft: number;
+  maxBites: number;
 }
 
 export interface WaferFood {
@@ -401,6 +431,12 @@ export interface AquariumSettings {
   volumeBubbles: number;
   volumeRain: number;
   volumeTap: number;
+  zoomScale: number;
+  creatureScale: number;
+  wallpaperChangeMode: WallpaperChangeMode;
+  wallpaperChangeIntervalMin: WallpaperChangeIntervalMin;
+  wallpaperShuffleTheme: boolean;
+  wallpaperShuffleCreatures: boolean;
 }
 
 export interface EngineMetrics {

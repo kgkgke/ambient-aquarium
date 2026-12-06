@@ -16,7 +16,7 @@ export function computeWorldBounds(width: number, height: number, dpr: number): 
     height: safeH,
     waterSurfaceY,
     substrateBaseY,
-    dpr: clamp(dpr, 1, 3),
+    dpr: clamp(dpr, 0.5, 6),
   };
 }
 
