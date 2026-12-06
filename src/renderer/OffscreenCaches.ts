@@ -1,17 +1,33 @@
 import { createSeededRng } from '../engine/math';
 import { getSubstrateY } from '../engine/layoutSystem';
-import type { ResolvedSeason, SeasonPalette, WorldBounds } from '../types/aquarium';
+import {
+  drawThemeBackdropAtmosphere,
+  drawThemeScapeBack,
+  drawThemeScapeFore,
+  drawThemeScapeMid,
+  getThemeSubstrateColors,
+  getThemeWaterColors,
+} from './aquascapeDraw';
+import type {
+  AquascapeTheme,
+  ResolvedSeason,
+  SeasonPalette,
+  WorldBounds,
+} from '../types/aquarium';
 
 /**
- * 메인 렌더 루프의 부하를 줄이기 위해 배경, 빛줄기, 카우스틱스, 바닥 및 스프라이트를
+ * 메인 렌더 루프의 부하를 줄이기 위해 배경, 빛줄기, 카우스틱스, 바닥, 스케이프 레이어 및 스프라이트를
  * 오프스크린 캔버스에 사전 렌더링해 캐싱한다.
- * 리사이즈 또는 계절 변경 시에만 캐시를 재생성하며 shadowBlur 및 ctx.filter는 일절 사용하지 않는다.
+ * 리사이즈, 계절 또는 어항 테마 변경 시에만 캐시를 재생성하며 shadowBlur 및 ctx.filter는 일절 사용하지 않는다.
  */
 export class OffscreenCaches {
   public backdropCanvas: HTMLCanvasElement;
   public godRaysCanvas: HTMLCanvasElement;
   public causticsBandCanvas: HTMLCanvasElement;
   public substrateCanvas: HTMLCanvasElement;
+  public scapeBackCanvas: HTMLCanvasElement;
+  public scapeMidCanvas: HTMLCanvasElement;
+  public scapeForeCanvas: HTMLCanvasElement;
   public bubbleSprites: HTMLCanvasElement[] = [];
   public snowflakeSprites: HTMLCanvasElement[] = [];
   public glowSprite: HTMLCanvasElement;
@@ -26,19 +42,27 @@ export class OffscreenCaches {
   private cachedHeight = 0;
   private cachedDpr = 1;
   private cachedSeason: ResolvedSeason | null = null;
+  private cachedTheme: AquascapeTheme | null = null;
 
   constructor() {
     this.backdropCanvas = document.createElement('canvas');
     this.godRaysCanvas = document.createElement('canvas');
     this.causticsBandCanvas = document.createElement('canvas');
     this.substrateCanvas = document.createElement('canvas');
+    this.scapeBackCanvas = document.createElement('canvas');
+    this.scapeMidCanvas = document.createElement('canvas');
+    this.scapeForeCanvas = document.createElement('canvas');
     this.glowSprite = document.createElement('canvas');
     this.moonGlowSprite = document.createElement('canvas');
 
     this.buildStaticSprites();
   }
 
-  public ensureBuilt(bounds: WorldBounds, palette: SeasonPalette): void {
+  public ensureBuilt(
+    bounds: WorldBounds,
+    palette: SeasonPalette,
+    theme: AquascapeTheme = 'classic'
+  ): void {
     const w = Math.round(bounds.width);
     const h = Math.round(bounds.height);
     if (
@@ -46,6 +70,7 @@ export class OffscreenCaches {
       h === this.cachedHeight &&
       bounds.dpr === this.cachedDpr &&
       palette.id === this.cachedSeason &&
+      theme === this.cachedTheme &&
       this.backdropCanvas.width > 0 &&
       this.bubbleSprites.length > 0 &&
       this.snowflakeSprites.length > 0
@@ -66,12 +91,14 @@ export class OffscreenCaches {
     this.cachedHeight = h;
     this.cachedDpr = bounds.dpr;
     this.cachedSeason = palette.id;
+    this.cachedTheme = theme;
     this.rebuildCount += 1;
 
-    this.buildBackdrop(bounds, palette);
+    this.buildBackdrop(bounds, palette, theme);
     this.buildGodRays(bounds, palette);
     this.buildCausticsBand(bounds, palette);
-    this.buildSubstrate(bounds, palette);
+    this.buildSubstrate(bounds, palette, theme);
+    this.buildScapeLayers(bounds, palette, theme);
   }
 
   public dispose(): void {
@@ -79,10 +106,14 @@ export class OffscreenCaches {
     this.cachedHeight = 0;
     this.cachedDpr = 1;
     this.cachedSeason = null;
+    this.cachedTheme = null;
     this.backdropCanvas.width = 0;
     this.godRaysCanvas.width = 0;
     this.causticsBandCanvas.width = 0;
     this.substrateCanvas.width = 0;
+    this.scapeBackCanvas.width = 0;
+    this.scapeMidCanvas.width = 0;
+    this.scapeForeCanvas.width = 0;
     this.glowSprite.width = 0;
     this.moonGlowSprite.width = 0;
     for (const s of this.bubbleSprites) {
@@ -216,7 +247,11 @@ export class OffscreenCaches {
     }
   }
 
-  private buildBackdrop(bounds: WorldBounds, palette: SeasonPalette): void {
+  private buildBackdrop(
+    bounds: WorldBounds,
+    palette: SeasonPalette,
+    theme: AquascapeTheme
+  ): void {
     const w = Math.max(1, Math.round(bounds.width));
     const h = Math.max(1, Math.round(bounds.height));
     this.backdropCanvas.width = w;
@@ -224,17 +259,19 @@ export class OffscreenCaches {
     const ctx = this.backdropCanvas.getContext('2d');
     if (!ctx) return;
 
+    const waterColors = getThemeWaterColors(theme, palette);
+
     // 수중 배경 그라디언트 (상단 공기층은 시간대 조명 전환을 위해 렌더 시 동적 채색)
     const waterGrad = ctx.createLinearGradient(0, bounds.waterSurfaceY, 0, h);
-    waterGrad.addColorStop(0, palette.waterTop);
-    waterGrad.addColorStop(0.22, palette.waterMid);
-    waterGrad.addColorStop(0.6, palette.waterDeep);
-    waterGrad.addColorStop(1, palette.waterBottom);
+    waterGrad.addColorStop(0, waterColors.waterTop);
+    waterGrad.addColorStop(0.22, waterColors.waterMid);
+    waterGrad.addColorStop(0.6, waterColors.waterDeep);
+    waterGrad.addColorStop(1, waterColors.waterBottom);
     ctx.fillStyle = waterGrad;
     ctx.fillRect(0, Math.max(0, bounds.waterSurfaceY - 16), w, h);
 
     // 상단 중앙 은은한 수조 조명 방사광
-    const [gr, gg, gb] = palette.topGlowRgb;
+    const [gr, gg, gb] = waterColors.topGlowRgb;
     const topGlow = ctx.createRadialGradient(
       w * 0.5,
       bounds.waterSurfaceY * 0.85,
@@ -248,6 +285,8 @@ export class OffscreenCaches {
     topGlow.addColorStop(1, 'rgba(5, 22, 33, 0)');
     ctx.fillStyle = topGlow;
     ctx.fillRect(0, Math.max(0, bounds.waterSurfaceY - 16), w, h);
+
+    drawThemeBackdropAtmosphere(ctx, bounds, theme);
 
     // 미세 노이즈 텍스처로 자연스러운 물결 깊이감 부여
     const rng = createSeededRng(10023);
@@ -388,7 +427,11 @@ export class OffscreenCaches {
     ctx.restore();
   }
 
-  private buildSubstrate(bounds: WorldBounds, palette: SeasonPalette): void {
+  private buildSubstrate(
+    bounds: WorldBounds,
+    palette: SeasonPalette,
+    theme: AquascapeTheme
+  ): void {
     const w = Math.max(1, Math.round(bounds.width));
     const h = Math.max(1, Math.round(bounds.height));
     const offsetY = Math.max(
@@ -396,6 +439,7 @@ export class OffscreenCaches {
       Math.floor(bounds.substrateBaseY - Math.max(48, bounds.height * 0.08))
     );
     const subH = Math.max(1, h - offsetY + 6);
+    const subColors = getThemeSubstrateColors(theme, palette);
 
     this.substrateOffsetY = offsetY;
     this.substrateHeight = subH;
@@ -415,7 +459,7 @@ export class OffscreenCaches {
     }
     ctx.lineTo(w + 4, h + 6);
     ctx.closePath();
-    ctx.fillStyle = palette.sandBack;
+    ctx.fillStyle = subColors.sandBack;
     ctx.fill();
 
     ctx.save();
@@ -429,10 +473,10 @@ export class OffscreenCaches {
     ctx.closePath();
 
     const sandGrad = ctx.createLinearGradient(0, bounds.substrateBaseY - 20, 0, h);
-    sandGrad.addColorStop(0, palette.sandTop);
-    sandGrad.addColorStop(0.24, palette.sandMid);
-    sandGrad.addColorStop(0.65, palette.sandDeep);
-    sandGrad.addColorStop(1, palette.sandBottom);
+    sandGrad.addColorStop(0, subColors.sandTop);
+    sandGrad.addColorStop(0.24, subColors.sandMid);
+    sandGrad.addColorStop(0.65, subColors.sandDeep);
+    sandGrad.addColorStop(1, subColors.sandBottom);
     ctx.fillStyle = sandGrad;
     ctx.fill();
 
@@ -450,8 +494,8 @@ export class OffscreenCaches {
       const alpha = (0.12 + rng() * 0.2) * (1 - depth * 0.65);
 
       ctx.fillStyle = bright
-        ? `rgba(182, 168, 134, ${alpha})`
-        : `rgba(28, 25, 20, ${alpha})`;
+        ? `${subColors.grainLightRgb} ${alpha})`
+        : `${subColors.grainDarkRgb} ${alpha})`;
       ctx.beginPath();
       ctx.ellipse(gx, gy, r * 1.3, r * 0.85, rng() * Math.PI, 0, Math.PI * 2);
       ctx.fill();
@@ -463,7 +507,7 @@ export class OffscreenCaches {
       const py = getSubstrateY(px, bounds) + 4 + rng() * 18;
       const rx = 4 + rng() * 6;
       const ry = 2.4 + rng() * 3.5;
-      ctx.fillStyle = rng() < 0.5 ? 'rgba(92, 98, 94, 0.58)' : 'rgba(64, 62, 54, 0.62)';
+      ctx.fillStyle = rng() < 0.5 ? subColors.pebbleLight : subColors.pebbleDark;
       ctx.beginPath();
       ctx.ellipse(px, py, rx, ry, (rng() - 0.5) * 0.4, 0, Math.PI * 2);
       ctx.fill();
@@ -477,10 +521,43 @@ export class OffscreenCaches {
       if (x === 0) ctx.moveTo(x, y);
       else ctx.lineTo(x, y);
     }
-    ctx.strokeStyle = palette.sandRim;
+    ctx.strokeStyle = subColors.sandRim;
     ctx.lineWidth = 1.6;
     ctx.stroke();
 
     ctx.restore();
+  }
+
+  private buildScapeLayers(
+    bounds: WorldBounds,
+    palette: SeasonPalette,
+    theme: AquascapeTheme
+  ): void {
+    const targets = [
+      this.scapeBackCanvas,
+      this.scapeMidCanvas,
+      this.scapeForeCanvas,
+    ];
+    if (theme === 'classic') {
+      for (const canvas of targets) {
+        canvas.width = 1;
+        canvas.height = 1;
+      }
+      return;
+    }
+
+    const w = Math.max(1, Math.round(bounds.width));
+    const h = Math.max(1, Math.round(bounds.height));
+    const builders = [drawThemeScapeBack, drawThemeScapeMid, drawThemeScapeFore];
+
+    for (let i = 0; i < targets.length; i++) {
+      const canvas = targets[i];
+      canvas.width = w;
+      canvas.height = h;
+      const ctx = canvas.getContext('2d');
+      if (ctx) {
+        builders[i](ctx, bounds, theme, palette);
+      }
+    }
   }
 }

@@ -282,10 +282,28 @@ export class CleanerSystem {
     }
   }
 
-  public clampToBounds(bounds: WorldBounds, decor: DecorPiece[] = []): void {
+  public clampToBounds(
+    bounds: WorldBounds,
+    decor: DecorPiece[] = [],
+    plants: RootedPlant[] = []
+  ): void {
     const stones = decor.filter((d) => d.kind === 'stone');
+    const wood = decor.filter((d) => d.kind === 'driftwood');
     for (const c of this.cleaners) {
       c.x = clamp(c.x, 14, Math.max(22, bounds.width - 14));
+      if (c.kind === 'pleco' && c.zone === 'decor') {
+        if (wood.length === 0) {
+          c.zone = 'glass';
+        } else {
+          c.anchorIndex = c.anchorIndex % wood.length;
+        }
+      } else if (c.kind === 'shrimp' && c.zone === 'plant') {
+        if (plants.length === 0) {
+          c.zone = 'bottom';
+        } else {
+          c.anchorIndex = c.anchorIndex % plants.length;
+        }
+      }
       if (c.kind === 'snail') {
         if (c.zone === 'decor' && stones.length > 0) {
           const stone = stones[c.anchorIndex % stones.length];

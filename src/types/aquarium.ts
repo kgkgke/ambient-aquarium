@@ -18,7 +18,17 @@ export type FpsMode = 60 | 30;
 
 export type CleanerKind = 'corydoras' | 'pleco' | 'snail' | 'shrimp';
 
-export type PlantKind = 'vallisneria' | 'sword' | 'rotala' | 'javaFern';
+export type PlantKind =
+  | 'vallisneria'
+  | 'sword'
+  | 'rotala'
+  | 'javaFern'
+  | 'redRotala'
+  | 'lotus'
+  | 'hairgrass'
+  | 'anemone';
+
+export type AquascapeTheme = 'coral' | 'wood' | 'rock' | 'planted' | 'classic';
 
 export type ArtStyle = 'realistic' | 'pixel';
 
@@ -159,6 +169,9 @@ export interface RootedPlant {
   bladeCount: number;
   blades: PlantBlade[];
   hueShift: number;
+  elevationRatio?: number;
+  tintColor?: string;
+  accentColor?: string;
 }
 
 export interface PlantBlade {
@@ -244,6 +257,8 @@ export interface DecorPiece {
   height: number;
   rotation: number;
   variant: number;
+  style?: AquascapeTheme;
+  hiddenVisual?: boolean;
 }
 
 export interface AirPumpState {
@@ -369,6 +384,7 @@ export type CleanerCounts = Record<CleanerKind, number>;
 
 export interface AquariumSettings {
   artStyle: ArtStyle;
+  aquascapeTheme: AquascapeTheme;
   density: FishDensity;
   fishCounts: FishCounts;
   cleanerCounts: CleanerCounts;
@@ -391,6 +407,7 @@ export interface EngineMetrics {
   fps: number;
   targetFps: FpsMode;
   artStyle: ArtStyle;
+  aquascapeTheme: AquascapeTheme;
   width: number;
   height: number;
   waterSurfaceY: number;

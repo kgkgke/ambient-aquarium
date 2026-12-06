@@ -13,7 +13,7 @@ import { FoodSystem } from './foodSystem';
 import { FountainSystem } from './fountainSystem';
 import {
   computeWorldBounds,
-  createInitialDecor,
+  createDecorForTheme,
   updateDecorLayout,
 } from './layoutSystem';
 import { PixelShiftController } from './pixelShift';
@@ -22,6 +22,7 @@ import { WeatherSystem } from './weatherSystem';
 import type {
   AirPumpStyle,
   AquariumSettings,
+  AquascapeTheme,
   CleanerCounts,
   DecorPiece,
   EffectiveWeather,
@@ -42,6 +43,7 @@ import type {
  */
 export class AquariumEngine {
   public bounds: WorldBounds;
+  public aquascapeTheme: AquascapeTheme;
   public readonly decor: DecorPiece[];
   public readonly fluid = new FluidSystem();
   public readonly plants = new PlantSystem();
@@ -64,7 +66,8 @@ export class AquariumEngine {
     initialSettings: Partial<AquariumSettings> = {}
   ) {
     this.bounds = computeWorldBounds(width, height, dpr);
-    this.decor = createInitialDecor(this.bounds);
+    this.aquascapeTheme = initialSettings.aquascapeTheme ?? 'planted';
+    this.decor = createDecorForTheme(this.aquascapeTheme, this.bounds);
     this.ambience = new AmbienceSystem(
       initialSettings.seasonMode ?? 'auto',
       initialSettings.lightingMode ?? 'auto'
@@ -73,7 +76,7 @@ export class AquariumEngine {
     this.weather.setPreviewMode(initialSettings.weatherPreview ?? 'none');
 
     const density = initialSettings.density ?? 'normal';
-    this.plants.init(this.bounds);
+    this.plants.init(this.bounds, this.aquascapeTheme);
     this.fish.init(
       this.bounds,
       initialSettings.fishCounts ?? DENSITY_FISH_PRESETS[density]
@@ -135,7 +138,15 @@ export class AquariumEngine {
     this.weather.clampToBounds(this.bounds);
     this.food.clampToBounds(this.bounds);
     this.fish.clampToBounds(this.bounds);
-    this.cleaners.clampToBounds(this.bounds, this.decor);
+    this.cleaners.clampToBounds(this.bounds, this.decor, this.plants.rootedPlants);
+  }
+
+  public setAquascapeTheme(theme: AquascapeTheme): void {
+    this.aquascapeTheme = theme;
+    const nextDecor = createDecorForTheme(theme, this.bounds);
+    this.decor.splice(0, this.decor.length, ...nextDecor);
+    this.plants.init(this.bounds, theme);
+    this.cleaners.clampToBounds(this.bounds, this.decor, this.plants.rootedPlants);
   }
 
   public setDensity(density: FishDensity): void {
@@ -223,6 +234,7 @@ export class AquariumEngine {
       fps,
       targetFps: settings.fpsMode,
       artStyle: settings.artStyle,
+      aquascapeTheme: this.aquascapeTheme,
       width: this.bounds.width,
       height: this.bounds.height,
       waterSurfaceY: this.bounds.waterSurfaceY,

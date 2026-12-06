@@ -1,5 +1,5 @@
 import { clamp } from './math';
-import type { DecorPiece, WorldBounds } from '../types/aquarium';
+import type { AquascapeTheme, DecorPiece, WorldBounds } from '../types/aquarium';
 
 /**
  * 화면 크기에 따라 수조의 수면선, 바닥 기준선 및 장식 배치를 계산한다.
@@ -37,80 +37,65 @@ export function getSubstrateY(x: number, bounds: WorldBounds): number {
 }
 
 /**
- * 유목 2점과 강돌 4점의 초기 배치를 생성한다.
+ * 선택한 어항 디자인(AquascapeTheme)에 맞는 유목·바위·앵커 장식 배치를 생성한다.
  */
-export function createInitialDecor(bounds: WorldBounds): DecorPiece[] {
-  const pieces: DecorPiece[] = [
-    {
-      id: 1,
-      kind: 'driftwood',
-      u: 0.24,
-      x: 0,
-      y: 0,
-      width: 0,
-      height: 0,
-      rotation: -0.14,
-      variant: 0,
-    },
-    {
-      id: 2,
-      kind: 'driftwood',
-      u: 0.74,
-      x: 0,
-      y: 0,
-      width: 0,
-      height: 0,
-      rotation: 0.18,
-      variant: 1,
-    },
-    {
-      id: 3,
-      kind: 'stone',
-      u: 0.17,
-      x: 0,
-      y: 0,
-      width: 0,
-      height: 0,
-      rotation: -0.08,
-      variant: 0,
-    },
-    {
-      id: 4,
-      kind: 'stone',
-      u: 0.34,
-      x: 0,
-      y: 0,
-      width: 0,
-      height: 0,
-      rotation: 0.06,
-      variant: 1,
-    },
-    {
-      id: 5,
-      kind: 'stone',
-      u: 0.65,
-      x: 0,
-      y: 0,
-      width: 0,
-      height: 0,
-      rotation: -0.05,
-      variant: 2,
-    },
-    {
-      id: 6,
-      kind: 'stone',
-      u: 0.83,
-      x: 0,
-      y: 0,
-      width: 0,
-      height: 0,
-      rotation: 0.1,
-      variant: 3,
-    },
-  ];
+export function createDecorForTheme(
+  theme: AquascapeTheme,
+  bounds: WorldBounds
+): DecorPiece[] {
+  let pieces: DecorPiece[];
+
+  if (theme === 'wood') {
+    pieces = [
+      { id: 1, kind: 'driftwood', u: 0.38, x: 0, y: 0, width: 0, height: 0, rotation: -0.16, variant: 0, style: 'wood', hiddenVisual: true },
+      { id: 2, kind: 'driftwood', u: 0.62, x: 0, y: 0, width: 0, height: 0, rotation: 0.14, variant: 1, style: 'wood', hiddenVisual: true },
+      { id: 3, kind: 'stone', u: 0.22, x: 0, y: 0, width: 0, height: 0, rotation: -0.06, variant: 0, style: 'wood', hiddenVisual: false },
+      { id: 4, kind: 'stone', u: 0.48, x: 0, y: 0, width: 0, height: 0, rotation: 0.05, variant: 1, style: 'wood', hiddenVisual: false },
+      { id: 5, kind: 'stone', u: 0.80, x: 0, y: 0, width: 0, height: 0, rotation: 0.08, variant: 2, style: 'wood', hiddenVisual: false },
+    ];
+  } else if (theme === 'rock') {
+    pieces = [
+      { id: 1, kind: 'driftwood', u: 0.20, x: 0, y: 0, width: 0, height: 0, rotation: -0.12, variant: 0, style: 'rock', hiddenVisual: true },
+      { id: 2, kind: 'stone', u: 0.14, x: 0, y: 0, width: 0, height: 0, rotation: -0.09, variant: 0, style: 'rock', hiddenVisual: false },
+      { id: 3, kind: 'stone', u: 0.28, x: 0, y: 0, width: 0, height: 0, rotation: 0.07, variant: 1, style: 'rock', hiddenVisual: false },
+      { id: 4, kind: 'stone', u: 0.56, x: 0, y: 0, width: 0, height: 0, rotation: -0.05, variant: 2, style: 'rock', hiddenVisual: false },
+      { id: 5, kind: 'stone', u: 0.76, x: 0, y: 0, width: 0, height: 0, rotation: 0.08, variant: 3, style: 'rock', hiddenVisual: false },
+      { id: 6, kind: 'stone', u: 0.90, x: 0, y: 0, width: 0, height: 0, rotation: 0.04, variant: 0, style: 'rock', hiddenVisual: false },
+    ];
+  } else if (theme === 'planted') {
+    pieces = [
+      { id: 1, kind: 'driftwood', u: 0.36, x: 0, y: 0, width: 0, height: 0, rotation: -0.14, variant: 0, style: 'planted', hiddenVisual: true },
+      { id: 2, kind: 'driftwood', u: 0.74, x: 0, y: 0, width: 0, height: 0, rotation: 0.16, variant: 1, style: 'planted', hiddenVisual: true },
+      { id: 3, kind: 'stone', u: 0.16, x: 0, y: 0, width: 0, height: 0, rotation: -0.07, variant: 0, style: 'planted', hiddenVisual: false },
+      { id: 4, kind: 'stone', u: 0.50, x: 0, y: 0, width: 0, height: 0, rotation: 0.04, variant: 2, style: 'planted', hiddenVisual: false },
+      { id: 5, kind: 'stone', u: 0.86, x: 0, y: 0, width: 0, height: 0, rotation: 0.09, variant: 3, style: 'planted', hiddenVisual: false },
+    ];
+  } else if (theme === 'coral') {
+    pieces = [
+      { id: 1, kind: 'stone', u: 0.22, x: 0, y: 0, width: 0, height: 0, rotation: -0.05, variant: 0, style: 'coral', hiddenVisual: false },
+      { id: 2, kind: 'stone', u: 0.56, x: 0, y: 0, width: 0, height: 0, rotation: 0.04, variant: 2, style: 'coral', hiddenVisual: false },
+      { id: 3, kind: 'stone', u: 0.84, x: 0, y: 0, width: 0, height: 0, rotation: 0.08, variant: 3, style: 'coral', hiddenVisual: false },
+    ];
+  } else {
+    pieces = [
+      { id: 1, kind: 'driftwood', u: 0.24, x: 0, y: 0, width: 0, height: 0, rotation: -0.14, variant: 0, style: 'classic', hiddenVisual: false },
+      { id: 2, kind: 'driftwood', u: 0.74, x: 0, y: 0, width: 0, height: 0, rotation: 0.18, variant: 1, style: 'classic', hiddenVisual: false },
+      { id: 3, kind: 'stone', u: 0.17, x: 0, y: 0, width: 0, height: 0, rotation: -0.08, variant: 0, style: 'classic', hiddenVisual: false },
+      { id: 4, kind: 'stone', u: 0.34, x: 0, y: 0, width: 0, height: 0, rotation: 0.06, variant: 1, style: 'classic', hiddenVisual: false },
+      { id: 5, kind: 'stone', u: 0.65, x: 0, y: 0, width: 0, height: 0, rotation: -0.05, variant: 2, style: 'classic', hiddenVisual: false },
+      { id: 6, kind: 'stone', u: 0.83, x: 0, y: 0, width: 0, height: 0, rotation: 0.1, variant: 3, style: 'classic', hiddenVisual: false },
+    ];
+  }
 
   updateDecorLayout(pieces, bounds);
   return pieces;
+}
+
+/**
+ * 유목 2점과 강돌 4점의 기본(일반 어항) 초기 배치를 생성한다.
+ */
+export function createInitialDecor(bounds: WorldBounds): DecorPiece[] {
+  return createDecorForTheme('classic', bounds);
 }
 
 /**
@@ -134,12 +119,27 @@ export function updateDecorLayout(pieces: DecorPiece[], bounds: WorldBounds): vo
       }
       piece.y = groundY + 8 * scale;
     } else {
-      const sizeTable = [
-        [72, 36],
-        [52, 27],
-        [82, 40],
-        [58, 30],
-      ];
+      const sizeTable =
+        piece.style === 'rock'
+          ? [
+              [86, 46],
+              [64, 34],
+              [94, 50],
+              [68, 38],
+            ]
+          : piece.style === 'coral' || piece.style === 'planted' || piece.style === 'wood'
+            ? [
+                [68, 34],
+                [50, 26],
+                [78, 38],
+                [56, 28],
+              ]
+            : [
+                [72, 36],
+                [52, 27],
+                [82, 40],
+                [58, 30],
+              ];
       const [baseW, baseH] = sizeTable[piece.variant % sizeTable.length];
       piece.width = baseW * scale;
       piece.height = baseH * scale;

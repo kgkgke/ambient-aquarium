@@ -10,6 +10,7 @@ import {
 import type {
   AirPumpStyle,
   AquariumSettings,
+  AquascapeTheme,
   ArtStyle,
   CleanerKind,
   FishDensity,
@@ -43,6 +44,22 @@ interface SettingsPanelProps {
 }
 
 const AUTO_HIDE_MS = 5000;
+
+const AQUASCAPE_LABELS: Record<AquascapeTheme, string> = {
+  coral: '화려한 산호',
+  wood: '유목 숲',
+  rock: '바위 협곡',
+  planted: '수초 정원',
+  classic: '일반 어항',
+};
+
+const AQUASCAPE_DESCRIPTIONS: Record<AquascapeTheme, string> = {
+  coral: '깊은 산호초 동굴과 다채로운 산호·일렁이는 말미잘이 어우러진 화려한 수조입니다.',
+  wood: '수면까지 뻗은 가지유목 아치와 이끼, 붉은 포인트 수초가 있는 자연스러운 숲 어항입니다.',
+  rock: '중앙 협곡을 여는 웅장한 화산석 봉우리와 밝은 모래길이 돋보이는 암석 어항입니다.',
+  planted: '풍성한 녹색·마젠타 수초 언덕과 연두빛 전경 카펫이 조화로운 더치 수초 정원입니다.',
+  classic: '여백이 넓고 잔잔해 물고기 움직임이 또렷이 보이는 깔끔한 기본 어항입니다.',
+};
 
 const SEASON_LABELS: Record<ResolvedSeason, string> = {
   spring: '봄',
@@ -153,6 +170,14 @@ export function SettingsPanel({
   const artStyleOptions: Array<{ value: ArtStyle; label: string }> = [
     { value: 'realistic', label: '사실적' },
     { value: 'pixel', label: '픽셀화' },
+  ];
+
+  const aquascapeOptions: Array<{ value: AquascapeTheme; label: string }> = [
+    { value: 'planted', label: '수초 정원' },
+    { value: 'coral', label: '화려한 산호' },
+    { value: 'wood', label: '유목 숲' },
+    { value: 'rock', label: '바위 협곡' },
+    { value: 'classic', label: '일반 어항' },
   ];
 
   const densityOptions: Array<{ value: FishDensity; label: string }> = [
@@ -328,6 +353,32 @@ export function SettingsPanel({
               </button>
             ))}
           </div>
+        </section>
+
+        <section className="settings-section">
+          <div className="settings-section-row">
+            <span className="settings-label">어항 디자인</span>
+            <span className="settings-status-pill">
+              적용 중: {AQUASCAPE_LABELS[settings.aquascapeTheme]}
+            </span>
+          </div>
+          <div className="segmented-group-wrap" role="group" aria-label="어항 디자인 선택">
+            {aquascapeOptions.map((opt) => (
+              <button
+                key={opt.value}
+                id={`aquascape-${opt.value}`}
+                type="button"
+                className={`segmented-btn ${settings.aquascapeTheme === opt.value ? 'is-selected' : ''}`}
+                onClick={() => {
+                  resetAutoHideTimer();
+                  onUpdateSettings({ aquascapeTheme: opt.value });
+                }}
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
+          <p className="settings-hint">{AQUASCAPE_DESCRIPTIONS[settings.aquascapeTheme]}</p>
         </section>
 
         <section className="settings-section">

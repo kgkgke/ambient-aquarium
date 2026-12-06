@@ -2,6 +2,7 @@ import { clamp, createSeededRng, lerp } from './math';
 import { getSubstrateY } from './layoutSystem';
 import type { FluidSystem } from './fluidSystem';
 import type {
+  AquascapeTheme,
   FishEntity,
   FloatingPlant,
   PlantBlade,
@@ -10,8 +11,19 @@ import type {
   WorldBounds,
 } from '../types/aquarium';
 
+interface PlantSpec {
+  u: number;
+  kind: PlantKind;
+  layer: 'back' | 'front';
+  height: number;
+  blades: number;
+  elevationRatio?: number;
+  tintColor?: string;
+  accentColor?: string;
+}
+
 /**
- * 바닥 수초와 수면 부상 수초(개구리밥/프로그빗) 생성 및 수류/기포/물고기 흔들림 시뮬레이션.
+ * 바닥 수초(및 산호 말미잘)와 수면 부상 수초(개구리밥/프로그빗) 생성 및 수류/기포/물고기 흔들림 시뮬레이션.
  */
 export class PlantSystem {
   public readonly rootedPlants: RootedPlant[] = [];
@@ -20,44 +32,158 @@ export class PlantSystem {
   private nextId = 1;
   private readonly rng = createSeededRng(42071);
 
-  public init(bounds: WorldBounds): void {
+  public init(bounds: WorldBounds, theme: AquascapeTheme = 'classic'): void {
     this.rootedPlants.length = 0;
     this.floatingPlants.length = 0;
 
-    // 바닥 수초 13군락 생성 (후경 및 전경 분리)
-    const specList: Array<{ u: number; kind: PlantKind; layer: 'back' | 'front'; height: number; blades: number }> = [
-      { u: 0.055, kind: 'vallisneria', layer: 'back', height: 0.56, blades: 7 },
-      { u: 0.115, kind: 'rotala', layer: 'back', height: 0.42, blades: 5 },
-      { u: 0.19, kind: 'sword', layer: 'front', height: 0.30, blades: 6 },
-      { u: 0.27, kind: 'javaFern', layer: 'front', height: 0.21, blades: 5 },
-      { u: 0.37, kind: 'vallisneria', layer: 'back', height: 0.50, blades: 6 },
-      { u: 0.45, kind: 'rotala', layer: 'back', height: 0.36, blades: 5 },
-      { u: 0.53, kind: 'javaFern', layer: 'front', height: 0.18, blades: 4 },
-      { u: 0.62, kind: 'sword', layer: 'back', height: 0.33, blades: 6 },
-      { u: 0.70, kind: 'javaFern', layer: 'front', height: 0.22, blades: 5 },
-      { u: 0.79, kind: 'rotala', layer: 'back', height: 0.44, blades: 6 },
-      { u: 0.87, kind: 'vallisneria', layer: 'back', height: 0.58, blades: 7 },
-      { u: 0.935, kind: 'sword', layer: 'front', height: 0.28, blades: 5 },
-      { u: 0.49, kind: 'rotala', layer: 'front', height: 0.25, blades: 4 },
-    ];
+    let specList: PlantSpec[];
+    let floatingCount = 18;
+
+    if (theme === 'planted') {
+      floatingCount = 12;
+      specList = [
+        { u: 0.05, kind: 'redRotala', layer: 'back', height: 0.50, blades: 6, tintColor: '#8c3040', accentColor: '#e07b72' },
+        { u: 0.11, kind: 'redRotala', layer: 'back', height: 0.42, blades: 6, tintColor: '#9e1d52', accentColor: '#ef498c' },
+        { u: 0.17, kind: 'rotala', layer: 'back', height: 0.44, blades: 5 },
+        { u: 0.25, kind: 'lotus', layer: 'front', height: 0.28, blades: 5, tintColor: '#6b2f2a', accentColor: '#b25b42' },
+        { u: 0.31, kind: 'lotus', layer: 'front', height: 0.22, blades: 4, tintColor: '#6b2f2a', accentColor: '#b25b42' },
+        { u: 0.38, kind: 'javaFern', layer: 'front', height: 0.22, blades: 5 },
+        { u: 0.44, kind: 'rotala', layer: 'back', height: 0.35, blades: 5 },
+        { u: 0.51, kind: 'redRotala', layer: 'back', height: 0.32, blades: 6, tintColor: '#9e1d52', accentColor: '#ef498c' },
+        { u: 0.59, kind: 'rotala', layer: 'back', height: 0.46, blades: 6 },
+        { u: 0.67, kind: 'vallisneria', layer: 'back', height: 0.52, blades: 6 },
+        { u: 0.76, kind: 'rotala', layer: 'back', height: 0.48, blades: 6 },
+        { u: 0.85, kind: 'vallisneria', layer: 'back', height: 0.56, blades: 6 },
+        { u: 0.93, kind: 'rotala', layer: 'back', height: 0.44, blades: 5 },
+        { u: 0.15, kind: 'sword', layer: 'front', height: 0.26, blades: 5 },
+        { u: 0.64, kind: 'redRotala', layer: 'front', height: 0.25, blades: 5, tintColor: '#8c3040', accentColor: '#e07b72' },
+        { u: 0.80, kind: 'javaFern', layer: 'front', height: 0.20, blades: 5 },
+        { u: 0.07, kind: 'hairgrass', layer: 'front', height: 0.22, blades: 7 },
+        { u: 0.47, kind: 'hairgrass', layer: 'front', height: 0.16, blades: 6 },
+      ];
+    } else if (theme === 'wood') {
+      floatingCount = 8;
+      specList = [
+        { u: 0.07, kind: 'redRotala', layer: 'back', height: 0.50, blades: 6, tintColor: '#8a3548', accentColor: '#e58ba0' },
+        { u: 0.14, kind: 'redRotala', layer: 'back', height: 0.40, blades: 5, tintColor: '#8a3548', accentColor: '#e58ba0' },
+        { u: 0.86, kind: 'redRotala', layer: 'back', height: 0.42, blades: 5, tintColor: '#8a3548', accentColor: '#e58ba0' },
+        { u: 0.93, kind: 'redRotala', layer: 'back', height: 0.52, blades: 6, tintColor: '#8a3548', accentColor: '#e58ba0' },
+        { u: 0.44, kind: 'javaFern', layer: 'front', height: 0.22, blades: 5, elevationRatio: 0.24 },
+        { u: 0.56, kind: 'javaFern', layer: 'front', height: 0.20, blades: 5, elevationRatio: 0.30 },
+        { u: 0.08, kind: 'hairgrass', layer: 'front', height: 0.30, blades: 7 },
+        { u: 0.13, kind: 'hairgrass', layer: 'front', height: 0.26, blades: 6 },
+        { u: 0.74, kind: 'hairgrass', layer: 'front', height: 0.34, blades: 8 },
+        { u: 0.81, kind: 'hairgrass', layer: 'front', height: 0.31, blades: 7 },
+        { u: 0.22, kind: 'sword', layer: 'front', height: 0.22, blades: 5 },
+        { u: 0.31, kind: 'rotala', layer: 'back', height: 0.32, blades: 5 },
+        { u: 0.50, kind: 'rotala', layer: 'front', height: 0.18, blades: 4 },
+        { u: 0.66, kind: 'sword', layer: 'front', height: 0.21, blades: 5 },
+      ];
+    } else if (theme === 'rock') {
+      floatingCount = 6;
+      specList = [
+        { u: 0.18, kind: 'redRotala', layer: 'back', height: 0.22, blades: 5, elevationRatio: 0.42, tintColor: '#94304c', accentColor: '#ea7590' },
+        { u: 0.32, kind: 'rotala', layer: 'back', height: 0.22, blades: 5, elevationRatio: 0.36 },
+        { u: 0.67, kind: 'redRotala', layer: 'back', height: 0.24, blades: 5, elevationRatio: 0.40, tintColor: '#94304c', accentColor: '#ea7590' },
+        { u: 0.78, kind: 'rotala', layer: 'back', height: 0.22, blades: 5, elevationRatio: 0.46 },
+        { u: 0.12, kind: 'javaFern', layer: 'front', height: 0.16, blades: 4, elevationRatio: 0.20 },
+        { u: 0.24, kind: 'javaFern', layer: 'front', height: 0.15, blades: 4, elevationRatio: 0.12 },
+        { u: 0.76, kind: 'javaFern', layer: 'front', height: 0.16, blades: 5, elevationRatio: 0.22 },
+        { u: 0.86, kind: 'javaFern', layer: 'front', height: 0.15, blades: 4, elevationRatio: 0.26 },
+        { u: 0.07, kind: 'hairgrass', layer: 'front', height: 0.16, blades: 6 },
+        { u: 0.19, kind: 'hairgrass', layer: 'front', height: 0.13, blades: 5 },
+        { u: 0.63, kind: 'hairgrass', layer: 'front', height: 0.14, blades: 5 },
+        { u: 0.84, kind: 'hairgrass', layer: 'front', height: 0.16, blades: 6 },
+        { u: 0.93, kind: 'hairgrass', layer: 'front', height: 0.18, blades: 6 },
+      ];
+    } else if (theme === 'coral') {
+      floatingCount = 0;
+      specList = [
+        { u: 0.12, kind: 'anemone', layer: 'front', height: 0.16, blades: 7, elevationRatio: 0.16, tintColor: '#9c3b56', accentColor: '#ff889e' },
+        { u: 0.24, kind: 'anemone', layer: 'front', height: 0.15, blades: 7, elevationRatio: 0.22, tintColor: '#2f7d42', accentColor: '#9bf056' },
+        { u: 0.34, kind: 'anemone', layer: 'back', height: 0.18, blades: 8, elevationRatio: 0.28, tintColor: '#61458c', accentColor: '#d6a8ff' },
+        { u: 0.44, kind: 'anemone', layer: 'front', height: 0.17, blades: 8, elevationRatio: 0.18, tintColor: '#2f7d42', accentColor: '#9bf056' },
+        { u: 0.55, kind: 'anemone', layer: 'back', height: 0.19, blades: 8, elevationRatio: 0.24, tintColor: '#9c3b56', accentColor: '#ff889e' },
+        { u: 0.65, kind: 'anemone', layer: 'front', height: 0.15, blades: 7, elevationRatio: 0.06, tintColor: '#8e5c1f', accentColor: '#ffd166' },
+        { u: 0.72, kind: 'anemone', layer: 'back', height: 0.17, blades: 7, elevationRatio: 0.36, tintColor: '#61458c', accentColor: '#d6a8ff' },
+        { u: 0.83, kind: 'anemone', layer: 'front', height: 0.16, blades: 7, elevationRatio: 0.26, tintColor: '#1f6e78', accentColor: '#6cf0eb' },
+        { u: 0.91, kind: 'anemone', layer: 'front', height: 0.14, blades: 6, elevationRatio: 0.10, tintColor: '#8e5c1f', accentColor: '#ffd166' },
+      ];
+    } else {
+      floatingCount = 18;
+      specList = [
+        { u: 0.055, kind: 'vallisneria', layer: 'back', height: 0.56, blades: 7 },
+        { u: 0.115, kind: 'rotala', layer: 'back', height: 0.42, blades: 5 },
+        { u: 0.19, kind: 'sword', layer: 'front', height: 0.30, blades: 6 },
+        { u: 0.27, kind: 'javaFern', layer: 'front', height: 0.21, blades: 5 },
+        { u: 0.37, kind: 'vallisneria', layer: 'back', height: 0.50, blades: 6 },
+        { u: 0.45, kind: 'rotala', layer: 'back', height: 0.36, blades: 5 },
+        { u: 0.53, kind: 'javaFern', layer: 'front', height: 0.18, blades: 4 },
+        { u: 0.62, kind: 'sword', layer: 'back', height: 0.33, blades: 6 },
+        { u: 0.70, kind: 'javaFern', layer: 'front', height: 0.22, blades: 5 },
+        { u: 0.79, kind: 'rotala', layer: 'back', height: 0.44, blades: 6 },
+        { u: 0.87, kind: 'vallisneria', layer: 'back', height: 0.58, blades: 7 },
+        { u: 0.935, kind: 'sword', layer: 'front', height: 0.28, blades: 5 },
+        { u: 0.49, kind: 'rotala', layer: 'front', height: 0.25, blades: 4 },
+      ];
+    }
+
+    const waterDepth = Math.max(120, bounds.substrateBaseY - bounds.waterSurfaceY);
 
     for (const spec of specList) {
       const blades: PlantBlade[] = [];
       for (let b = 0; b < spec.blades; b++) {
-        const segmentCount = spec.kind === 'vallisneria' ? 8 : spec.kind === 'rotala' ? 7 : 6;
+        const segmentCount =
+          spec.kind === 'vallisneria' || spec.kind === 'hairgrass'
+            ? 8
+            : spec.kind === 'rotala' || spec.kind === 'redRotala'
+              ? 7
+              : spec.kind === 'lotus'
+                ? 5
+                : 6;
         const spreadT = spec.blades > 1 ? b / (spec.blades - 1) - 0.5 : 0;
-        const lean = spreadT * (spec.kind === 'sword' ? 0.45 : spec.kind === 'javaFern' ? 0.38 : 0.18);
-        blades.push({
-          offsetX: spreadT * (spec.kind === 'vallisneria' ? 28 : 22) + (this.rng() - 0.5) * 6,
-          lengthRatio: 0.72 + this.rng() * 0.36,
-          width:
-            spec.kind === 'sword'
+        const lean =
+          spreadT *
+          (spec.kind === 'anemone'
+            ? 0.72
+            : spec.kind === 'sword'
+              ? 0.45
+              : spec.kind === 'javaFern'
+                ? 0.38
+                : spec.kind === 'lotus'
+                  ? 0.42
+                  : spec.kind === 'hairgrass'
+                    ? 0.32
+                    : 0.18);
+        const offsetSpan =
+          spec.kind === 'vallisneria'
+            ? 28
+            : spec.kind === 'anemone'
+              ? 18
+              : spec.kind === 'hairgrass'
+                ? 24
+                : 22;
+        const width =
+          spec.kind === 'lotus'
+            ? 18 + this.rng() * 8
+            : spec.kind === 'sword'
               ? 13 + this.rng() * 5
               : spec.kind === 'javaFern'
                 ? 9 + this.rng() * 4
                 : spec.kind === 'vallisneria'
                   ? 5.5 + this.rng() * 2.5
-                  : 4 + this.rng() * 1.5,
+                  : spec.kind === 'redRotala'
+                    ? 4.5 + this.rng() * 1.5
+                    : spec.kind === 'anemone'
+                      ? 4.2 + this.rng() * 2.0
+                      : spec.kind === 'hairgrass'
+                        ? 2.0 + this.rng() * 1.2
+                        : 4 + this.rng() * 1.5;
+
+        blades.push({
+          offsetX: spreadT * offsetSpan + (this.rng() - 0.5) * 6,
+          lengthRatio: 0.72 + this.rng() * 0.36,
+          width,
           segmentCount,
           angles: new Array(segmentCount).fill(lean * 0.25),
           angularVelocities: new Array(segmentCount).fill(0),
@@ -67,25 +193,36 @@ export class PlantSystem {
       }
 
       const x = spec.u * bounds.width;
+      const elevOffset = waterDepth * (spec.elevationRatio ?? 0);
+      const baseY = Math.max(
+        bounds.waterSurfaceY + 34,
+        getSubstrateY(x, bounds) + (spec.layer === 'front' ? 5 : 2) - elevOffset
+      );
+
       this.rootedPlants.push({
         id: this.nextId++,
         kind: spec.kind,
         layer: spec.layer,
         u: spec.u,
         x,
-        baseY: getSubstrateY(x, bounds) + (spec.layer === 'front' ? 5 : 2),
+        baseY,
         heightRatio: spec.height,
         bladeCount: spec.blades,
         blades,
         hueShift: (this.rng() - 0.5) * 14,
+        elevationRatio: spec.elevationRatio,
+        tintColor: spec.tintColor,
+        accentColor: spec.accentColor,
       });
     }
 
-    // 부상 수초 18군락 생성 (개구리밥 + 프로그빗)
-    const floatingCount = 18;
+    // 부상 수초 생성 (개구리밥 + 프로그빗)
     for (let i = 0; i < floatingCount; i++) {
       const kind = i % 3 === 0 ? 'frogbit' : 'duckweed';
-      const u = 0.06 + (i / (floatingCount - 1)) * 0.88 + (this.rng() - 0.5) * 0.03;
+      const u =
+        floatingCount === 1
+          ? 0.5
+          : 0.06 + (i / (floatingCount - 1)) * 0.88 + (this.rng() - 0.5) * 0.03;
       const x = clamp(u, 0.04, 0.96) * bounds.width;
       const rootCount = kind === 'frogbit' ? 4 : 2;
       const rootLengths: number[] = [];
@@ -114,9 +251,14 @@ export class PlantSystem {
   }
 
   public syncLayout(bounds: WorldBounds): void {
+    const waterDepth = Math.max(120, bounds.substrateBaseY - bounds.waterSurfaceY);
     for (const plant of this.rootedPlants) {
       plant.x = plant.u * bounds.width;
-      plant.baseY = getSubstrateY(plant.x, bounds) + (plant.layer === 'front' ? 5 : 2);
+      const elevOffset = waterDepth * (plant.elevationRatio ?? 0);
+      plant.baseY = Math.max(
+        bounds.waterSurfaceY + 34,
+        getSubstrateY(plant.x, bounds) + (plant.layer === 'front' ? 5 : 2) - elevOffset
+      );
     }
     for (const fp of this.floatingPlants) {
       fp.x = clamp(fp.x, 18, Math.max(24, bounds.width - 18));

@@ -157,6 +157,7 @@ export function App() {
     );
     stage.setAttribute('data-target-fps', String(metrics.targetFps));
     stage.setAttribute('data-art-style', metrics.artStyle);
+    stage.setAttribute('data-aquascape-theme', metrics.aquascapeTheme);
     stage.setAttribute(
       'data-cache-rebuilds',
       String(activeRenderer.getCacheRebuildCount())
@@ -347,6 +348,10 @@ export function App() {
         }
         if (patch.cleanerCounts) {
           engine.setCleanerCounts(next.cleanerCounts);
+        }
+        if (patch.aquascapeTheme && patch.aquascapeTheme !== prev.aquascapeTheme) {
+          engine.setAquascapeTheme(patch.aquascapeTheme);
+          getRendererForStyle(next.artStyle).rebuildCaches(engine);
         }
         if (patch.airPumpStyle && patch.airPumpStyle !== prev.airPumpStyle) {
           engine.setAirPumpStyle(patch.airPumpStyle);

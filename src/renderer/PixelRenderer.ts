@@ -2,8 +2,14 @@ import type { AquariumEngine } from '../engine/AquariumEngine';
 import { rgbString } from '../engine/ambienceSystem';
 import { getSubstrateY } from '../engine/layoutSystem';
 import { clamp, createSeededRng } from '../engine/math';
+import {
+  drawPixelThemeBackdrop,
+  drawPixelThemeSandOverlay,
+  getPixelThemePalette,
+} from './aquascapeDraw';
 import type { AquariumRenderer } from './AquariumRenderer';
 import type {
+  AquascapeTheme,
   CleanerEntity,
   FishEntity,
   ResolvedSeason,
@@ -53,6 +59,7 @@ export class PixelRenderer implements AquariumRenderer {
   private cachedLowW = 0;
   private cachedLowH = 0;
   private cachedSeason: ResolvedSeason | null = null;
+  private cachedTheme: AquascapeTheme | null = null;
   private cacheRebuildCount = 0;
   private currentGrid: PixelGridSpec = { scale: 1, lowResW: 320, lowResH: 240 };
 
@@ -73,7 +80,11 @@ export class PixelRenderer implements AquariumRenderer {
   }
 
   public rebuildCaches(engine: AquariumEngine): void {
-    this.ensureBackdrop(engine.bounds, engine.ambience.palette);
+    this.ensureBackdrop(
+      engine.bounds,
+      engine.ambience.palette,
+      engine.aquascapeTheme
+    );
   }
 
   public getCacheRebuildCount(): number {
@@ -84,6 +95,7 @@ export class PixelRenderer implements AquariumRenderer {
     this.cachedLowW = 0;
     this.cachedLowH = 0;
     this.cachedSeason = null;
+    this.cachedTheme = null;
     this.lowResCanvas.width = 0;
     this.backdropCanvas.width = 0;
     this.sandCanvas.width = 0;
@@ -97,7 +109,7 @@ export class PixelRenderer implements AquariumRenderer {
     const bounds = engine.bounds;
     const palette = engine.ambience.palette;
     const visuals = engine.ambience.visuals;
-    const grid = this.ensureBackdrop(bounds, palette);
+    const grid = this.ensureBackdrop(bounds, palette, engine.aquascapeTheme);
     const rawShift = engine.getPixelShift();
     const psx = rawShift.x === 0 ? 0 : Math.sign(rawShift.x);
     const psy = rawShift.y === 0 ? 0 : Math.sign(rawShift.y);
@@ -348,7 +360,11 @@ export class PixelRenderer implements AquariumRenderer {
     ctx.restore();
   }
 
-  private ensureBackdrop(bounds: WorldBounds, palette: SeasonPalette): PixelGridSpec {
+  private ensureBackdrop(
+    bounds: WorldBounds,
+    palette: SeasonPalette,
+    theme: AquascapeTheme = 'classic'
+  ): PixelGridSpec {
     const physicalW = Math.max(1, Math.round(bounds.width * bounds.dpr));
     const physicalH = Math.max(1, Math.round(bounds.height * bounds.dpr));
     const grid = computePixelGrid(physicalW, physicalH);
@@ -358,6 +374,7 @@ export class PixelRenderer implements AquariumRenderer {
       this.cachedLowW === grid.lowResW &&
       this.cachedLowH === grid.lowResH &&
       this.cachedSeason === palette.id &&
+      this.cachedTheme === theme &&
       this.backdropCanvas.width > 0 &&
       this.sandCanvas.width > 0
     ) {
@@ -367,6 +384,7 @@ export class PixelRenderer implements AquariumRenderer {
     this.cachedLowW = grid.lowResW;
     this.cachedLowH = grid.lowResH;
     this.cachedSeason = palette.id;
+    this.cachedTheme = theme;
     this.cacheRebuildCount += 1;
 
     this.lowResCanvas.width = grid.lowResW;
@@ -378,9 +396,10 @@ export class PixelRenderer implements AquariumRenderer {
     const bctx = this.backdropCanvas.getContext('2d');
     if (!bctx) return grid;
 
-    const { waterBands, sandBands } = palette.pixelPalette;
+    const { waterBands, sandBands } = getPixelThemePalette(theme, palette);
     const toPx = bounds.dpr / grid.scale;
     const surfacePx = Math.round(bounds.waterSurfaceY * toPx);
+    const sandPx = Math.round(bounds.substrateBaseY * toPx);
 
     // Bayer 4x4 디더링 수중 배경
     for (let y = surfacePx; y < grid.lowResH; y++) {
@@ -396,6 +415,8 @@ export class PixelRenderer implements AquariumRenderer {
         bctx.fillRect(x, y, 1, 1);
       }
     }
+
+    drawPixelThemeBackdrop(bctx, grid.lowResW, grid.lowResH, surfacePx, sandPx, theme);
 
     // 픽셀 모래 바닥 별도 캐시 생성 (픽셀 시프트 시 틈이 없도록 좌우/하단 여유 확보)
     const minSandPx = Math.max(
@@ -420,6 +441,17 @@ export class PixelRenderer implements AquariumRenderer {
           sctx.fillRect(x, y, 1, 1);
         }
       }
+
+      drawPixelThemeSandOverlay(
+        sctx,
+        grid.lowResW + 4,
+        this.sandCanvas.height,
+        (x) => {
+          const worldX = clamp((x - 2) / toPx, 0, bounds.width);
+          return Math.round(getSubstrateY(worldX, bounds) * toPx) - minSandPx;
+        },
+        theme
+      );
     }
 
     return grid;
@@ -433,6 +465,7 @@ export class PixelRenderer implements AquariumRenderer {
     psy: number
   ): void {
     for (const d of engine.decor) {
+      if (d.hiddenVisual) continue;
       const cx = px(d.x) + psx;
       const cy = px(d.y) + psy;
       const w = Math.max(6, px(d.width));
@@ -448,10 +481,24 @@ export class PixelRenderer implements AquariumRenderer {
       } else {
         const rw = Math.max(4, Math.round(w * 0.5));
         const rh = Math.max(3, Math.round(h * 0.62));
-        pctx.fillStyle = '#3c4546';
-        pctx.fillRect(cx - rw, cy - rh, rw * 2, rh);
-        pctx.fillStyle = '#5f6969';
-        pctx.fillRect(cx - rw + 1, cy - rh - 1, Math.max(2, rw * 2 - 2), 2);
+        if (d.style === 'rock') {
+          pctx.fillStyle = '#29322c';
+          pctx.fillRect(cx - rw, cy - rh, rw * 2, rh);
+          pctx.fillStyle = '#48524a';
+          pctx.fillRect(cx - rw + 1, cy - rh - 1, Math.max(2, rw * 2 - 3), 2);
+          pctx.fillStyle = '#3c7836';
+          pctx.fillRect(cx - Math.max(1, Math.floor(rw * 0.4)), cy - rh - 1, Math.max(2, rw), 1);
+        } else if (d.style === 'coral') {
+          pctx.fillStyle = '#424552';
+          pctx.fillRect(cx - rw, cy - rh, rw * 2, rh);
+          pctx.fillStyle = '#8b588c';
+          pctx.fillRect(cx - Math.floor(rw * 0.5), cy - rh, Math.max(2, rw), 1);
+        } else {
+          pctx.fillStyle = d.style === 'wood' || d.style === 'planted' ? '#2c342b' : '#3c4546';
+          pctx.fillRect(cx - rw, cy - rh, rw * 2, rh);
+          pctx.fillStyle = d.style === 'wood' || d.style === 'planted' ? '#4a8842' : '#5f6969';
+          pctx.fillRect(cx - rw + 1, cy - rh - 1, Math.max(2, rw * 2 - 2), 2);
+        }
       }
     }
   }
@@ -487,8 +534,20 @@ export class PixelRenderer implements AquariumRenderer {
           cy -= Math.cos(accumAngle) * segLen;
 
           const isTip = s >= blade.segmentCount - 2;
+          const isFinal = s === blade.segmentCount - 1;
           const blossom = palette.pixelPalette.blossom;
-          if (plant.kind === 'rotala' && isTip && blossom) {
+
+          if (plant.kind === 'redRotala') {
+            pctx.fillStyle = isTip
+              ? (plant.accentColor ?? '#ef498c')
+              : (plant.tintColor ?? '#8c3040');
+          } else if (plant.kind === 'lotus') {
+            pctx.fillStyle = plant.tintColor ?? '#6b2f2a';
+          } else if (plant.kind === 'hairgrass') {
+            pctx.fillStyle = isTip ? '#7ad654' : '#3e8e38';
+          } else if (plant.kind === 'anemone') {
+            pctx.fillStyle = plant.tintColor ?? '#2f7d42';
+          } else if (plant.kind === 'rotala' && isTip && blossom) {
             pctx.fillStyle = blossom;
           } else {
             pctx.fillStyle =
@@ -500,13 +559,17 @@ export class PixelRenderer implements AquariumRenderer {
               ? s > 0 && s < blade.segmentCount - 1
                 ? 3
                 : 2
-              : plant.kind === 'vallisneria'
-                ? 1
-                : 1;
+              : 1;
           this.drawPixelLine(pctx, px(prevX) + psx, px(prevY) + psy, px(cx) + psx, px(cy) + psy, thickness);
 
-          if (plant.kind === 'rotala' && s > 0) {
+          if ((plant.kind === 'rotala' || plant.kind === 'redRotala') && s > 0) {
             pctx.fillRect(px(cx) + psx - 2, px(cy) + psy, 5, 1);
+          } else if (plant.kind === 'lotus' && isFinal) {
+            pctx.fillStyle = plant.accentColor ?? '#b25b42';
+            pctx.fillRect(px(cx) + psx - 2, px(cy) + psy - 1, 5, 3);
+          } else if (plant.kind === 'anemone' && isFinal) {
+            pctx.fillStyle = plant.accentColor ?? '#9bf056';
+            pctx.fillRect(px(cx) + psx, px(cy) + psy, 1, 1);
           }
         }
       }

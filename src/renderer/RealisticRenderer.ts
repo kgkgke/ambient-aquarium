@@ -21,7 +21,11 @@ export class RealisticRenderer implements AquariumRenderer {
   private readonly caches = new OffscreenCaches();
 
   public rebuildCaches(engine: AquariumEngine): void {
-    this.caches.ensureBuilt(engine.bounds, engine.ambience.palette);
+    this.caches.ensureBuilt(
+      engine.bounds,
+      engine.ambience.palette,
+      engine.aquascapeTheme
+    );
   }
 
   public getCacheRebuildCount(): number {
@@ -39,10 +43,11 @@ export class RealisticRenderer implements AquariumRenderer {
   ): void {
     const bounds = engine.bounds;
     const palette = engine.ambience.palette;
+    const theme = engine.aquascapeTheme;
     const visuals = engine.ambience.visuals;
     const shift = engine.getPixelShift();
 
-    this.caches.ensureBuilt(bounds, palette);
+    this.caches.ensureBuilt(bounds, palette, theme);
 
     const w = bounds.width;
     const h = bounds.height;
@@ -77,19 +82,31 @@ export class RealisticRenderer implements AquariumRenderer {
     // 6. 수중 비 흔적 (물빛 아래로 부드럽게 퍼지는 빗물 잔상)
     this.drawRainTrails(ctx, engine);
 
-    // 7. 후경 바닥 수초 (계절 팔레트 반영)
+    // 7. 원경 테마 레이어 (픽셀 시프트)
+    if (theme !== 'classic') {
+      ctx.drawImage(this.caches.scapeBackCanvas, shift.x, shift.y, w, h);
+    }
+
+    // 8. 후경 바닥 수초 (계절 팔레트 및 테마 반영)
     for (const plant of engine.plants.rootedPlants) {
       if (plant.layer === 'back') {
         this.drawRootedPlant(ctx, plant, engine, palette, shift.x, shift.y);
       }
     }
 
-    // 8. 유목 및 강돌 장식 (픽셀 시프트)
-    for (const piece of engine.decor) {
-      this.drawDecor(ctx, piece, shift.x, shift.y);
+    // 9. 중경 테마 하드스케이프·산호·수초 언덕 레이어
+    if (theme !== 'classic') {
+      ctx.drawImage(this.caches.scapeMidCanvas, shift.x, shift.y, w, h);
     }
 
-    // 9. 캐시된 모래/자갈 바닥 (픽셀 시프트)
+    // 10. 유목 및 강돌/라이브락 장식 (시각 숨김 앵커 제외, 픽셀 시프트)
+    for (const piece of engine.decor) {
+      if (!piece.hiddenVisual) {
+        this.drawDecor(ctx, piece, shift.x, shift.y);
+      }
+    }
+
+    // 11. 캐시된 모래/자갈/소일 바닥 (픽셀 시프트)
     ctx.drawImage(
       this.caches.substrateCanvas,
       -4 + shift.x,
@@ -98,10 +115,15 @@ export class RealisticRenderer implements AquariumRenderer {
       this.caches.substrateHeight
     );
 
-    // 10. 기포기 장식 (미니어처 조개 / 미니어처 집, 픽셀 시프트)
+    // 12. 전경 테마 레이어 (카펫 수초, 불가사리, 소라 등)
+    if (theme !== 'classic') {
+      ctx.drawImage(this.caches.scapeForeCanvas, shift.x, shift.y, w, h);
+    }
+
+    // 13. 기포기 장식 (미니어처 조개 / 미니어처 집, 픽셀 시프트)
     this.drawAirPump(ctx, engine, shift.x, shift.y);
 
-    // 11. 전경 바닥 수초
+    // 14. 전경 바닥 수초 및 말미잘
     for (const plant of engine.plants.rootedPlants) {
       if (plant.layer === 'front') {
         this.drawRootedPlant(ctx, plant, engine, palette, shift.x, shift.y);
@@ -320,20 +342,98 @@ export class RealisticRenderer implements AquariumRenderer {
       const rx = piece.width * 0.5;
       const ry = piece.height * 0.5;
 
-      const stoneGrad = ctx.createRadialGradient(-rx * 0.25, -ry * 0.5, rx * 0.1, 0, -ry * 0.2, rx * 1.15);
-      stoneGrad.addColorStop(0, '#6a7473');
-      stoneGrad.addColorStop(0.55, '#475050');
-      stoneGrad.addColorStop(1, '#293031');
+      if (piece.style === 'rock') {
+        // 각진 화산석/청룡석 + 사선 능선 하이라이트 + 이끼 포인트
+        const stoneGrad = ctx.createLinearGradient(-rx * 0.4, -ry * 1.1, rx * 0.5, ry * 0.6);
+        stoneGrad.addColorStop(0, '#505c53');
+        stoneGrad.addColorStop(0.55, '#313a34');
+        stoneGrad.addColorStop(1, '#181e1a');
+        ctx.fillStyle = stoneGrad;
+        ctx.beginPath();
+        ctx.moveTo(-rx * 0.96, ry * 0.45);
+        ctx.lineTo(-rx * 0.78, -ry * 0.42);
+        ctx.lineTo(-rx * 0.24, -ry * 0.98);
+        ctx.lineTo(rx * 0.36, -ry * 0.84);
+        ctx.lineTo(rx * 0.88, -ry * 0.28);
+        ctx.lineTo(rx * 0.98, ry * 0.48);
+        ctx.closePath();
+        ctx.fill();
 
-      ctx.fillStyle = stoneGrad;
-      ctx.beginPath();
-      ctx.ellipse(0, -ry * 0.35, rx, ry, 0, 0, Math.PI * 2);
-      ctx.fill();
+        ctx.fillStyle = 'rgba(176, 194, 180, 0.16)';
+        ctx.beginPath();
+        ctx.moveTo(-rx * 0.24, -ry * 0.96);
+        ctx.lineTo(rx * 0.3, -ry * 0.82);
+        ctx.lineTo(rx * 0.04, -ry * 0.16);
+        ctx.lineTo(-rx * 0.42, -ry * 0.35);
+        ctx.closePath();
+        ctx.fill();
 
-      ctx.fillStyle = 'rgba(182, 224, 218, 0.12)';
-      ctx.beginPath();
-      ctx.ellipse(-rx * 0.18, -ry * 0.62, rx * 0.48, ry * 0.22, -0.1, 0, Math.PI * 2);
-      ctx.fill();
+        ctx.fillStyle = 'rgba(54, 114, 52, 0.68)';
+        ctx.beginPath();
+        ctx.ellipse(-rx * 0.12, -ry * 0.56, rx * 0.34, ry * 0.2, -0.18, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (piece.style === 'coral') {
+        // 다공성 포러스 라이브락 + 석회조류 보라빛 패치
+        const coralRockGrad = ctx.createRadialGradient(-rx * 0.22, -ry * 0.48, rx * 0.1, 0, -ry * 0.18, rx * 1.15);
+        coralRockGrad.addColorStop(0, '#696876');
+        coralRockGrad.addColorStop(0.55, '#434552');
+        coralRockGrad.addColorStop(1, '#232630');
+        ctx.fillStyle = coralRockGrad;
+        ctx.beginPath();
+        ctx.moveTo(-rx * 0.94, ry * 0.42);
+        ctx.quadraticCurveTo(-rx * 0.84, -ry * 0.72, -rx * 0.18, -ry * 0.88);
+        ctx.quadraticCurveTo(rx * 0.66, -ry * 0.92, rx * 0.95, ry * 0.42);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.fillStyle = 'rgba(154, 88, 150, 0.36)';
+        ctx.beginPath();
+        ctx.ellipse(-rx * 0.22, -ry * 0.38, rx * 0.32, ry * 0.22, -0.2, 0, Math.PI * 2);
+        ctx.ellipse(rx * 0.28, -ry * 0.24, rx * 0.22, ry * 0.16, 0.3, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = 'rgba(10, 14, 22, 0.55)';
+        for (const [px, py, pr] of [
+          [-0.45, -0.12, 2.0],
+          [0.08, -0.42, 1.8],
+          [0.42, -0.05, 2.1],
+          [-0.12, 0.08, 1.7],
+        ]) {
+          ctx.beginPath();
+          ctx.arc(rx * px, ry * py, pr, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      } else if (piece.style === 'wood' || piece.style === 'planted') {
+        const stoneGrad = ctx.createRadialGradient(-rx * 0.25, -ry * 0.5, rx * 0.1, 0, -ry * 0.2, rx * 1.15);
+        stoneGrad.addColorStop(0, '#545b52');
+        stoneGrad.addColorStop(0.55, '#353c34');
+        stoneGrad.addColorStop(1, '#1d221d');
+
+        ctx.fillStyle = stoneGrad;
+        ctx.beginPath();
+        ctx.ellipse(0, -ry * 0.35, rx, ry, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = 'rgba(66, 128, 56, 0.65)';
+        ctx.beginPath();
+        ctx.ellipse(-rx * 0.1, -ry * 0.68, rx * 0.52, ry * 0.26, -0.08, 0, Math.PI * 2);
+        ctx.fill();
+      } else {
+        const stoneGrad = ctx.createRadialGradient(-rx * 0.25, -ry * 0.5, rx * 0.1, 0, -ry * 0.2, rx * 1.15);
+        stoneGrad.addColorStop(0, '#6a7473');
+        stoneGrad.addColorStop(0.55, '#475050');
+        stoneGrad.addColorStop(1, '#293031');
+
+        ctx.fillStyle = stoneGrad;
+        ctx.beginPath();
+        ctx.ellipse(0, -ry * 0.35, rx, ry, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = 'rgba(182, 224, 218, 0.12)';
+        ctx.beginPath();
+        ctx.ellipse(-rx * 0.18, -ry * 0.62, rx * 0.48, ry * 0.22, -0.1, 0, Math.PI * 2);
+        ctx.fill();
+      }
     }
 
     ctx.restore();
@@ -513,6 +613,34 @@ export class RealisticRenderer implements AquariumRenderer {
         this.drawSwordLeaf(ctx, points, blade.width, palette.swordDark, palette.swordLight);
       } else if (plant.kind === 'javaFern') {
         this.drawSwordLeaf(ctx, points, blade.width * 0.9, palette.fernDark, palette.fernLight);
+      } else if (plant.kind === 'redRotala') {
+        this.drawRotalaStem(
+          ctx,
+          points,
+          blade.width,
+          plant.tintColor ?? '#8c3040',
+          plant.tintColor ?? '#9e1d52',
+          plant.accentColor ?? '#ef498c',
+          3
+        );
+      } else if (plant.kind === 'lotus') {
+        this.drawLotusLeaf(
+          ctx,
+          points,
+          blade.width,
+          plant.tintColor ?? '#6b2f2a',
+          plant.accentColor ?? '#b25b42'
+        );
+      } else if (plant.kind === 'hairgrass') {
+        this.drawRibbonLeaf(ctx, points, blade.width, '#2c6c2c', '#74cf4e');
+      } else if (plant.kind === 'anemone') {
+        this.drawAnemoneTentacle(
+          ctx,
+          points,
+          blade.width,
+          plant.tintColor ?? '#2f7d42',
+          plant.accentColor ?? '#9bf056'
+        );
       } else {
         this.drawRotalaStem(
           ctx,
@@ -630,7 +758,8 @@ export class RealisticRenderer implements AquariumRenderer {
     leafSize: number,
     stemColor: string,
     leafColor: string,
-    blossomAccent: string | null
+    blossomAccent: string | null,
+    tipStartCount = 2
   ): void {
     ctx.strokeStyle = stemColor;
     ctx.lineWidth = 1.8;
@@ -646,8 +775,8 @@ export class RealisticRenderer implements AquariumRenderer {
       const cur = pts[i];
       const angle = Math.atan2(cur.y - prev.y, cur.x - prev.x);
       const scale = 1 - (i / pts.length) * 0.3;
-      const isSpringTip = blossomAccent !== null && i >= pts.length - 2;
-      ctx.fillStyle = isSpringTip ? blossomAccent : leafColor;
+      const isTipAccent = blossomAccent !== null && i >= pts.length - tipStartCount;
+      ctx.fillStyle = isTipAccent ? blossomAccent : leafColor;
 
       for (const side of [-1, 1]) {
         ctx.save();
@@ -667,6 +796,125 @@ export class RealisticRenderer implements AquariumRenderer {
         ctx.restore();
       }
     }
+  }
+
+  private drawLotusLeaf(
+    ctx: CanvasRenderingContext2D,
+    pts: Array<{ x: number; y: number }>,
+    leafWidth: number,
+    darkColor: string,
+    lightColor: string
+  ): void {
+    ctx.strokeStyle = darkColor;
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.moveTo(pts[0].x, pts[0].y);
+    for (let i = 1; i < pts.length; i++) {
+      ctx.lineTo(pts[i].x, pts[i].y);
+    }
+    ctx.stroke();
+
+    const tip = pts[pts.length - 1];
+    const prev = pts[Math.max(0, pts.length - 2)];
+    const stemAngle = Math.atan2(tip.y - prev.y, tip.x - prev.x) + Math.PI * 0.5;
+    const rx = leafWidth * 0.74;
+    const ry = leafWidth * 0.54;
+
+    ctx.save();
+    ctx.translate(tip.x, tip.y);
+    ctx.rotate(stemAngle * 0.38);
+
+    const leafGrad = ctx.createRadialGradient(-rx * 0.25, -ry * 0.2, 2, 0, 0, rx * 1.1);
+    leafGrad.addColorStop(0, lightColor);
+    leafGrad.addColorStop(0.65, darkColor);
+    leafGrad.addColorStop(1, '#3d1917');
+    ctx.fillStyle = leafGrad;
+
+    // 하트형 노치가 들어간 타이거 로터스 잎
+    ctx.beginPath();
+    ctx.moveTo(0, ry * 0.45);
+    ctx.bezierCurveTo(rx * 0.4, ry * 0.95, rx * 1.05, ry * 0.45, rx * 0.95, -ry * 0.12);
+    ctx.bezierCurveTo(rx * 0.85, -ry * 0.78, -rx * 0.85, -ry * 0.78, -rx * 0.95, -ry * 0.12);
+    ctx.bezierCurveTo(-rx * 1.05, ry * 0.45, -rx * 0.4, ry * 0.95, 0, ry * 0.45);
+    ctx.closePath();
+    ctx.fill();
+
+    // 마블 얼룩 무늬 및 잎맥
+    ctx.fillStyle = 'rgba(138, 178, 92, 0.36)';
+    for (const [mx, my, mr] of [
+      [-0.36, -0.18, 0.22],
+      [0.28, -0.24, 0.18],
+      [0.14, 0.12, 0.16],
+    ]) {
+      ctx.beginPath();
+      ctx.ellipse(rx * mx, ry * my, rx * mr, ry * mr * 0.7, mx, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    ctx.strokeStyle = 'rgba(232, 168, 134, 0.24)';
+    ctx.lineWidth = 0.85;
+    for (const ang of [-2.4, -1.6, -0.8, 0.3]) {
+      ctx.beginPath();
+      ctx.moveTo(0, ry * 0.18);
+      ctx.lineTo(Math.cos(ang) * rx * 0.7, Math.sin(ang) * ry * 0.7);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  private drawAnemoneTentacle(
+    ctx: CanvasRenderingContext2D,
+    pts: Array<{ x: number; y: number }>,
+    baseW: number,
+    stemColor: string,
+    tipColor: string
+  ): void {
+    const leftPts: Array<{ x: number; y: number }> = [];
+    const rightPts: Array<{ x: number; y: number }> = [];
+
+    for (let i = 0; i < pts.length; i++) {
+      const t = i / (pts.length - 1);
+      const w = baseW * (0.95 - t * 0.48) * 0.5;
+      const prev = pts[Math.max(0, i - 1)];
+      const next = pts[Math.min(pts.length - 1, i + 1)];
+      const dx = next.x - prev.x;
+      const dy = next.y - prev.y;
+      const len = Math.max(0.001, Math.hypot(dx, dy));
+      const nx = -dy / len;
+      const ny = dx / len;
+      leftPts.push({ x: pts[i].x + nx * w, y: pts[i].y + ny * w });
+      rightPts.push({ x: pts[i].x - nx * w, y: pts[i].y - ny * w });
+    }
+
+    const tip = pts[pts.length - 1];
+    const grad = ctx.createLinearGradient(pts[0].x, pts[0].y, tip.x, tip.y);
+    grad.addColorStop(0, stemColor);
+    grad.addColorStop(0.75, tipColor);
+    grad.addColorStop(1, tipColor);
+
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.moveTo(leftPts[0].x, leftPts[0].y);
+    for (let i = 1; i < leftPts.length; i++) {
+      ctx.lineTo(leftPts[i].x, leftPts[i].y);
+    }
+    ctx.lineTo(tip.x, tip.y);
+    for (let i = rightPts.length - 1; i >= 0; i--) {
+      ctx.lineTo(rightPts[i].x, rightPts[i].y);
+    }
+    ctx.closePath();
+    ctx.fill();
+
+    // 말미잘 끝단 둥근 발광 폴리프 팁 (shadowBlur 미사용)
+    const tipR = Math.max(2.1, baseW * 0.56);
+    ctx.fillStyle = tipColor;
+    ctx.beginPath();
+    ctx.arc(tip.x, tip.y, tipR, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.55)';
+    ctx.beginPath();
+    ctx.arc(tip.x - tipR * 0.25, tip.y - tipR * 0.25, tipR * 0.36, 0, Math.PI * 2);
+    ctx.fill();
   }
 
   private drawFloatingPlant(

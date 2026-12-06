@@ -11,6 +11,7 @@ import {
 import { clamp } from '../engine/math';
 import type {
   AquariumSettings,
+  AquascapeTheme,
   CleanerCounts,
   CleanerKind,
   FishCounts,
@@ -20,8 +21,22 @@ import type {
 
 const SETTINGS_STORAGE_KEY = 'aquarium_settings_v1';
 
+function resolveAquascapeTheme(raw: unknown): AquascapeTheme {
+  if (
+    raw === 'coral' ||
+    raw === 'wood' ||
+    raw === 'rock' ||
+    raw === 'planted' ||
+    raw === 'classic'
+  ) {
+    return raw;
+  }
+  return 'planted';
+}
+
 export const DEFAULT_SETTINGS: AquariumSettings = {
   artStyle: 'realistic',
+  aquascapeTheme: 'planted',
   density: 'normal',
   fishCounts: { ...DEFAULT_FISH_COUNTS },
   cleanerCounts: { ...DEFAULT_CLEANER_COUNTS },
@@ -97,6 +112,7 @@ export function loadSettings(): AquariumSettings {
 
     return {
       artStyle: p.artStyle === 'pixel' ? 'pixel' : 'realistic',
+      aquascapeTheme: resolveAquascapeTheme(p.aquascapeTheme),
       density,
       fishCounts: resolveFishCounts(
         p.fishCounts as Partial<Record<FishSpecies, unknown>> | undefined,
@@ -162,6 +178,7 @@ export function saveSettings(settings: AquariumSettings): void {
   try {
     const persisted = {
       artStyle: settings.artStyle,
+      aquascapeTheme: settings.aquascapeTheme,
       density: settings.density,
       fishCounts: settings.fishCounts,
       cleanerCounts: settings.cleanerCounts,
