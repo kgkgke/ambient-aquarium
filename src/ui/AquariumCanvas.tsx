@@ -1,0 +1,227 @@
+import { useEffect, useRef, useState } from 'react';
+import type { AquariumEngine } from '../engine/AquariumEngine';
+import { clamp } from '../engine/math';
+import type { AquariumSettings } from '../types/aquarium';
+
+interface AquariumCanvasProps {
+  engine: AquariumEngine;
+  settings: AquariumSettings;
+  onCanvasReady: (canvas: HTMLCanvasElement, ctx: CanvasRenderingContext2D) => void;
+  onResize: (width: number, height: number, dpr: number) => void;
+  onOpenSettings: () => void;
+  onContextMenuPrevented?: () => void;
+}
+
+const LONG_PRESS_MS = 2000;
+const MOVE_CANCEL_PX = 18;
+const RING_SHOW_DELAY_MS = 320;
+const RING_CIRCUMFERENCE = 2 * Math.PI * 22;
+
+/**
+ * ResizeObserver로 실시간 캔버스 크기와 DPR을 추적하고,
+ * 터치 롱프레스(2초), 유리 두드리기 및 먹이 주기를 처리하는 수조 캔버스 컴포넌트.
+ */
+export function AquariumCanvas({
+  engine,
+  settings,
+  onCanvasReady,
+  onResize,
+  onOpenSettings,
+  onContextMenuPrevented,
+}: AquariumCanvasProps) {
+  const containerRef = useRef<HTMLDivElement | null>(null);
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+
+  const settingsRef = useRef(settings);
+  const onResizeRef = useRef(onResize);
+  const onOpenSettingsRef = useRef(onOpenSettings);
+
+  useEffect(() => {
+    settingsRef.current = settings;
+    onResizeRef.current = onResize;
+    onOpenSettingsRef.current = onOpenSettings;
+  }, [settings, onResize, onOpenSettings]);
+
+  const [pressRing, setPressRing] = useState<{
+    x: number;
+    y: number;
+    progress: number;
+  } | null>(null);
+
+  const activePointerRef = useRef<{
+    id: number;
+    startX: number;
+    startY: number;
+    startTime: number;
+    triggeredLongPress: boolean;
+    rafId: number | null;
+  } | null>(null);
+
+  useEffect(() => {
+    const container = containerRef.current;
+    const canvas = canvasRef.current;
+    if (!container || !canvas) return;
+
+    const ctx = canvas.getContext('2d', { alpha: false });
+    if (!ctx) return;
+
+    const applySize = () => {
+      const rect = container.getBoundingClientRect();
+      const width = Math.max(240, Math.round(rect.width));
+      const height = Math.max(240, Math.round(rect.height));
+      const dpr = clamp(window.devicePixelRatio || 1, 1, 3);
+
+      const targetW = Math.round(width * dpr);
+      const targetH = Math.round(height * dpr);
+      if (canvas.width !== targetW || canvas.height !== targetH) {
+        canvas.width = targetW;
+        canvas.height = targetH;
+      }
+      onResizeRef.current(width, height, dpr);
+    };
+
+    applySize();
+    onCanvasReady(canvas, ctx);
+
+    const observer = new ResizeObserver(() => {
+      applySize();
+    });
+    observer.observe(container);
+
+    const handleDprChange = () => applySize();
+    window.addEventListener('resize', handleDprChange);
+
+    return () => {
+      observer.disconnect();
+      window.removeEventListener('resize', handleDprChange);
+    };
+  }, [onCanvasReady]);
+
+  const cancelLongPress = () => {
+    const active = activePointerRef.current;
+    if (active?.rafId !== null && active?.rafId !== undefined) {
+      window.cancelAnimationFrame(active.rafId);
+    }
+    activePointerRef.current = null;
+    setPressRing(null);
+  };
+
+  const handlePointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    if (e.button !== 0 && e.pointerType === 'mouse') return;
+    cancelLongPress();
+
+    const startTime = performance.now();
+    const pointerState = {
+      id: e.pointerId,
+      startX: e.clientX,
+      startY: e.clientY,
+      startTime,
+      triggeredLongPress: false,
+      rafId: null as number | null,
+    };
+    activePointerRef.current = pointerState;
+
+    const updateHoldProgress = (now: number) => {
+      const current = activePointerRef.current;
+      if (!current || current.id !== pointerState.id) return;
+
+      const elapsed = now - current.startTime;
+      if (elapsed >= LONG_PRESS_MS) {
+        current.triggeredLongPress = true;
+        cancelLongPress();
+        onOpenSettingsRef.current();
+        return;
+      }
+
+      if (elapsed >= RING_SHOW_DELAY_MS) {
+        const progress = clamp(
+          (elapsed - RING_SHOW_DELAY_MS) / (LONG_PRESS_MS - RING_SHOW_DELAY_MS),
+          0,
+          1
+        );
+        setPressRing({ x: current.startX, y: current.startY, progress });
+      }
+
+      current.rafId = window.requestAnimationFrame(updateHoldProgress);
+    };
+
+    pointerState.rafId = window.requestAnimationFrame(updateHoldProgress);
+  };
+
+  const handlePointerMove = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    const active = activePointerRef.current;
+    if (!active || active.id !== e.pointerId) return;
+
+    const dist = Math.hypot(e.clientX - active.startX, e.clientY - active.startY);
+    if (dist > MOVE_CANCEL_PX) {
+      cancelLongPress();
+    }
+  };
+
+  const handlePointerUp = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    const active = activePointerRef.current;
+    if (!active || active.id !== e.pointerId) {
+      return;
+    }
+
+    const wasLongPress = active.triggeredLongPress;
+    const dist = Math.hypot(e.clientX - active.startX, e.clientY - active.startY);
+    cancelLongPress();
+
+    if (wasLongPress || dist > MOVE_CANCEL_PX) {
+      return;
+    }
+
+    const rect = e.currentTarget.getBoundingClientRect();
+    const x = e.clientX - rect.left;
+    const y = e.clientY - rect.top;
+
+    const currentSettings = settingsRef.current;
+    if (!currentSettings.feedingMode) {
+      // 기본 탭: 유리 두드리기만 동작
+      engine.handleGlassTap(x, y);
+    } else if (currentSettings.foodType === 'pellet') {
+      engine.dropPellet(x);
+    } else {
+      engine.placeWafer(x, y);
+    }
+  };
+
+  return (
+    <div ref={containerRef} className="aquarium-stage">
+      <canvas
+        ref={canvasRef}
+        id="aquarium-canvas"
+        className="aquarium-canvas"
+        onContextMenu={(e) => {
+          e.preventDefault();
+          onContextMenuPrevented?.();
+        }}
+        onPointerDown={handlePointerDown}
+        onPointerMove={handlePointerMove}
+        onPointerUp={handlePointerUp}
+        onPointerCancel={cancelLongPress}
+      />
+
+      {pressRing && (
+        <div
+          className="long-press-ring"
+          style={{ left: pressRing.x, top: pressRing.y }}
+          aria-hidden="true"
+        >
+          <svg viewBox="0 0 52 52">
+            <circle cx="26" cy="26" r="22" className="long-press-ring-track" />
+            <circle
+              cx="26"
+              cy="26"
+              r="22"
+              className="long-press-ring-progress"
+              strokeDasharray={RING_CIRCUMFERENCE}
+              strokeDashoffset={RING_CIRCUMFERENCE * (1 - pressRing.progress)}
+            />
+          </svg>
+        </div>
+      )}
+    </div>
+  );
+}

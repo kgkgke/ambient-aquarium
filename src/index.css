@@ -1,0 +1,375 @@
+/* 전체 화면 고요한 심해 수조 레이아웃 및 터치/안전 영역 스타일 */
+:root {
+  --bg-deep: #071923;
+  --panel-bg: rgba(8, 24, 34, 0.84);
+  --panel-surface: rgba(18, 44, 58, 0.72);
+  --panel-surface-hover: rgba(26, 62, 80, 0.85);
+  --panel-border: rgba(145, 211, 216, 0.16);
+  --accent-teal: #5ec2c6;
+  --accent-teal-soft: rgba(94, 194, 198, 0.2);
+  --accent-amber: #d9b677;
+  --text-primary: #e8f3f4;
+  --text-secondary: #9bb8bf;
+  --text-muted: #6f8f97;
+  --font-sans: 'Pretendard', 'Noto Sans KR', 'Apple SD Gothic Neo', 'Malgun Gothic', system-ui, -apple-system, sans-serif;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent;
+}
+
+html,
+body,
+#root {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background-color: var(--bg-deep);
+  color: var(--text-primary);
+  font-family: var(--font-sans);
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  overscroll-behavior: none;
+}
+
+.aquarium-stage {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background-color: var(--bg-deep);
+}
+
+.aquarium-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+}
+
+/* 롱프레스 진행 링 */
+.long-press-ring {
+  position: fixed;
+  width: 56px;
+  height: 56px;
+  margin-left: -28px;
+  margin-top: -28px;
+  pointer-events: none;
+  z-index: 25;
+  opacity: 0.78;
+}
+
+.long-press-ring svg {
+  width: 100%;
+  height: 100%;
+  transform: rotate(-90deg);
+}
+
+.long-press-ring-track {
+  fill: none;
+  stroke: rgba(232, 243, 244, 0.18);
+  stroke-width: 2.5;
+}
+
+.long-press-ring-progress {
+  fill: none;
+  stroke: var(--accent-teal);
+  stroke-width: 2.5;
+  stroke-linecap: round;
+}
+
+/* 우측 상단 안전 영역 내부 고정 컨트롤 영역 */
+.hud-top-right {
+  position: fixed;
+  top: calc(env(safe-area-inset-top, 0px) + 14px);
+  right: calc(env(safe-area-inset-right, 0px) + 14px);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  z-index: 30;
+  pointer-events: none;
+}
+
+.hud-top-right > * {
+  pointer-events: auto;
+}
+
+/* 매우 흐릿한 반투명 설정 아이콘 */
+.settings-trigger-btn {
+  width: 44px;
+  height: 44px;
+  border: 1px solid rgba(190, 230, 234, 0.16);
+  border-radius: 50%;
+  background: rgba(7, 25, 35, 0.34);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  color: var(--text-primary);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  opacity: 0.28;
+  transition: opacity 0.25s ease, background-color 0.25s ease, transform 0.2s ease;
+}
+
+.settings-trigger-btn:hover,
+.settings-trigger-btn:focus-visible,
+.settings-trigger-btn.is-active {
+  opacity: 0.88;
+  background: rgba(12, 36, 49, 0.78);
+  outline: none;
+}
+
+.settings-trigger-btn:active {
+  transform: scale(0.95);
+}
+
+/* 먹이 주기 모드 활성화 배지 */
+.feeding-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 10px 7px 12px;
+  border-radius: 999px;
+  background: rgba(9, 28, 39, 0.62);
+  border: 1px solid rgba(94, 194, 198, 0.28);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text-primary);
+  letter-spacing: -0.01em;
+}
+
+.feeding-badge-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background-color: var(--accent-amber);
+  flex-shrink: 0;
+}
+
+.feeding-badge-close {
+  border: 1px solid rgba(232, 243, 244, 0.14);
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--text-primary);
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  padding: 4px 10px;
+  border-radius: 999px;
+  cursor: pointer;
+  transition: background-color 0.2s ease;
+}
+
+.feeding-badge-close:hover {
+  background: rgba(255, 255, 255, 0.16);
+}
+
+/* 설정 패널 오버레이 (배경 탭 시 닫힘) */
+.settings-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  background: rgba(3, 12, 18, 0.22);
+  display: flex;
+  justify-content: flex-end;
+  padding-top: calc(env(safe-area-inset-top, 0px) + 12px);
+  padding-right: calc(env(safe-area-inset-right, 0px) + 12px);
+  padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 12px);
+  padding-left: calc(env(safe-area-inset-left, 0px) + 12px);
+}
+
+.settings-panel {
+  width: min(360px, 100%);
+  max-height: 100%;
+  overflow-y: auto;
+  border-radius: 20px;
+  background: var(--panel-bg);
+  border: 1px solid var(--panel-border);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  box-shadow: 0 20px 50px rgba(0, 6, 12, 0.45);
+  align-self: flex-start;
+}
+
+.settings-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid rgba(145, 211, 216, 0.12);
+}
+
+.settings-title-group {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.settings-title {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  color: var(--text-primary);
+}
+
+.settings-subtitle {
+  margin: 0;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.settings-close-btn {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  border: 1px solid rgba(145, 211, 216, 0.14);
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--text-secondary);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background-color 0.2s ease, color 0.2s ease;
+}
+
+.settings-close-btn:hover {
+  background: rgba(255, 255, 255, 0.12);
+  color: var(--text-primary);
+}
+
+.settings-section {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.settings-section-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.settings-label {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text-primary);
+  letter-spacing: -0.01em;
+}
+
+.settings-hint {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--text-secondary);
+}
+
+.segmented-group {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  gap: 6px;
+  padding: 4px;
+  border-radius: 12px;
+  background: rgba(4, 15, 22, 0.56);
+  border: 1px solid rgba(145, 211, 216, 0.1);
+}
+
+.segmented-btn {
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text-secondary);
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  padding: 8px 10px;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: background-color 0.2s ease, color 0.2s ease, border-color 0.2s ease;
+}
+
+.segmented-btn:hover:not(:disabled) {
+  color: var(--text-primary);
+  background: rgba(255, 255, 255, 0.05);
+}
+
+.segmented-btn.is-selected {
+  background: var(--accent-teal-soft);
+  border-color: rgba(94, 194, 198, 0.38);
+  color: var(--text-primary);
+  font-weight: 600;
+}
+
+.segmented-btn:disabled {
+  opacity: 0.42;
+  cursor: not-allowed;
+}
+
+.toggle-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  border: 1px solid rgba(145, 211, 216, 0.18);
+  background: var(--panel-surface);
+  color: var(--text-secondary);
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  padding: 6px 12px;
+  border-radius: 999px;
+  cursor: pointer;
+  transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease;
+}
+
+.toggle-pill.is-on {
+  background: var(--accent-teal-soft);
+  border-color: rgba(94, 194, 198, 0.48);
+  color: var(--text-primary);
+}
+
+.toggle-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--text-muted);
+  transition: background-color 0.2s ease;
+}
+
+.toggle-pill.is-on .toggle-dot {
+  background: var(--accent-teal);
+}
+
+.settings-footer-note {
+  padding-top: 8px;
+  border-top: 1px solid rgba(145, 211, 216, 0.1);
+  font-size: 11.5px;
+  line-height: 1.45;
+  color: var(--text-muted);
+}
+
+@media (max-width: 480px) {
+  .settings-panel {
+    width: 100%;
+    padding: 16px;
+    border-radius: 16px;
+  }
+
+  .feeding-badge {
+    font-size: 12px;
+    padding: 6px 8px 6px 10px;
+  }
+}

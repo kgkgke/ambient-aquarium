@@ -1,0 +1,234 @@
+import { clamp, createSeededRng, lerp } from './math';
+import { getSubstrateY } from './layoutSystem';
+import type { FluidSystem } from './fluidSystem';
+import type {
+  FishEntity,
+  FloatingPlant,
+  PlantBlade,
+  PlantKind,
+  RootedPlant,
+  WorldBounds,
+} from '../types/aquarium';
+
+/**
+ * 바닥 수초와 수면 부상 수초(개구리밥/프로그빗) 생성 및 수류/기포/물고기 흔들림 시뮬레이션.
+ */
+export class PlantSystem {
+  public readonly rootedPlants: RootedPlant[] = [];
+  public readonly floatingPlants: FloatingPlant[] = [];
+
+  private nextId = 1;
+  private readonly rng = createSeededRng(42071);
+
+  public init(bounds: WorldBounds): void {
+    this.rootedPlants.length = 0;
+    this.floatingPlants.length = 0;
+
+    // 바닥 수초 13군락 생성 (후경 및 전경 분리)
+    const specList: Array<{ u: number; kind: PlantKind; layer: 'back' | 'front'; height: number; blades: number }> = [
+      { u: 0.055, kind: 'vallisneria', layer: 'back', height: 0.56, blades: 7 },
+      { u: 0.115, kind: 'rotala', layer: 'back', height: 0.42, blades: 5 },
+      { u: 0.19, kind: 'sword', layer: 'front', height: 0.30, blades: 6 },
+      { u: 0.27, kind: 'javaFern', layer: 'front', height: 0.21, blades: 5 },
+      { u: 0.37, kind: 'vallisneria', layer: 'back', height: 0.50, blades: 6 },
+      { u: 0.45, kind: 'rotala', layer: 'back', height: 0.36, blades: 5 },
+      { u: 0.53, kind: 'javaFern', layer: 'front', height: 0.18, blades: 4 },
+      { u: 0.62, kind: 'sword', layer: 'back', height: 0.33, blades: 6 },
+      { u: 0.70, kind: 'javaFern', layer: 'front', height: 0.22, blades: 5 },
+      { u: 0.79, kind: 'rotala', layer: 'back', height: 0.44, blades: 6 },
+      { u: 0.87, kind: 'vallisneria', layer: 'back', height: 0.58, blades: 7 },
+      { u: 0.935, kind: 'sword', layer: 'front', height: 0.28, blades: 5 },
+      { u: 0.49, kind: 'rotala', layer: 'front', height: 0.25, blades: 4 },
+    ];
+
+    for (const spec of specList) {
+      const blades: PlantBlade[] = [];
+      for (let b = 0; b < spec.blades; b++) {
+        const segmentCount = spec.kind === 'vallisneria' ? 8 : spec.kind === 'rotala' ? 7 : 6;
+        const spreadT = spec.blades > 1 ? b / (spec.blades - 1) - 0.5 : 0;
+        const lean = spreadT * (spec.kind === 'sword' ? 0.45 : spec.kind === 'javaFern' ? 0.38 : 0.18);
+        blades.push({
+          offsetX: spreadT * (spec.kind === 'vallisneria' ? 28 : 22) + (this.rng() - 0.5) * 6,
+          lengthRatio: 0.72 + this.rng() * 0.36,
+          width:
+            spec.kind === 'sword'
+              ? 13 + this.rng() * 5
+              : spec.kind === 'javaFern'
+                ? 9 + this.rng() * 4
+                : spec.kind === 'vallisneria'
+                  ? 5.5 + this.rng() * 2.5
+                  : 4 + this.rng() * 1.5,
+          segmentCount,
+          angles: new Array(segmentCount).fill(lean * 0.25),
+          angularVelocities: new Array(segmentCount).fill(0),
+          lean,
+          phase: this.rng() * Math.PI * 2,
+        });
+      }
+
+      const x = spec.u * bounds.width;
+      this.rootedPlants.push({
+        id: this.nextId++,
+        kind: spec.kind,
+        layer: spec.layer,
+        u: spec.u,
+        x,
+        baseY: getSubstrateY(x, bounds) + (spec.layer === 'front' ? 5 : 2),
+        heightRatio: spec.height,
+        bladeCount: spec.blades,
+        blades,
+        hueShift: (this.rng() - 0.5) * 14,
+      });
+    }
+
+    // 부상 수초 18군락 생성 (개구리밥 + 프로그빗)
+    const floatingCount = 18;
+    for (let i = 0; i < floatingCount; i++) {
+      const kind = i % 3 === 0 ? 'frogbit' : 'duckweed';
+      const u = 0.06 + (i / (floatingCount - 1)) * 0.88 + (this.rng() - 0.5) * 0.03;
+      const x = clamp(u, 0.04, 0.96) * bounds.width;
+      const rootCount = kind === 'frogbit' ? 4 : 2;
+      const rootLengths: number[] = [];
+      const rootAngles: number[] = [];
+      for (let r = 0; r < rootCount; r++) {
+        rootLengths.push(
+          kind === 'frogbit' ? 32 + this.rng() * 34 : 18 + this.rng() * 18
+        );
+        rootAngles.push((this.rng() - 0.5) * 0.25);
+      }
+
+      this.floatingPlants.push({
+        id: this.nextId++,
+        kind,
+        x,
+        y: bounds.waterSurfaceY,
+        vx: (this.rng() - 0.5) * 6,
+        radius: kind === 'frogbit' ? 14 + this.rng() * 6 : 8 + this.rng() * 4.5,
+        leafCount: kind === 'frogbit' ? 3 + Math.floor(this.rng() * 2) : 4 + Math.floor(this.rng() * 4),
+        rotation: this.rng() * Math.PI * 2,
+        rootLengths,
+        rootAngles,
+        phase: this.rng() * Math.PI * 2,
+      });
+    }
+  }
+
+  public syncLayout(bounds: WorldBounds): void {
+    for (const plant of this.rootedPlants) {
+      plant.x = plant.u * bounds.width;
+      plant.baseY = getSubstrateY(plant.x, bounds) + (plant.layer === 'front' ? 5 : 2);
+    }
+    for (const fp of this.floatingPlants) {
+      fp.x = clamp(fp.x, 18, Math.max(24, bounds.width - 18));
+      fp.y = bounds.waterSurfaceY;
+    }
+  }
+
+  public update(
+    dt: number,
+    time: number,
+    bounds: WorldBounds,
+    fluid: FluidSystem,
+    fishes: FishEntity[]
+  ): void {
+    const waterDepth = Math.max(120, bounds.substrateBaseY - bounds.waterSurfaceY);
+
+    // 바닥 수초 세그먼트 흔들림 계산
+    for (const plant of this.rootedPlants) {
+      const plantMaxHeight = waterDepth * plant.heightRatio;
+
+      for (const blade of plant.blades) {
+        const bladeHeight = plantMaxHeight * blade.lengthRatio;
+        const segLen = bladeHeight / blade.segmentCount;
+        let curX = plant.x + blade.offsetX;
+        let curY = plant.baseY;
+        let accumAngle = 0;
+
+        for (let s = 0; s < blade.segmentCount; s++) {
+          const segProgress = (s + 1) / blade.segmentCount;
+          const midY = curY - segLen * 0.5;
+          const current = fluid.getCurrentAt(curX, midY, time, bounds);
+
+          // 기본 부력 + 수류 + 개체별 위상 흔들림
+          let targetAngle =
+            blade.lean * (0.55 + segProgress * 0.7) +
+            current.vx * 0.012 * (0.4 + segProgress * 0.8) +
+            Math.sin(time * 1.15 + blade.phase - s * 0.45) * (0.04 + segProgress * 0.06);
+
+          // 상승하는 기포와 가까운 줄기 흔들림 반응
+          for (const bubble of fluid.bubbles) {
+            const dx = curX - bubble.x;
+            const dy = midY - bubble.y;
+            if (dx * dx + dy * dy < 1600) {
+              const push = (dx >= 0 ? 1 : -1) * 0.08 * (1 - Math.hypot(dx, dy) / 40);
+              targetAngle += push;
+            }
+          }
+
+          // 지나가는 물고기의 부드러운 물살 반응
+          for (const fish of fishes) {
+            const dx = curX - fish.x;
+            const dy = midY - fish.y;
+            if (dx * dx + dy * dy < 3025) {
+              targetAngle += clamp(fish.vx * 0.0014, -0.18, 0.18);
+            }
+          }
+
+          targetAngle = clamp(targetAngle, -0.78, 0.78);
+          const stiffness = 14 - segProgress * 4;
+          const damping = 5.4;
+          const accel =
+            (targetAngle - blade.angles[s]) * stiffness -
+            blade.angularVelocities[s] * damping;
+          blade.angularVelocities[s] += accel * dt;
+          blade.angles[s] = clamp(blade.angles[s] + blade.angularVelocities[s] * dt, -0.88, 0.88);
+
+          accumAngle += blade.angles[s];
+          curX += Math.sin(accumAngle) * segLen;
+          curY -= Math.cos(accumAngle) * segLen;
+        }
+      }
+    }
+
+    // 부상 수초 수면 표류 및 뿌리 흔들림
+    for (let i = 0; i < this.floatingPlants.length; i++) {
+      const fp = this.floatingPlants[i];
+      const surfaceCurrent = fluid.getCurrentAt(fp.x, bounds.waterSurfaceY + 12, time, bounds);
+      const targetVx = surfaceCurrent.vx * 0.42 + Math.sin(time * 0.35 + fp.phase) * 2.2;
+      fp.vx = lerp(fp.vx, targetVx, clamp(dt * 1.8, 0, 1));
+      fp.x += fp.vx * dt;
+
+      // 서로 살짝 밀어내어 자연스럽게 퍼지도록 유지
+      for (let j = i + 1; j < this.floatingPlants.length; j++) {
+        const other = this.floatingPlants[j];
+        const dx = other.x - fp.x;
+        const minDist = (fp.radius + other.radius) * 0.9;
+        if (Math.abs(dx) < minDist) {
+          const push = (dx >= 0 ? 1 : -1) * (minDist - Math.abs(dx)) * 0.6 * dt;
+          fp.x -= push;
+          other.x += push;
+        }
+      }
+
+      if (fp.x < 18) {
+        fp.x = 18;
+        fp.vx = Math.abs(fp.vx) * 0.6;
+      } else if (fp.x > bounds.width - 18) {
+        fp.x = bounds.width - 18;
+        fp.vx = -Math.abs(fp.vx) * 0.6;
+      }
+
+      const waveOffset = fluid.getSurfaceOffset(fp.x, bounds.width);
+      fp.y = bounds.waterSurfaceY + waveOffset;
+      fp.rotation += Math.sin(time * 0.5 + fp.phase) * 0.08 * dt;
+
+      for (let r = 0; r < fp.rootAngles.length; r++) {
+        const targetRootAngle =
+          -fp.vx * 0.015 +
+          surfaceCurrent.vx * 0.01 +
+          Math.sin(time * 1.3 + fp.phase + r * 0.9) * 0.12;
+        fp.rootAngles[r] = lerp(fp.rootAngles[r], clamp(targetRootAngle, -0.55, 0.55), clamp(dt * 3, 0, 1));
+      }
+    }
+  }
+}

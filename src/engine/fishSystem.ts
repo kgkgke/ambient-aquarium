@@ -1,0 +1,625 @@
+import {
+  angleDiff,
+  clamp,
+  createSeededRng,
+  distance,
+  lerp,
+  normalizeAngle,
+} from './math';
+import { getSubstrateY } from './layoutSystem';
+import type { FluidSystem } from './fluidSystem';
+import type { FoodSystem } from './foodSystem';
+import type {
+  FishDensity,
+  FishEntity,
+  FishPersonality,
+  FishSpecies,
+  SpineSegment,
+  WorldBounds,
+} from '../types/aquarium';
+
+interface SpeciesSpec {
+  segmentCount: number;
+  length: number;
+  bodyHeight: number;
+  baseSpeed: number;
+  minSpeed: number;
+  maxSpeed: number;
+  turnSpeed: number;
+  depthMin: number;
+  depthMax: number;
+  curiousChance: number;
+  schoolRadius: number;
+  separationRadius: number;
+  alignWeight: number;
+  cohesionWeight: number;
+  separationWeight: number;
+}
+
+const SPECIES_SPECS: Record<FishSpecies, SpeciesSpec> = {
+  neonTetra: {
+    segmentCount: 5,
+    length: 29,
+    bodyHeight: 7.5,
+    baseSpeed: 54,
+    minSpeed: 34,
+    maxSpeed: 105,
+    turnSpeed: 3.4,
+    depthMin: 0.30,
+    depthMax: 0.72,
+    curiousChance: 0.28,
+    schoolRadius: 125,
+    separationRadius: 28,
+    alignWeight: 1.5,
+    cohesionWeight: 1.15,
+    separationWeight: 1.9,
+  },
+  guppy: {
+    segmentCount: 6,
+    length: 39,
+    bodyHeight: 9.5,
+    baseSpeed: 45,
+    minSpeed: 26,
+    maxSpeed: 88,
+    turnSpeed: 2.9,
+    depthMin: 0.14,
+    depthMax: 0.56,
+    curiousChance: 0.76,
+    schoolRadius: 110,
+    separationRadius: 34,
+    alignWeight: 0.75,
+    cohesionWeight: 0.65,
+    separationWeight: 1.6,
+  },
+  angelfish: {
+    segmentCount: 6,
+    length: 62,
+    bodyHeight: 26,
+    baseSpeed: 30,
+    minSpeed: 16,
+    maxSpeed: 64,
+    turnSpeed: 2.0,
+    depthMin: 0.22,
+    depthMax: 0.72,
+    curiousChance: 0.52,
+    schoolRadius: 150,
+    separationRadius: 56,
+    alignWeight: 0.45,
+    cohesionWeight: 0.38,
+    separationWeight: 1.75,
+  },
+  betta: {
+    segmentCount: 8,
+    length: 56,
+    bodyHeight: 14,
+    baseSpeed: 26,
+    minSpeed: 13,
+    maxSpeed: 56,
+    turnSpeed: 2.2,
+    depthMin: 0.15,
+    depthMax: 0.64,
+    curiousChance: 0.82,
+    schoolRadius: 140,
+    separationRadius: 110,
+    alignWeight: 0.0,
+    cohesionWeight: 0.0,
+    separationWeight: 2.4,
+  },
+};
+
+const DENSITY_TARGETS: Record<FishDensity, Record<FishSpecies, number>> = {
+  low: { neonTetra: 4, guppy: 2, angelfish: 2, betta: 1 },
+  normal: { neonTetra: 7, guppy: 4, angelfish: 3, betta: 2 },
+  high: { neonTetra: 12, guppy: 6, angelfish: 5, betta: 2 },
+};
+
+const GUPPY_PALETTES = [
+  { primary: '#e99660', secondary: '#2f6f83', fin: '#f5b064' },
+  { primary: '#56c4cc', secondary: '#1c4f6e', fin: '#7be0d6' },
+  { primary: '#ea757f', secondary: '#345874', fin: '#f7a59e' },
+];
+
+const ANGEL_PALETTES = [
+  { primary: '#d9e3e6', secondary: '#26343e', fin: '#b4c5cc' },
+  { primary: '#e6d3a7', secondary: '#4d4132', fin: '#ccb684' },
+];
+
+const BETTA_PALETTES = [
+  { primary: '#2d7298', secondary: '#16354d', fin: '#4fa9c9' },
+  { primary: '#c85a62', secondary: '#4e1f2d', fin: '#e87e7a' },
+];
+
+/**
+ * 관상어 4종의 척추 세그먼트 물리, 군영(Boids), 성격별 반응 및 먹이 탐색을 담당한다.
+ */
+export class FishSystem {
+  public readonly fishes: FishEntity[] = [];
+
+  private nextId = 1;
+  private readonly rng = createSeededRng(73319);
+
+  public init(bounds: WorldBounds, density: FishDensity): void {
+    this.fishes.length = 0;
+    const targets = DENSITY_TARGETS[density];
+
+    (Object.keys(targets) as FishSpecies[]).forEach((species) => {
+      for (let i = 0; i < targets[species]; i++) {
+        this.fishes.push(this.createFish(species, bounds, false));
+      }
+    });
+  }
+
+  /**
+   * 물고기 밀도 변경 시 기존 물고기를 리셋하지 않고 자연스럽게 추가/퇴장시킨다.
+   */
+  public applyDensity(density: FishDensity, bounds: WorldBounds): void {
+    const targets = DENSITY_TARGETS[density];
+
+    (Object.keys(targets) as FishSpecies[]).forEach((species) => {
+      const targetCount = targets[species];
+      const sameSpecies = this.fishes.filter((f) => f.species === species);
+      const active = sameSpecies.filter((f) => !f.leaving);
+      const leaving = sameSpecies.filter((f) => f.leaving);
+
+      if (active.length < targetCount) {
+        let needed = targetCount - active.length;
+        // 퇴장 중이던 개체가 있으면 먼저 복귀시킨다
+        while (needed > 0 && leaving.length > 0) {
+          const revived = leaving.pop()!;
+          revived.leaving = false;
+          needed--;
+        }
+        for (let i = 0; i < needed; i++) {
+          this.fishes.push(this.createFish(species, bounds, true));
+        }
+      } else if (active.length > targetCount) {
+        const excess = active.length - targetCount;
+        // 가장 나중에 합류한 물고기부터 가장자리로 자연스럽게 퇴장
+        for (let i = 0; i < excess; i++) {
+          const fish = active[active.length - 1 - i];
+          fish.leaving = true;
+          fish.reactionMode = 'none';
+          fish.leaveTargetX = fish.x < bounds.width * 0.5 ? -50 : bounds.width + 50;
+        }
+      }
+    });
+  }
+
+  public reactToGlassTap(x: number, y: number, bounds: WorldBounds): void {
+    const reactionRadius = clamp(Math.min(bounds.width, bounds.height) * 0.42, 210, 340);
+
+    for (const fish of this.fishes) {
+      if (fish.leaving) continue;
+      const dist = distance(fish.x, fish.y, x, y);
+      if (dist > reactionRadius) continue;
+
+      if (fish.personality === 'curious') {
+        fish.reactionMode = 'curiousApproach';
+        fish.reactionTimer = 3.2 + this.rng() * 1.4;
+        fish.reactionTargetX = clamp(x + (this.rng() - 0.5) * 44, 34, bounds.width - 34);
+        fish.reactionTargetY = clamp(
+          y + (this.rng() - 0.5) * 36,
+          bounds.waterSurfaceY + 28,
+          getSubstrateY(fish.x, bounds) - 28
+        );
+      } else {
+        fish.reactionMode = 'shyFlee';
+        fish.reactionTimer = 1.6 + this.rng() * 0.9;
+        fish.reactionTargetX = x;
+        fish.reactionTargetY = y;
+      }
+    }
+  }
+
+  public update(
+    dt: number,
+    time: number,
+    bounds: WorldBounds,
+    fluid: FluidSystem,
+    food: FoodSystem
+  ): void {
+    const waterTop = bounds.waterSurfaceY + 20;
+    const waterHeight = Math.max(120, bounds.substrateBaseY - bounds.waterSurfaceY);
+
+    for (let idx = this.fishes.length - 1; idx >= 0; idx--) {
+      const fish = this.fishes[idx];
+      const spec = SPECIES_SPECS[fish.species];
+
+      // 퇴장 및 등장 투명도 보간
+      if (fish.leaving) {
+        fish.opacity = Math.max(0, fish.opacity - dt * 0.45);
+        if (fish.opacity <= 0.01 || fish.x < -36 || fish.x > bounds.width + 36) {
+          this.fishes.splice(idx, 1);
+          continue;
+        }
+      } else {
+        fish.opacity = Math.min(1, fish.opacity + dt * 0.75);
+      }
+
+      // 기본 유영 조향 벡터 계산
+      let steerX = 0;
+      let steerY = 0;
+      let targetSpeed = fish.baseSpeed * (0.9 + 0.16 * Math.sin(time * 0.8 + fish.id * 1.7));
+
+      // 1. 자유 배회(wander) 조향
+      fish.wanderTimer -= dt;
+      if (fish.wanderTimer <= 0) {
+        fish.wanderTimer = 1.4 + this.rng() * 2.4;
+        fish.wanderAngle = clamp(fish.wanderAngle + (this.rng() - 0.5) * 1.2, -0.75, 0.75);
+      }
+      const wanderHeading = fish.heading + fish.wanderAngle * 0.45;
+      steerX += Math.cos(wanderHeading) * 28;
+      steerY += Math.sin(wanderHeading) * 16;
+
+      // 2. 선호 수심 유지
+      const minPrefY = waterTop + waterHeight * fish.preferredDepthMin;
+      const maxPrefY = Math.min(getSubstrateY(fish.x, bounds) - 24, waterTop + waterHeight * fish.preferredDepthMax);
+      if (fish.y < minPrefY) {
+        steerY += (minPrefY - fish.y) * 0.75;
+      } else if (fish.y > maxPrefY) {
+        steerY -= (fish.y - maxPrefY) * 0.75;
+      }
+
+      // 3. 종별 군영(Boids) 또는 영역 분리
+      let sepX = 0;
+      let sepY = 0;
+      let alignX = 0;
+      let alignY = 0;
+      let cohX = 0;
+      let cohY = 0;
+      let neighborCount = 0;
+
+      for (const other of this.fishes) {
+        if (other.id === fish.id || other.leaving) continue;
+        const dx = other.x - fish.x;
+        const dy = other.y - fish.y;
+        const d = Math.hypot(dx, dy);
+        if (d <= 0.001) continue;
+
+        const sameKind = other.species === fish.species;
+        const minGap = sameKind ? spec.separationRadius : spec.separationRadius * 0.78;
+        if (d < minGap) {
+          const push = (minGap - d) / minGap;
+          sepX -= (dx / d) * push * 85;
+          sepY -= (dy / d) * push * 65;
+        }
+
+        if (sameKind && spec.schoolRadius > 0 && d < spec.schoolRadius) {
+          alignX += Math.cos(other.heading);
+          alignY += Math.sin(other.heading);
+          cohX += other.x;
+          cohY += other.y;
+          neighborCount++;
+        }
+      }
+
+      steerX += sepX * spec.separationWeight;
+      steerY += sepY * spec.separationWeight;
+
+      if (neighborCount > 0) {
+        const inv = 1 / neighborCount;
+        steerX += alignX * inv * 44 * spec.alignWeight;
+        steerY += alignY * inv * 32 * spec.alignWeight;
+
+        const cx = cohX * inv - fish.x;
+        const cy = cohY * inv - fish.y;
+        steerX += cx * 0.42 * spec.cohesionWeight;
+        steerY += cy * 0.35 * spec.cohesionWeight;
+      }
+
+      // 4. 유리 두드리기 성격별 반응 / 먹이 탐색 / 퇴장 조향
+      if (fish.leaving) {
+        const dirX = fish.leaveTargetX - fish.x;
+        steerX = Math.sign(dirX || 1) * 140;
+        steerY = 0;
+        targetSpeed = fish.baseSpeed * 1.35;
+      } else if (fish.reactionMode === 'shyFlee') {
+        fish.reactionTimer -= dt;
+        const awayX = fish.x - fish.reactionTargetX;
+        const awayY = fish.y - fish.reactionTargetY;
+        const d = Math.max(1, Math.hypot(awayX, awayY));
+        steerX += (awayX / d) * 240;
+        steerY += (awayY / d) * 165;
+        targetSpeed = spec.maxSpeed * (0.75 + 0.25 * clamp(fish.reactionTimer / 1.8, 0, 1));
+        if (fish.reactionTimer <= 0) {
+          fish.reactionMode = 'none';
+        }
+      } else if (fish.reactionMode === 'curiousApproach' || fish.reactionMode === 'curiousLinger') {
+        fish.reactionTimer -= dt;
+        const dx = fish.reactionTargetX - fish.x;
+        const dy = fish.reactionTargetY - fish.y;
+        const d = Math.hypot(dx, dy);
+
+        if (fish.reactionMode === 'curiousApproach') {
+          steerX += dx * 2.1;
+          steerY += dy * 2.1;
+          targetSpeed = fish.baseSpeed * 1.28;
+          if (d < 54) {
+            fish.reactionMode = 'curiousLinger';
+            fish.reactionTimer = Math.min(fish.reactionTimer, 2.4);
+          }
+        } else {
+          // 두드린 위치 주변을 호기심 있게 천천히 맴돔
+          const orbitAngle = Math.atan2(dy, dx) + 1.15;
+          steerX += Math.cos(orbitAngle) * 58 + dx * 0.55;
+          steerY += Math.sin(orbitAngle) * 44 + dy * 0.55;
+          targetSpeed = spec.minSpeed * 1.15;
+        }
+
+        if (fish.reactionTimer <= 0) {
+          fish.reactionMode = 'none';
+        }
+      } else {
+        // 먹이 탐색 (알갱이 또는 벽면 태블릿)
+        const foodTarget = this.findNearestFoodTarget(fish, food);
+        if (foodTarget) {
+          const dx = foodTarget.x - fish.x;
+          const dy = foodTarget.y - fish.y;
+          const d = Math.hypot(dx, dy);
+
+          if (foodTarget.kind === 'pellet') {
+            steerX += dx * 2.6;
+            steerY += dy * 2.6;
+            targetSpeed = clamp(fish.baseSpeed * 1.45, spec.minSpeed, spec.maxSpeed * 0.92);
+            if (d < fish.length * 0.34 + 6) {
+              food.removePelletById(foodTarget.id);
+            }
+          } else {
+            // 태블릿 먹이 주변을 좌우로 나뉘어 자연스럽게 맴돌며 번갈아 갉아먹도록 처리
+            const stopDist = 26 + fish.length * 0.42;
+            const orbitDir = fish.id % 2 === 0 ? 1 : -1;
+            if (d > stopDist) {
+              steerX += dx * 1.9;
+              steerY += dy * 1.9;
+              targetSpeed = fish.baseSpeed * 1.18;
+            } else {
+              const orbit = Math.atan2(dy, dx) + orbitDir * 1.08;
+              steerX += Math.cos(orbit) * 44;
+              steerY += Math.sin(orbit) * 44;
+              targetSpeed = spec.minSpeed * 0.95;
+              food.nibbleWafer(foodTarget.id, 0.085 * dt);
+            }
+          }
+        }
+      }
+
+      // 5. 수조 유리벽 및 수면/바닥 부드러운 회피 (퇴장 중일 때는 좌우 경계 무시)
+      const marginX = clamp(bounds.width * 0.075, 36, 76);
+      const localBottom = getSubstrateY(fish.x, bounds) - 24;
+      if (!fish.leaving) {
+        if (fish.x < marginX) {
+          steerX += ((marginX - fish.x) / marginX) * 190;
+        } else if (fish.x > bounds.width - marginX) {
+          steerX -= ((fish.x - (bounds.width - marginX)) / marginX) * 190;
+        }
+      }
+      if (fish.y < waterTop + 8) {
+        steerY += (waterTop + 8 - fish.y) * 5.2;
+      } else if (fish.y > localBottom) {
+        steerY -= (fish.y - localBottom) * 5.2;
+      }
+
+      // 6. 방향 및 속도 보간
+      const desiredHeading = Math.atan2(steerY, steerX);
+      const diff = angleDiff(fish.heading, desiredHeading);
+      const maxTurn = spec.turnSpeed * dt;
+      const appliedTurn = clamp(diff, -maxTurn, maxTurn);
+      fish.turnRate = appliedTurn / Math.max(dt, 0.001);
+      fish.heading = normalizeAngle(fish.heading + appliedTurn);
+
+      // 급선회 시 자연스러운 감속
+      const turnPenalty = 1 - clamp(Math.abs(diff) / Math.PI, 0, 0.45);
+      const smoothedTargetSpeed = clamp(targetSpeed * turnPenalty, spec.minSpeed, spec.maxSpeed);
+      fish.speed = lerp(fish.speed, smoothedTargetSpeed, clamp(dt * 2.8, 0, 1));
+
+      const current = fluid.getCurrentAt(fish.x, fish.y, time, bounds);
+      fish.vx = Math.cos(fish.heading) * fish.speed + current.vx * 0.18;
+      fish.vy = Math.sin(fish.heading) * fish.speed + current.vy * 0.14;
+
+      fish.x += fish.vx * dt;
+      fish.y += fish.vy * dt;
+
+      if (!fish.leaving) {
+        fish.x = clamp(fish.x, 12, Math.max(20, bounds.width - 12));
+      }
+      const clampedBottom = getSubstrateY(clamp(fish.x, 0, bounds.width), bounds) - 18;
+      fish.y = clamp(fish.y, bounds.waterSurfaceY + 14, Math.max(bounds.waterSurfaceY + 24, clampedBottom));
+
+      // 7. 척추 체인 추적 및 유영 파동 업데이트
+      this.updateSpine(fish, dt);
+    }
+  }
+
+  public clampToBounds(bounds: WorldBounds): void {
+    for (const fish of this.fishes) {
+      if (fish.leaving) continue;
+      const oldX = fish.x;
+      const oldY = fish.y;
+      const newX = clamp(fish.x, 16, Math.max(24, bounds.width - 16));
+      const bottom = getSubstrateY(newX, bounds) - 20;
+      const newY = clamp(fish.y, bounds.waterSurfaceY + 16, Math.max(bounds.waterSurfaceY + 26, bottom));
+
+      const dx = newX - oldX;
+      const dy = newY - oldY;
+      fish.x = newX;
+      fish.y = newY;
+      for (const seg of fish.segments) {
+        seg.x += dx;
+        seg.y += dy;
+      }
+    }
+  }
+
+  private updateSpine(fish: FishEntity, dt: number): void {
+    const speedRatio = clamp(fish.speed / Math.max(1, fish.baseSpeed), 0.35, 2.2);
+    const turnEffort = clamp(Math.abs(fish.turnRate) * 0.35, 0, 1.4);
+    fish.swimPhase += dt * (2.6 + speedRatio * 3.8 + turnEffort * 2.2);
+
+    const head = fish.segments[0];
+    head.x = fish.x;
+    head.y = fish.y;
+    head.angle = fish.heading;
+
+    const baseAmp =
+      fish.species === 'angelfish'
+        ? 0.055
+        : fish.species === 'betta'
+          ? 0.12
+          : fish.species === 'guppy'
+            ? 0.11
+            : 0.095;
+
+    for (let i = 1; i < fish.segments.length; i++) {
+      const prev = fish.segments[i - 1];
+      const seg = fish.segments[i];
+
+      const dx = seg.x - prev.x;
+      const dy = seg.y - prev.y;
+      let linkAngle = Math.atan2(dy, dx);
+
+      // 꼬리 쪽으로 갈수록 커지는 유영 파동
+      const tailFactor = i / (fish.segments.length - 1);
+      const wave =
+        Math.sin(fish.swimPhase - i * 0.72) *
+        baseAmp *
+        (0.35 + tailFactor * 0.95) *
+        (0.55 + speedRatio * 0.55);
+
+      const targetBackAngle = normalizeAngle(prev.angle + Math.PI + wave);
+      const diff = angleDiff(linkAngle, targetBackAngle);
+      linkAngle = normalizeAngle(linkAngle + diff * clamp(dt * 18, 0.25, 0.85));
+
+      seg.x = prev.x + Math.cos(linkAngle) * fish.segmentSpacing;
+      seg.y = prev.y + Math.sin(linkAngle) * fish.segmentSpacing;
+      seg.angle = normalizeAngle(linkAngle + Math.PI);
+    }
+  }
+
+  private findNearestFoodTarget(
+    fish: FishEntity,
+    food: FoodSystem
+  ): { kind: 'pellet' | 'wafer'; id: number; x: number; y: number } | null {
+    let bestDist = 330;
+    let target: { kind: 'pellet' | 'wafer'; id: number; x: number; y: number } | null = null;
+
+    for (const p of food.pellets) {
+      // 떠 있거나 가라앉는 중인 알갱이를 우선 선호
+      const d = distance(fish.x, fish.y, p.x, p.y) + (p.settled ? 65 : 0);
+      if (d < bestDist) {
+        bestDist = d;
+        target = { kind: 'pellet', id: p.id, x: p.x, y: p.y };
+      }
+    }
+
+    let bestWaferDist = 250;
+    for (const w of food.wafers) {
+      const d = distance(fish.x, fish.y, w.x, w.y);
+      if (d < bestWaferDist && d < bestDist) {
+        bestWaferDist = d;
+        bestDist = d;
+        target = { kind: 'wafer', id: w.id, x: w.x, y: w.y };
+      }
+    }
+
+    return target;
+  }
+
+  private createFish(
+    species: FishSpecies,
+    bounds: WorldBounds,
+    spawnAtEdge: boolean
+  ): FishEntity {
+    const spec = SPECIES_SPECS[species];
+    const fromLeft = this.rng() < 0.5;
+    const x = spawnAtEdge
+      ? fromLeft
+        ? 18
+        : bounds.width - 18
+      : (0.14 + this.rng() * 0.72) * bounds.width;
+
+    const waterTop = bounds.waterSurfaceY + 22;
+    const waterDepth = Math.max(100, bounds.substrateBaseY - bounds.waterSurfaceY);
+    const minY = waterTop + waterDepth * spec.depthMin;
+    const maxY = Math.min(getSubstrateY(x, bounds) - 24, waterTop + waterDepth * spec.depthMax);
+    const y = lerp(minY, Math.max(minY + 12, maxY), this.rng());
+
+    const heading = spawnAtEdge
+      ? fromLeft
+        ? (this.rng() - 0.5) * 0.35
+        : Math.PI + (this.rng() - 0.5) * 0.35
+      : fromLeft
+        ? (this.rng() - 0.5) * 0.7
+        : Math.PI + (this.rng() - 0.5) * 0.7;
+
+    const segmentSpacing = spec.length / Math.max(1, spec.segmentCount - 1);
+    const segments: SpineSegment[] = [];
+    for (let i = 0; i < spec.segmentCount; i++) {
+      segments.push({
+        x: x - Math.cos(heading) * segmentSpacing * i,
+        y: y - Math.sin(heading) * segmentSpacing * i,
+        angle: heading,
+      });
+    }
+
+    const variant = Math.floor(this.rng() * 3);
+    let primaryColor = '#2e9ee6';
+    let secondaryColor = '#e63a35';
+    let finColor = '#93d8f2';
+
+    if (species === 'guppy') {
+      const p = GUPPY_PALETTES[variant % GUPPY_PALETTES.length];
+      primaryColor = p.primary;
+      secondaryColor = p.secondary;
+      finColor = p.fin;
+    } else if (species === 'angelfish') {
+      const p = ANGEL_PALETTES[variant % ANGEL_PALETTES.length];
+      primaryColor = p.primary;
+      secondaryColor = p.secondary;
+      finColor = p.fin;
+    } else if (species === 'betta') {
+      const p = BETTA_PALETTES[variant % BETTA_PALETTES.length];
+      primaryColor = p.primary;
+      secondaryColor = p.secondary;
+      finColor = p.fin;
+    }
+
+    const personality: FishPersonality =
+      this.rng() < spec.curiousChance ? 'curious' : 'shy';
+    const sizeScale = 0.92 + this.rng() * 0.16;
+
+    return {
+      id: this.nextId++,
+      species,
+      personality,
+      x,
+      y,
+      vx: Math.cos(heading) * spec.baseSpeed,
+      vy: Math.sin(heading) * spec.baseSpeed,
+      heading: normalizeAngle(heading),
+      speed: spec.baseSpeed * (0.85 + this.rng() * 0.25),
+      baseSpeed: spec.baseSpeed * (0.92 + this.rng() * 0.16),
+      length: spec.length * sizeScale,
+      bodyHeight: spec.bodyHeight * sizeScale,
+      segmentCount: spec.segmentCount,
+      segmentSpacing: segmentSpacing * sizeScale,
+      segments,
+      swimPhase: this.rng() * Math.PI * 2,
+      turnRate: 0,
+      wanderAngle: 0,
+      wanderTimer: 0.8 + this.rng() * 2.0,
+      preferredDepthMin: spec.depthMin,
+      preferredDepthMax: spec.depthMax,
+      variant,
+      primaryColor,
+      secondaryColor,
+      finColor,
+      reactionMode: 'none',
+      reactionTimer: 0,
+      reactionTargetX: x,
+      reactionTargetY: y,
+      opacity: spawnAtEdge ? 0.05 : 1.0,
+      leaving: false,
+      leaveTargetX: x,
+    };
+  }
+}
