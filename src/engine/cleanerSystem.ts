@@ -2,14 +2,37 @@ import { clamp, createSeededRng, distance, lerp } from './math';
 import { getSubstrateY } from './layoutSystem';
 import type { FoodSystem } from './foodSystem';
 import type {
+  CleanerCounts,
   CleanerEntity,
+  CleanerKind,
   DecorPiece,
+  FishDensity,
   RootedPlant,
   WorldBounds,
 } from '../types/aquarium';
 
+export const DEFAULT_CLEANER_COUNTS: CleanerCounts = {
+  pleco: 3,
+  corydoras: 3,
+  shrimp: 6,
+  snail: 3,
+};
+
+export const CLEANER_MAX_COUNTS: CleanerCounts = {
+  pleco: 9,
+  corydoras: 9,
+  shrimp: 18,
+  snail: 9,
+};
+
+export const DENSITY_CLEANER_PRESETS: Record<FishDensity, CleanerCounts> = {
+  low: { pleco: 2, corydoras: 2, shrimp: 3, snail: 2 },
+  normal: { ...DEFAULT_CLEANER_COUNTS },
+  high: { pleco: 5, corydoras: 5, shrimp: 12, snail: 5 },
+};
+
 /**
- * 구역이 분리된 청소 생물(코리도라스, 안시 플레코, 달팽이, 새우)의 움직임을 관리한다.
+ * 구역이 분리된 청소 생물(코리도라스, 안시 플레코, 달팽이, 새우 3색)의 생성·개체수 조절·움직임을 관리한다.
  */
 export class CleanerSystem {
   public readonly cleaners: CleanerEntity[] = [];
@@ -17,133 +40,222 @@ export class CleanerSystem {
   private nextId = 1;
   private readonly rng = createSeededRng(55109);
 
-  public init(bounds: WorldBounds, plants: RootedPlant[], decor: DecorPiece[]): void {
+  public init(
+    bounds: WorldBounds,
+    plants: RootedPlant[],
+    decor: DecorPiece[],
+    counts: CleanerCounts = DEFAULT_CLEANER_COUNTS
+  ): void {
     this.cleaners.length = 0;
+    this.applyCounts(counts, bounds, plants, decor);
+  }
 
-    // 1. 코리도라스 3마리 — 모래 바닥 구역
-    for (let i = 0; i < 3; i++) {
-      const x = (0.2 + i * 0.28 + (this.rng() - 0.5) * 0.08) * bounds.width;
-      const y = getSubstrateY(x, bounds) - 9;
-      this.cleaners.push({
-        id: this.nextId++,
-        kind: 'corydoras',
-        x,
-        y,
-        vx: (this.rng() < 0.5 ? -1 : 1) * (18 + this.rng() * 8),
-        vy: 0,
-        heading: 0,
-        facing: this.rng() < 0.5 ? 1 : -1,
-        size: 27 + this.rng() * 4,
-        variant: i % 2,
-        zone: 'bottom',
-        stateTimer: 2 + this.rng() * 3,
-        resting: false,
-        hopVy: 0,
-        isHopping: false,
-        anchorIndex: 0,
-        anchorRatio: 0,
-        phase: this.rng() * Math.PI * 2,
-      });
-    }
+  public applyCounts(
+    counts: CleanerCounts,
+    bounds: WorldBounds,
+    plants: RootedPlant[],
+    decor: DecorPiece[]
+  ): void {
+    const kinds: CleanerKind[] = ['corydoras', 'pleco', 'snail', 'shrimp'];
 
-    // 2. 안시 플레코 2마리 — 유리벽 / 유목 구역
-    for (let i = 0; i < 2; i++) {
-      const onGlass = i === 0;
-      const x = onGlass ? (this.rng() < 0.5 ? 24 : bounds.width - 24) : 0.25 * bounds.width;
-      const y = bounds.waterSurfaceY + (bounds.substrateBaseY - bounds.waterSurfaceY) * (0.45 + i * 0.22);
-      this.cleaners.push({
-        id: this.nextId++,
-        kind: 'pleco',
-        x,
-        y,
-        vx: 0,
-        vy: -8,
-        heading: -Math.PI * 0.5,
-        facing: 1,
-        size: 40 + this.rng() * 6,
-        variant: i,
-        zone: onGlass ? 'glass' : 'decor',
-        stateTimer: 2.5 + this.rng() * 3.5,
-        resting: i === 1,
-        hopVy: 0,
-        isHopping: false,
-        anchorIndex: i,
-        anchorRatio: 0.5,
-        phase: this.rng() * Math.PI * 2,
-      });
-    }
+    for (const kind of kinds) {
+      const target = clamp(
+        Math.round(counts[kind] ?? 0),
+        0,
+        CLEANER_MAX_COUNTS[kind]
+      );
+      const existing = this.cleaners.filter((c) => c.kind === kind);
 
-    // 3. 달팽이(다슬기) 3마리 — 바닥 모래 / 강돌 표면에만 밀착해 천천히 이동
-    const stones = decor.filter((d) => d.kind === 'stone');
-    const snailZones: Array<'bottom' | 'decor'> = ['bottom', 'decor', 'bottom'];
-    const bottomXs = [0.28 * bounds.width, 0.5 * bounds.width, 0.76 * bounds.width];
-    for (let i = 0; i < 3; i++) {
-      const requestedZone = snailZones[i];
-      const size = 13 + this.rng() * 3;
-      const anchorIndex = stones.length > 0 ? 2 % stones.length : 0;
-      const anchorRatio = 0.35 + i * 0.15;
-      const hasStone = requestedZone === 'decor' && Boolean(stones[anchorIndex]);
-      const zone: 'bottom' | 'decor' = hasStone ? 'decor' : 'bottom';
-      let x = bottomXs[i];
-      let y = getSubstrateY(x, bounds) - size * 0.28;
-
-      if (hasStone) {
-        const pos = this.getSnailStonePosition(stones[anchorIndex], anchorRatio, size, bounds);
-        x = pos.x;
-        y = pos.y;
+      if (existing.length < target) {
+        const needed = target - existing.length;
+        for (let i = 0; i < needed; i++) {
+          const seqIndex = existing.length + i;
+          if (kind === 'corydoras') {
+            this.cleaners.push(this.createCorydoras(seqIndex, bounds));
+          } else if (kind === 'pleco') {
+            this.cleaners.push(this.createPleco(seqIndex, bounds, decor));
+          } else if (kind === 'snail') {
+            this.cleaners.push(this.createSnail(seqIndex, bounds, decor));
+          } else {
+            this.cleaners.push(this.createShrimp(bounds, plants));
+          }
+        }
+      } else if (existing.length > target) {
+        let toRemove = existing.length - target;
+        for (let idx = this.cleaners.length - 1; idx >= 0 && toRemove > 0; idx--) {
+          if (this.cleaners[idx].kind === kind) {
+            this.cleaners.splice(idx, 1);
+            toRemove--;
+          }
+        }
       }
+    }
+  }
 
-      this.cleaners.push({
-        id: this.nextId++,
-        kind: 'snail',
-        x,
-        y,
-        vx: 5,
-        vy: 0,
-        heading: 0,
-        facing: i % 2 === 0 ? 1 : -1,
-        size,
-        variant: i,
-        zone,
-        stateTimer: 4 + this.rng() * 6,
-        resting: false,
-        hopVy: 0,
-        isHopping: false,
-        anchorIndex,
-        anchorRatio,
-        phase: this.rng() * Math.PI * 2,
-      });
+  private createCorydoras(index: number, bounds: WorldBounds): CleanerEntity {
+    const x = clamp(
+      (0.16 + ((index * 0.24) % 0.72) + (this.rng() - 0.5) * 0.08) * bounds.width,
+      28,
+      Math.max(36, bounds.width - 28)
+    );
+    const y = getSubstrateY(x, bounds) - 9;
+    return {
+      id: this.nextId++,
+      kind: 'corydoras',
+      x,
+      y,
+      vx: (this.rng() < 0.5 ? -1 : 1) * (18 + this.rng() * 8),
+      vy: 0,
+      heading: 0,
+      facing: this.rng() < 0.5 ? 1 : -1,
+      size: 27 + this.rng() * 4,
+      variant: index % 2,
+      zone: 'bottom',
+      stateTimer: 2 + this.rng() * 3,
+      resting: false,
+      hopVy: 0,
+      isHopping: false,
+      anchorIndex: 0,
+      anchorRatio: 0,
+      phase: this.rng() * Math.PI * 2,
+    };
+  }
+
+  private createPleco(
+    index: number,
+    bounds: WorldBounds,
+    decor: DecorPiece[]
+  ): CleanerEntity {
+    const driftwood = decor.filter((d) => d.kind === 'driftwood');
+    const onGlass = index % 2 === 0 || driftwood.length === 0;
+    const anchorIndex = driftwood.length > 0 ? Math.floor(index / 2) % driftwood.length : 0;
+    const anchorRatio = 0.24 + ((index * 0.23) % 0.54);
+    const waterDepth = Math.max(120, bounds.substrateBaseY - bounds.waterSurfaceY);
+
+    let x = onGlass ? (index % 4 === 0 ? 24 : bounds.width - 24) : 0.25 * bounds.width;
+    let y = bounds.waterSurfaceY + waterDepth * (0.34 + ((index * 0.19) % 0.48));
+    let heading = -Math.PI * 0.5;
+
+    if (!onGlass && driftwood[anchorIndex]) {
+      const wood = driftwood[anchorIndex];
+      x = wood.x + (anchorRatio - 0.5) * wood.width * 0.55;
+      y = wood.y - wood.height * (0.28 + Math.sin(anchorRatio * Math.PI) * 0.25);
+      heading = wood.rotation - Math.PI * 0.15;
     }
 
-    // 4. 새우 5마리 — 바닥과 수초 사이를 기어다니며 가볍게 폴짝 뛰어오름
-    for (let i = 0; i < 5; i++) {
-      const onPlant = i % 2 === 1 && plants.length > 0;
-      const plantIdx = plants.length > 0 ? (i * 2) % plants.length : 0;
-      const x = onPlant
-        ? plants[plantIdx].x
-        : (0.18 + i * 0.16) * bounds.width;
-      const y = getSubstrateY(x, bounds) - 6;
-      this.cleaners.push({
-        id: this.nextId++,
-        kind: 'shrimp',
-        x,
-        y,
-        vx: (this.rng() < 0.5 ? -1 : 1) * 14,
-        vy: 0,
-        heading: 0,
-        facing: this.rng() < 0.5 ? 1 : -1,
-        size: 16 + this.rng() * 3,
-        variant: i % 3,
-        zone: onPlant ? 'plant' : 'bottom',
-        stateTimer: 1.5 + this.rng() * 2.5,
-        resting: false,
-        hopVy: 0,
-        isHopping: false,
-        anchorIndex: plantIdx,
-        anchorRatio: 0.25 + this.rng() * 0.4,
-        phase: this.rng() * Math.PI * 2,
-      });
+    return {
+      id: this.nextId++,
+      kind: 'pleco',
+      x: clamp(x, 22, Math.max(30, bounds.width - 22)),
+      y: clamp(y, bounds.waterSurfaceY + 34, getSubstrateY(x, bounds) - 18),
+      vx: 0,
+      vy: -8,
+      heading,
+      facing: 1,
+      size: 40 + this.rng() * 6,
+      // 0, 1: 골든 L144 노랑 안시, 2: 브라운 스팟 안시
+      variant: index % 3,
+      zone: onGlass ? 'glass' : 'decor',
+      stateTimer: 2.5 + this.rng() * 3.5,
+      resting: index % 2 === 1,
+      hopVy: 0,
+      isHopping: false,
+      anchorIndex,
+      anchorRatio,
+      phase: this.rng() * Math.PI * 2,
+    };
+  }
+
+  private createSnail(
+    index: number,
+    bounds: WorldBounds,
+    decor: DecorPiece[]
+  ): CleanerEntity {
+    const stones = decor.filter((d) => d.kind === 'stone');
+    const size = 13 + this.rng() * 3;
+    const useStone = index % 3 === 1 && stones.length > 0;
+    const anchorIndex = stones.length > 0 ? (2 + Math.floor(index / 3)) % stones.length : 0;
+    const anchorRatio = 0.32 + ((index * 0.17) % 0.44);
+    const bottomXs = [0.28, 0.5, 0.76, 0.18, 0.62, 0.84];
+    let x = clamp(
+      (bottomXs[index % bottomXs.length] + (this.rng() - 0.5) * 0.08) * bounds.width,
+      24,
+      Math.max(30, bounds.width - 24)
+    );
+    let y = getSubstrateY(x, bounds) - size * 0.28;
+
+    if (useStone && stones[anchorIndex]) {
+      const pos = this.getSnailStonePosition(stones[anchorIndex], anchorRatio, size, bounds);
+      x = pos.x;
+      y = pos.y;
     }
+
+    return {
+      id: this.nextId++,
+      kind: 'snail',
+      x,
+      y,
+      vx: 5,
+      vy: 0,
+      heading: 0,
+      facing: index % 2 === 0 ? 1 : -1,
+      size,
+      variant: index,
+      zone: useStone ? 'decor' : 'bottom',
+      stateTimer: 4 + this.rng() * 6,
+      resting: false,
+      hopVy: 0,
+      isHopping: false,
+      anchorIndex,
+      anchorRatio,
+      phase: this.rng() * Math.PI * 2,
+    };
+  }
+
+  private createShrimp(bounds: WorldBounds, plants: RootedPlant[]): CleanerEntity {
+    // 레드(0) / 노랑(1) / 블루(2) 3종 색상이 항상 고르게 유지되도록 최소 분포 색상 우선 선택
+    const colorCounts = [0, 0, 0];
+    for (const c of this.cleaners) {
+      if (c.kind === 'shrimp') {
+        colorCounts[c.variant % 3] += 1;
+      }
+    }
+    let chosenVariant = 0;
+    if (colorCounts[1] < colorCounts[chosenVariant]) chosenVariant = 1;
+    if (colorCounts[2] < colorCounts[chosenVariant]) chosenVariant = 2;
+
+    const totalExisting = colorCounts[0] + colorCounts[1] + colorCounts[2];
+    const onPlant = totalExisting % 2 === 1 && plants.length > 0;
+    const plantIdx = plants.length > 0 ? (totalExisting * 2) % plants.length : 0;
+    const x = onPlant
+      ? plants[plantIdx].x
+      : clamp(
+          (0.14 + ((totalExisting * 0.13) % 0.72) + (this.rng() - 0.5) * 0.06) * bounds.width,
+          22,
+          Math.max(28, bounds.width - 22)
+        );
+    const y = getSubstrateY(x, bounds) - 6;
+
+    return {
+      id: this.nextId++,
+      kind: 'shrimp',
+      x,
+      y,
+      vx: (this.rng() < 0.5 ? -1 : 1) * 14,
+      vy: 0,
+      heading: 0,
+      facing: this.rng() < 0.5 ? 1 : -1,
+      size: 16 + this.rng() * 3,
+      variant: chosenVariant,
+      zone: onPlant ? 'plant' : 'bottom',
+      stateTimer: 1.5 + this.rng() * 2.5,
+      resting: false,
+      hopVy: 0,
+      isHopping: false,
+      anchorIndex: plantIdx,
+      anchorRatio: 0.25 + this.rng() * 0.4,
+      phase: this.rng() * Math.PI * 2,
+    };
   }
 
   public update(
@@ -186,7 +298,11 @@ export class CleanerSystem {
         continue;
       }
       const bottom = getSubstrateY(c.x, bounds) - 6;
-      c.y = clamp(c.y, bounds.waterSurfaceY + 18, Math.max(bounds.waterSurfaceY + 26, bottom));
+      c.y = clamp(
+        c.y,
+        bounds.waterSurfaceY + 18,
+        Math.max(bounds.waterSurfaceY + 26, bottom)
+      );
     }
   }
 
@@ -196,7 +312,6 @@ export class CleanerSystem {
     bounds: WorldBounds,
     food: FoodSystem
   ): void {
-    // 바닥 근처 먹이 또는 태블릿 탐색
     let targetX: number | null = null;
     let targetY: number | null = null;
     let eatPelletId: number | null = null;
@@ -289,7 +404,6 @@ export class CleanerSystem {
     decor: DecorPiece[],
     food: FoodSystem
   ): void {
-    // 벽면 태블릿 먹이가 있으면 적극 이동
     if (food.wafers.length > 0) {
       let nearest = food.wafers[0];
       let bestDist = distance(c.x, c.y, nearest.x, nearest.y);
@@ -342,7 +456,8 @@ export class CleanerSystem {
       const targetWood = woodList[c.anchorIndex % Math.max(1, woodList.length)];
       if (targetWood) {
         const targetX = targetWood.x + (c.anchorRatio - 0.5) * targetWood.width * 0.55;
-        const targetY = targetWood.y - targetWood.height * (0.28 + Math.sin(c.anchorRatio * Math.PI) * 0.25);
+        const targetY =
+          targetWood.y - targetWood.height * (0.28 + Math.sin(c.anchorRatio * Math.PI) * 0.25);
         if (!c.resting) {
           c.x = lerp(c.x, targetX, clamp(dt * 1.2, 0, 1));
           c.y = lerp(c.y, targetY, clamp(dt * 1.2, 0, 1));
@@ -355,7 +470,6 @@ export class CleanerSystem {
       }
     }
 
-    // 유리벽 부착 천천히 이동
     if (!c.resting) {
       c.x += c.vx * dt;
       c.y += c.vy * dt;
@@ -381,7 +495,6 @@ export class CleanerSystem {
     decor: DecorPiece[],
     food: FoodSystem
   ): void {
-    // 달팽이는 매우 느린 속도(6.5px/s)로 바닥 모래 또는 강돌 표면에 밀착해 이동 (공중 부유 금지)
     const slowSpeed = 6.5;
     const footOffset = c.size * 0.28;
 
@@ -402,7 +515,6 @@ export class CleanerSystem {
       c.zone = 'bottom';
     }
 
-    // 바닥 근처에 놓인 태블릿 먹이에만 바닥을 따라 수평 접근
     if (c.zone === 'bottom' && food.wafers.length > 0) {
       let nearestBottomWafer: (typeof food.wafers)[number] | null = null;
       let bestDist = 220;
@@ -433,7 +545,6 @@ export class CleanerSystem {
       }
     }
 
-    // 바닥 이동
     c.zone = 'bottom';
     c.x += c.facing * slowSpeed * dt;
     if (c.x < 24) {
@@ -481,7 +592,6 @@ export class CleanerSystem {
     plants: RootedPlant[],
     food: FoodSystem
   ): void {
-    // 1. 도약(hop) 중일 때 중력 적용
     if (c.isHopping) {
       c.hopVy += 92 * dt;
       c.x += c.vx * dt;
@@ -504,7 +614,6 @@ export class CleanerSystem {
       return;
     }
 
-    // 2. 가까운 먹이(알갱이 / 태블릿) 탐색
     let targetX: number | null = null;
     let targetY: number | null = null;
     let bestDist = 200;
@@ -544,12 +653,15 @@ export class CleanerSystem {
       c.vx = (dx / d) * 24;
       c.vy = (dy / d) * 20;
       c.x += c.vx * dt;
-      c.y = clamp(c.y + c.vy * dt, bounds.waterSurfaceY + 40, getSubstrateY(c.x, bounds) - 5);
+      c.y = clamp(
+        c.y + c.vy * dt,
+        bounds.waterSurfaceY + 40,
+        getSubstrateY(c.x, bounds) - 5
+      );
       if (Math.abs(c.vx) > 1) c.facing = c.vx >= 0 ? 1 : -1;
       return;
     }
 
-    // 3. 가끔 가볍게 폴짝 뛰어오르기
     c.stateTimer -= dt;
     if (c.stateTimer <= 0) {
       c.stateTimer = 2.2 + this.rng() * 4.0;
@@ -570,7 +682,6 @@ export class CleanerSystem {
       }
     }
 
-    // 4. 수초 줄기 또는 모래 바닥 위 기어다니기
     if (c.zone === 'plant' && plants[c.anchorIndex]) {
       const plant = plants[c.anchorIndex];
       const waterDepth = Math.max(120, bounds.substrateBaseY - bounds.waterSurfaceY);

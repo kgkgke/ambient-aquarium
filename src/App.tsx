@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { SoundEngine } from './audio/SoundEngine';
 import { AquariumEngine } from './engine/AquariumEngine';
+import { DENSITY_CLEANER_PRESETS } from './engine/cleanerSystem';
+import { DENSITY_FISH_PRESETS } from './engine/fishSystem';
 import { FrameLoop } from './loop/FrameLoop';
 import type { AquariumRenderer } from './renderer/AquariumRenderer';
 import { PixelRenderer } from './renderer/PixelRenderer';
@@ -332,7 +334,19 @@ export function App() {
         const loop = loopRef.current;
 
         if (patch.density && patch.density !== prev.density) {
+          if (!patch.fishCounts) {
+            next.fishCounts = { ...DENSITY_FISH_PRESETS[patch.density] };
+          }
+          if (!patch.cleanerCounts) {
+            next.cleanerCounts = { ...DENSITY_CLEANER_PRESETS[patch.density] };
+          }
           engine.setDensity(patch.density);
+        }
+        if (patch.fishCounts) {
+          engine.setFishCounts(next.fishCounts);
+        }
+        if (patch.cleanerCounts) {
+          engine.setCleanerCounts(next.cleanerCounts);
         }
         if (patch.airPumpStyle && patch.airPumpStyle !== prev.airPumpStyle) {
           engine.setAirPumpStyle(patch.airPumpStyle);

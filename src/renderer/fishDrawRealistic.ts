@@ -129,6 +129,10 @@ export function drawRealisticFish(
     drawGuppy(ctx, fish, frames, dorsalSign);
   } else if (fish.species === 'angelfish') {
     drawAngelfish(ctx, fish, frames, dorsalSign, time);
+  } else if (fish.species === 'hastatus') {
+    drawHastatus(ctx, fish, frames, dorsalSign);
+  } else if (fish.species === 'glowTetra') {
+    drawGlowTetra(ctx, fish, frames, dorsalSign);
   } else {
     drawBetta(ctx, fish, frames, dorsalSign, time);
   }
@@ -517,8 +521,219 @@ function drawBetta(
   drawFishEye(ctx, head, dorsalSign, 2.8, 1.3, 2.2);
 }
 
+function drawHastatus(
+  ctx: CanvasRenderingContext2D,
+  fish: FishEntity,
+  frames: SpineFrame[],
+  dorsalSign: number
+): void {
+  const h = fish.bodyHeight * 0.56;
+  const topW = [h * 0.85, h * 1.15, h * 1.0, h * 0.65, h * 0.34];
+  const botW = [h * 0.52, h * 0.72, h * 0.68, h * 0.52, h * 0.32];
+  const head = frames[0];
+  const tail = frames[frames.length - 1];
+
+  // 반투명 두 갈래 꼬리지느러미
+  const tailWag = Math.sin(fish.swimPhase - 2.1) * 0.22;
+  ctx.save();
+  ctx.translate(tail.x, tail.y);
+  ctx.rotate(Math.atan2(tail.ty, tail.tx) + Math.PI + tailWag);
+  ctx.fillStyle = 'rgba(222, 234, 236, 0.5)';
+  ctx.beginPath();
+  ctx.moveTo(0, 0);
+  ctx.lineTo(8.5, -5.2);
+  ctx.quadraticCurveTo(5.2, 0, 8.5, 5.2);
+  ctx.closePath();
+  ctx.fill();
+  ctx.restore();
+
+  // 둥근 등지느러미
+  const f1 = frames[1];
+  const f2 = frames[2];
+  ctx.fillStyle = 'rgba(214, 228, 230, 0.54)';
+  ctx.beginPath();
+  ctx.moveTo(
+    f1.x + f1.nx * dorsalSign * topW[1] * 0.85,
+    f1.y + f1.ny * dorsalSign * topW[1] * 0.85
+  );
+  ctx.quadraticCurveTo(
+    (f1.x + f2.x) * 0.5 + f1.nx * dorsalSign * (topW[1] + 5.8),
+    (f1.y + f2.y) * 0.5 + f1.ny * dorsalSign * (topW[1] + 5.8),
+    f2.x + f2.nx * dorsalSign * topW[2] * 0.85,
+    f2.y + f2.ny * dorsalSign * topW[2] * 0.85
+  );
+  ctx.closePath();
+  ctx.fill();
+
+  // 은회색 통통한 드워프 코리 몸통
+  traceBodyOutline(ctx, frames, topW, botW, dorsalSign, 4.5);
+  const bodyGrad = ctx.createLinearGradient(head.x, head.y, tail.x, tail.y);
+  bodyGrad.addColorStop(0, '#e3eae5');
+  bodyGrad.addColorStop(0.55, fish.primaryColor);
+  bodyGrad.addColorStop(1, '#aebbb7');
+  ctx.fillStyle = bodyGrad;
+  ctx.fill();
+
+  // 얇은 측면 선
+  ctx.save();
+  ctx.clip();
+  ctx.strokeStyle = 'rgba(40, 52, 58, 0.42)';
+  ctx.lineWidth = 1.2;
+  ctx.beginPath();
+  ctx.moveTo(frames[1].x, frames[1].y);
+  ctx.lineTo(tail.x, tail.y);
+  ctx.stroke();
+  ctx.restore();
+
+  // 하스타투스 시그니처: 꼬리 자루 검은 다이아몬드 점 + 뒤쪽 위아래 선명한 흰 점 2개
+  const tailAngle = Math.atan2(tail.ty, tail.tx);
+  ctx.save();
+  ctx.translate(tail.x - tail.tx * 1.4, tail.y - tail.ty * 1.4);
+  ctx.rotate(tailAngle);
+  ctx.fillStyle = '#182026';
+  ctx.beginPath();
+  ctx.moveTo(3.2, 0);
+  ctx.lineTo(-1.2, -2.5);
+  ctx.lineTo(-2.8, 0);
+  ctx.lineTo(-1.2, 2.5);
+  ctx.closePath();
+  ctx.fill();
+
+  ctx.fillStyle = 'rgba(248, 252, 255, 0.94)';
+  ctx.beginPath();
+  ctx.arc(-3.6, -2.1, 1.45, 0, Math.PI * 2);
+  ctx.arc(-3.6, 2.1, 1.45, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+
+  // 입가 작은 수염(바벨)
+  ctx.strokeStyle = 'rgba(220, 232, 228, 0.78)';
+  ctx.lineWidth = 0.85;
+  ctx.beginPath();
+  ctx.moveTo(head.x + head.tx * 4.2 - head.nx * dorsalSign * 1.4, head.y + head.ty * 4.2 - head.ny * dorsalSign * 1.4);
+  ctx.lineTo(head.x + head.tx * 6.4 - head.nx * dorsalSign * 2.8, head.y + head.ty * 6.4 - head.ny * dorsalSign * 2.8);
+  ctx.stroke();
+
+  drawFishEye(ctx, head, dorsalSign, 1.8, 1.3, 1.8);
+}
+
+function drawGlowTetra(
+  ctx: CanvasRenderingContext2D,
+  fish: FishEntity,
+  frames: SpineFrame[],
+  dorsalSign: number
+): void {
+  const h = fish.bodyHeight * 0.54;
+  const topW = [h * 0.52, h * 0.92, h * 1.05, h * 0.72, h * 0.26];
+  const botW = [h * 0.5, h * 0.94, h * 1.08, h * 0.74, h * 0.26];
+  const head = frames[0];
+  const mid = frames[2];
+  const tail = frames[frames.length - 1];
+
+  // 은은한 형광 후광 (shadowBlur 미사용)
+  const glowR = fish.length * 0.74;
+  const halo = ctx.createRadialGradient(mid.x, mid.y, 1, mid.x, mid.y, glowR);
+  halo.addColorStop(0, fish.primaryColor);
+  halo.addColorStop(1, 'rgba(0, 0, 0, 0)');
+  ctx.save();
+  ctx.globalAlpha *= 0.22;
+  ctx.fillStyle = halo;
+  ctx.beginPath();
+  ctx.arc(mid.x, mid.y, glowR, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+
+  // 갈래 꼬리지느러미
+  const tailWag = Math.sin(fish.swimPhase - 2.3) * 0.2;
+  ctx.save();
+  ctx.translate(tail.x, tail.y);
+  ctx.rotate(Math.atan2(tail.ty, tail.tx) + Math.PI + tailWag);
+  ctx.globalAlpha *= 0.62;
+  ctx.fillStyle = fish.finColor;
+  ctx.beginPath();
+  ctx.moveTo(0, -1.4);
+  ctx.lineTo(11, -7);
+  ctx.quadraticCurveTo(7, 0, 11, 7);
+  ctx.lineTo(0, 1.4);
+  ctx.closePath();
+  ctx.fill();
+  ctx.restore();
+
+  // 스커트 뒷지느러미 & 뾰족한 등지느러미
+  ctx.save();
+  ctx.globalAlpha *= 0.66;
+  ctx.fillStyle = fish.finColor;
+
+  ctx.beginPath();
+  ctx.moveTo(
+    frames[1].x + frames[1].nx * dorsalSign * topW[1] * 0.8,
+    frames[1].y + frames[1].ny * dorsalSign * topW[1] * 0.8
+  );
+  ctx.lineTo(
+    mid.x + mid.nx * dorsalSign * (h + 8) - mid.tx * 3,
+    mid.y + mid.ny * dorsalSign * (h + 8) - mid.ty * 3
+  );
+  ctx.lineTo(
+    frames[3].x + frames[3].nx * dorsalSign * topW[3] * 0.8,
+    frames[3].y + frames[3].ny * dorsalSign * topW[3] * 0.8
+  );
+  ctx.closePath();
+  ctx.fill();
+
+  ctx.beginPath();
+  ctx.moveTo(
+    frames[2].x - frames[2].nx * dorsalSign * botW[2] * 0.85,
+    frames[2].y - frames[2].ny * dorsalSign * botW[2] * 0.85
+  );
+  ctx.quadraticCurveTo(
+    frames[3].x - frames[3].nx * dorsalSign * (h + 7.5),
+    frames[3].y - frames[3].ny * dorsalSign * (h + 7.5),
+    frames[4].x - frames[4].nx * dorsalSign * botW[4],
+    frames[4].y - frames[4].ny * dorsalSign * botW[4]
+  );
+  ctx.closePath();
+  ctx.fill();
+  ctx.restore();
+
+  // 밝은 형광 몸통 그라디언트
+  traceBodyOutline(ctx, frames, topW, botW, dorsalSign, 5.4);
+  const bodyGrad = ctx.createRadialGradient(
+    mid.x,
+    mid.y,
+    1.5,
+    mid.x,
+    mid.y,
+    fish.length * 0.56
+  );
+  bodyGrad.addColorStop(0, fish.secondaryColor);
+  bodyGrad.addColorStop(0.52, fish.primaryColor);
+  bodyGrad.addColorStop(1, fish.finColor);
+  ctx.fillStyle = bodyGrad;
+  ctx.fill();
+
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.34)';
+  ctx.lineWidth = 0.85;
+  ctx.stroke();
+
+  // 은은한 스커트 테트라 수직 띠
+  ctx.save();
+  ctx.clip();
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.2)';
+  ctx.lineWidth = 2.2;
+  for (const idx of [1, 2]) {
+    const f = frames[idx];
+    ctx.beginPath();
+    ctx.moveTo(f.x + f.nx * h * 1.2, f.y + f.ny * h * 1.2);
+    ctx.lineTo(f.x - f.nx * h * 1.2, f.y - f.ny * h * 1.2);
+    ctx.stroke();
+  }
+  ctx.restore();
+
+  drawFishEye(ctx, head, dorsalSign, 2.1, 1.3, 2.0);
+}
+
 /**
- * 사실적 모드: 청소 생물(코리도라스, 안시 플레코, 달팽이, 새우) 렌더링.
+ * 사실적 모드: 청소 생물(코리도라스, 안시 플레코, 달팽이, 새우 3색) 렌더링.
  */
 export function drawRealisticCleaner(
   ctx: CanvasRenderingContext2D,
@@ -596,36 +811,48 @@ export function drawRealisticCleaner(
   } else if (c.kind === 'pleco') {
     ctx.rotate(c.heading);
     const s = c.size;
-    // 부채 꼬리 및 옆지느러미
-    ctx.fillStyle = 'rgba(72, 62, 54, 0.72)';
+    const isGolden = c.variant !== 2;
+
+    // 부채 꼬리 및 넓은 가슴/배 지느러미
+    ctx.fillStyle = isGolden
+      ? 'rgba(246, 214, 118, 0.68)'
+      : 'rgba(92, 76, 62, 0.74)';
     ctx.beginPath();
-    ctx.moveTo(-s * 0.44, 0);
-    ctx.lineTo(-s * 0.68, -s * 0.22);
-    ctx.lineTo(-s * 0.68, s * 0.22);
+    ctx.moveTo(-s * 0.42, 0);
+    ctx.lineTo(-s * 0.72, -s * 0.26);
+    ctx.quadraticCurveTo(-s * 0.64, 0, -s * 0.72, s * 0.26);
     ctx.closePath();
     ctx.fill();
 
     ctx.beginPath();
-    ctx.ellipse(s * 0.08, -s * 0.24, s * 0.18, s * 0.11, -0.35, 0, Math.PI * 2);
-    ctx.ellipse(s * 0.08, s * 0.24, s * 0.18, s * 0.11, 0.35, 0, Math.PI * 2);
+    ctx.ellipse(s * 0.1, -s * 0.26, s * 0.22, s * 0.12, -0.35, 0, Math.PI * 2);
+    ctx.ellipse(s * 0.1, s * 0.26, s * 0.22, s * 0.12, 0.35, 0, Math.PI * 2);
     ctx.fill();
 
-    // 납작한 갑옷 메기 체형
+    // 납작한 안시 체형 (골든 L144 노랑 / 브라운 스팟)
     const plecoGrad = ctx.createLinearGradient(-s * 0.45, 0, s * 0.48, 0);
-    plecoGrad.addColorStop(0, '#2e2924');
-    plecoGrad.addColorStop(0.6, '#483f35');
-    plecoGrad.addColorStop(1, '#584c3f');
+    if (isGolden) {
+      plecoGrad.addColorStop(0, '#cf9226');
+      plecoGrad.addColorStop(0.55, '#eab948');
+      plecoGrad.addColorStop(1, '#f7dc78');
+    } else {
+      plecoGrad.addColorStop(0, '#3d3128');
+      plecoGrad.addColorStop(0.6, '#59483a');
+      plecoGrad.addColorStop(1, '#6d5947');
+    }
     ctx.fillStyle = plecoGrad;
     ctx.beginPath();
     ctx.moveTo(s * 0.48, 0);
-    ctx.bezierCurveTo(s * 0.44, -s * 0.28, s * 0.04, -s * 0.24, -s * 0.48, -s * 0.06);
+    ctx.bezierCurveTo(s * 0.44, -s * 0.29, s * 0.04, -s * 0.24, -s * 0.48, -s * 0.06);
     ctx.lineTo(-s * 0.48, s * 0.06);
-    ctx.bezierCurveTo(s * 0.04, s * 0.24, s * 0.44, s * 0.28, s * 0.48, 0);
+    ctx.bezierCurveTo(s * 0.04, s * 0.24, s * 0.44, s * 0.29, s * 0.48, 0);
     ctx.closePath();
     ctx.fill();
 
     // 반점 무늬
-    ctx.fillStyle = 'rgba(202, 184, 146, 0.42)';
+    ctx.fillStyle = isGolden
+      ? 'rgba(255, 248, 210, 0.45)'
+      : 'rgba(228, 202, 142, 0.62)';
     for (const [dx, dy, r] of [
       [0.2, -0.08, 1.6],
       [0.08, 0.09, 1.5],
@@ -637,6 +864,25 @@ export function drawRealisticCleaner(
       ctx.arc(s * dx, s * dy, r, 0, Math.PI * 2);
       ctx.fill();
     }
+
+    // 안시 특유의 주둥이 앞 수염(브리스틀 촉수)
+    ctx.strokeStyle = isGolden
+      ? 'rgba(248, 224, 138, 0.85)'
+      : 'rgba(182, 158, 120, 0.85)';
+    ctx.lineWidth = 1.05;
+    for (const sy of [-0.1, -0.035, 0.035, 0.1]) {
+      ctx.beginPath();
+      ctx.moveTo(s * 0.45, s * sy);
+      ctx.quadraticCurveTo(s * 0.56, s * sy * 1.4, s * 0.58, s * sy * 1.8);
+      ctx.stroke();
+    }
+
+    // 양쪽 눈
+    ctx.fillStyle = isGolden ? '#1b1d20' : '#0f1316';
+    ctx.beginPath();
+    ctx.arc(s * 0.24, -s * 0.11, 1.5, 0, Math.PI * 2);
+    ctx.arc(s * 0.24, s * 0.11, 1.5, 0, Math.PI * 2);
+    ctx.fill();
   } else if (c.kind === 'snail') {
     ctx.scale(c.facing, 1);
     const s = c.size;
@@ -673,13 +919,34 @@ export function drawRealisticCleaner(
     ctx.arc(-s * 0.1, -s * 0.1, s * 0.25, 0.2, Math.PI * 1.85);
     ctx.stroke();
   } else {
-    // 새우: 반투명 붉은 체리/앰버 체형, 더듬이, 작은 다리
+    // 새우 3종: 레드 체리(0) / 노랑 골든백(1) / 블루벨벳(2)
     ctx.scale(c.facing, 1);
     const s = c.size;
     const legWiggle = Math.sin(c.phase * 2.2) * 1.2;
+    const shrimpPalette =
+      c.variant === 0
+        ? {
+            body: 'rgba(232, 66, 56, 0.88)',
+            highlight: 'rgba(255, 162, 146, 0.55)',
+            leg: 'rgba(236, 98, 84, 0.75)',
+            antenna: 'rgba(248, 186, 174, 0.7)',
+          }
+        : c.variant === 1
+          ? {
+              body: 'rgba(242, 198, 42, 0.9)',
+              highlight: 'rgba(255, 240, 142, 0.62)',
+              leg: 'rgba(235, 188, 56, 0.78)',
+              antenna: 'rgba(250, 224, 138, 0.72)',
+            }
+          : {
+              body: 'rgba(44, 136, 232, 0.88)',
+              highlight: 'rgba(148, 212, 255, 0.56)',
+              leg: 'rgba(68, 154, 236, 0.76)',
+              antenna: 'rgba(164, 216, 252, 0.72)',
+            };
 
     // 작은 다리들
-    ctx.strokeStyle = c.variant === 0 ? 'rgba(232, 118, 98, 0.7)' : 'rgba(218, 168, 108, 0.7)';
+    ctx.strokeStyle = shrimpPalette.leg;
     ctx.lineWidth = 0.9;
     for (let i = -1; i <= 2; i++) {
       ctx.beginPath();
@@ -689,12 +956,7 @@ export function drawRealisticCleaner(
     }
 
     // 등 굽은 반투명 분절 몸통
-    ctx.fillStyle =
-      c.variant === 0
-        ? 'rgba(224, 92, 74, 0.78)'
-        : c.variant === 1
-          ? 'rgba(230, 146, 82, 0.76)'
-          : 'rgba(216, 112, 104, 0.75)';
+    ctx.fillStyle = shrimpPalette.body;
     ctx.beginPath();
     ctx.moveTo(s * 0.42, s * 0.02);
     ctx.quadraticCurveTo(s * 0.1, -s * 0.24, -s * 0.36, -s * 0.04);
@@ -704,8 +966,16 @@ export function drawRealisticCleaner(
     ctx.closePath();
     ctx.fill();
 
+    // 등줄기 하이라이트
+    ctx.strokeStyle = shrimpPalette.highlight;
+    ctx.lineWidth = 1.1;
+    ctx.beginPath();
+    ctx.moveTo(s * 0.32, -s * 0.01);
+    ctx.quadraticCurveTo(s * 0.08, -s * 0.17, -s * 0.3, -s * 0.02);
+    ctx.stroke();
+
     // 길게 뻗은 더듬이
-    ctx.strokeStyle = 'rgba(245, 200, 180, 0.65)';
+    ctx.strokeStyle = shrimpPalette.antenna;
     ctx.lineWidth = 0.8;
     ctx.beginPath();
     ctx.moveTo(s * 0.4, s * 0.02);

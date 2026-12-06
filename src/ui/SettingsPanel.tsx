@@ -1,9 +1,19 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import {
+  CLEANER_MAX_COUNTS,
+  DENSITY_CLEANER_PRESETS,
+} from '../engine/cleanerSystem';
+import {
+  DENSITY_FISH_PRESETS,
+  FISH_MAX_COUNTS,
+} from '../engine/fishSystem';
 import type {
   AirPumpStyle,
   AquariumSettings,
   ArtStyle,
+  CleanerKind,
   FishDensity,
+  FishSpecies,
   FoodType,
   FpsMode,
   GeocodingResult,
@@ -195,6 +205,39 @@ export function SettingsPanel({
     { value: 30, label: '30fps 절전' },
   ];
 
+  const fishSliderItems: Array<{ key: FishSpecies; label: string }> = [
+    { key: 'neonTetra', label: '네온 테트라' },
+    { key: 'guppy', label: '구피' },
+    { key: 'angelfish', label: '엔젤피시' },
+    { key: 'betta', label: '베타' },
+    { key: 'hastatus', label: '하스타투스' },
+    { key: 'glowTetra', label: '형광테트라' },
+  ];
+
+  const bottomCleanerItems: Array<{ key: CleanerKind; label: string }> = [
+    { key: 'corydoras', label: '코리도라스' },
+    { key: 'shrimp', label: '새우 (3색)' },
+    { key: 'snail', label: '달팽이' },
+  ];
+
+  const totalCreatures =
+    (Object.keys(FISH_MAX_COUNTS) as FishSpecies[]).reduce(
+      (sum, k) => sum + settings.fishCounts[k],
+      0
+    ) +
+    (Object.keys(CLEANER_MAX_COUNTS) as CleanerKind[]).reduce(
+      (sum, k) => sum + settings.cleanerCounts[k],
+      0
+    );
+
+  const matchesPreset = (d: FishDensity) =>
+    (Object.keys(FISH_MAX_COUNTS) as FishSpecies[]).every(
+      (k) => settings.fishCounts[k] === DENSITY_FISH_PRESETS[d][k]
+    ) &&
+    (Object.keys(CLEANER_MAX_COUNTS) as CleanerKind[]).every(
+      (k) => settings.cleanerCounts[k] === DENSITY_CLEANER_PRESETS[d][k]
+    );
+
   return (
     <div
       id="settings-backdrop"
@@ -288,22 +331,128 @@ export function SettingsPanel({
         </section>
 
         <section className="settings-section">
-          <span className="settings-label">물고기 밀도</span>
-          <div className="segmented-group" role="group" aria-label="물고기 밀도 선택">
+          <div className="settings-section-row">
+            <span className="settings-label">물고기 · 생물 개체수</span>
+            <span className="settings-status-pill">총 {totalCreatures}마리</span>
+          </div>
+          <div className="segmented-group" role="group" aria-label="개체수 프리셋 선택">
             {densityOptions.map((opt) => (
               <button
                 key={opt.value}
                 id={`density-${opt.value}`}
                 type="button"
-                className={`segmented-btn ${settings.density === opt.value ? 'is-selected' : ''}`}
+                className={`segmented-btn ${matchesPreset(opt.value) ? 'is-selected' : ''}`}
                 onClick={() => {
                   resetAutoHideTimer();
-                  onUpdateSettings({ density: opt.value });
+                  onUpdateSettings({
+                    density: opt.value,
+                    fishCounts: { ...DENSITY_FISH_PRESETS[opt.value] },
+                    cleanerCounts: { ...DENSITY_CLEANER_PRESETS[opt.value] },
+                  });
                 }}
               >
                 {opt.label}
               </button>
             ))}
+          </div>
+
+          <div className="slider-list">
+            <div className="slider-sublabel">관상어</div>
+            {fishSliderItems.map((item) => {
+              const count = settings.fishCounts[item.key];
+              return (
+                <label
+                  key={item.key}
+                  className="species-slider-row"
+                  htmlFor={`count-fish-${item.key}`}
+                >
+                  <span>{item.label}</span>
+                  <input
+                    id={`count-fish-${item.key}`}
+                    type="range"
+                    min={0}
+                    max={FISH_MAX_COUNTS[item.key]}
+                    step={1}
+                    value={count}
+                    className="volume-slider"
+                    onChange={(e) => {
+                      resetAutoHideTimer();
+                      onUpdateSettings({
+                        fishCounts: {
+                          ...settings.fishCounts,
+                          [item.key]: Number(e.target.value),
+                        },
+                      });
+                    }}
+                  />
+                  <span className="slider-value">
+                    {count === 0 ? '없음' : `${count}마리`}
+                  </span>
+                </label>
+              );
+            })}
+
+            <label className="species-slider-row" htmlFor="count-cleaner-pleco">
+              <span>안시</span>
+              <input
+                id="count-cleaner-pleco"
+                type="range"
+                min={0}
+                max={CLEANER_MAX_COUNTS.pleco}
+                step={1}
+                value={settings.cleanerCounts.pleco}
+                className="volume-slider"
+                onChange={(e) => {
+                  resetAutoHideTimer();
+                  onUpdateSettings({
+                    cleanerCounts: {
+                      ...settings.cleanerCounts,
+                      pleco: Number(e.target.value),
+                    },
+                  });
+                }}
+              />
+              <span className="slider-value">
+                {settings.cleanerCounts.pleco === 0
+                  ? '없음'
+                  : `${settings.cleanerCounts.pleco}마리`}
+              </span>
+            </label>
+
+            <div className="slider-sublabel">바닥 · 청소 생물</div>
+            {bottomCleanerItems.map((item) => {
+              const count = settings.cleanerCounts[item.key];
+              return (
+                <label
+                  key={item.key}
+                  className="species-slider-row"
+                  htmlFor={`count-cleaner-${item.key}`}
+                >
+                  <span>{item.label}</span>
+                  <input
+                    id={`count-cleaner-${item.key}`}
+                    type="range"
+                    min={0}
+                    max={CLEANER_MAX_COUNTS[item.key]}
+                    step={1}
+                    value={count}
+                    className="volume-slider"
+                    onChange={(e) => {
+                      resetAutoHideTimer();
+                      onUpdateSettings({
+                        cleanerCounts: {
+                          ...settings.cleanerCounts,
+                          [item.key]: Number(e.target.value),
+                        },
+                      });
+                    }}
+                  />
+                  <span className="slider-value">
+                    {count === 0 ? '없음' : `${count}마리`}
+                  </span>
+                </label>
+              );
+            })}
           </div>
         </section>
 

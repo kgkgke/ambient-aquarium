@@ -1,11 +1,30 @@
+import {
+  CLEANER_MAX_COUNTS,
+  DEFAULT_CLEANER_COUNTS,
+  DENSITY_CLEANER_PRESETS,
+} from '../engine/cleanerSystem';
+import {
+  DEFAULT_FISH_COUNTS,
+  DENSITY_FISH_PRESETS,
+  FISH_MAX_COUNTS,
+} from '../engine/fishSystem';
 import { clamp } from '../engine/math';
-import type { AquariumSettings } from '../types/aquarium';
+import type {
+  AquariumSettings,
+  CleanerCounts,
+  CleanerKind,
+  FishCounts,
+  FishDensity,
+  FishSpecies,
+} from '../types/aquarium';
 
 const SETTINGS_STORAGE_KEY = 'aquarium_settings_v1';
 
 export const DEFAULT_SETTINGS: AquariumSettings = {
   artStyle: 'realistic',
   density: 'normal',
+  fishCounts: { ...DEFAULT_FISH_COUNTS },
+  cleanerCounts: { ...DEFAULT_CLEANER_COUNTS },
   airPumpStyle: 'shell',
   seasonMode: 'auto',
   lightingMode: 'auto',
@@ -21,6 +40,42 @@ export const DEFAULT_SETTINGS: AquariumSettings = {
   volumeTap: 0.35,
 };
 
+function resolveFishCounts(
+  raw: Partial<Record<FishSpecies, unknown>> | undefined,
+  density: FishDensity
+): FishCounts {
+  const base = raw ? DEFAULT_FISH_COUNTS : DENSITY_FISH_PRESETS[density];
+  const speciesList = Object.keys(DEFAULT_FISH_COUNTS) as FishSpecies[];
+  const out = { ...base };
+  if (raw) {
+    for (const species of speciesList) {
+      const value = raw[species];
+      if (typeof value === 'number' && Number.isFinite(value)) {
+        out[species] = clamp(Math.round(value), 0, FISH_MAX_COUNTS[species]);
+      }
+    }
+  }
+  return out;
+}
+
+function resolveCleanerCounts(
+  raw: Partial<Record<CleanerKind, unknown>> | undefined,
+  density: FishDensity
+): CleanerCounts {
+  const base = raw ? DEFAULT_CLEANER_COUNTS : DENSITY_CLEANER_PRESETS[density];
+  const kinds = Object.keys(DEFAULT_CLEANER_COUNTS) as CleanerKind[];
+  const out = { ...base };
+  if (raw) {
+    for (const kind of kinds) {
+      const value = raw[kind];
+      if (typeof value === 'number' && Number.isFinite(value)) {
+        out[kind] = clamp(Math.round(value), 0, CLEANER_MAX_COUNTS[kind]);
+      }
+    }
+  }
+  return out;
+}
+
 /**
  * localStorage에서 사용자 설정을 안전하게 복원한다.
  * 기본 탭=유리 두드리기 원칙을 지키기 위해 feedingMode와 weatherPreview는 항상 초기값(꺼짐)으로 시작한다.
@@ -28,13 +83,29 @@ export const DEFAULT_SETTINGS: AquariumSettings = {
 export function loadSettings(): AquariumSettings {
   try {
     const raw = window.localStorage.getItem(SETTINGS_STORAGE_KEY);
-    if (!raw) return { ...DEFAULT_SETTINGS };
+    if (!raw) {
+      return {
+        ...DEFAULT_SETTINGS,
+        fishCounts: { ...DEFAULT_FISH_COUNTS },
+        cleanerCounts: { ...DEFAULT_CLEANER_COUNTS },
+      };
+    }
 
     const p = JSON.parse(raw) as Partial<AquariumSettings>;
+    const density: FishDensity =
+      p.density === 'low' || p.density === 'high' ? p.density : 'normal';
+
     return {
       artStyle: p.artStyle === 'pixel' ? 'pixel' : 'realistic',
-      density:
-        p.density === 'low' || p.density === 'high' ? p.density : 'normal',
+      density,
+      fishCounts: resolveFishCounts(
+        p.fishCounts as Partial<Record<FishSpecies, unknown>> | undefined,
+        density
+      ),
+      cleanerCounts: resolveCleanerCounts(
+        p.cleanerCounts as Partial<Record<CleanerKind, unknown>> | undefined,
+        density
+      ),
       airPumpStyle: p.airPumpStyle === 'house' ? 'house' : 'shell',
       seasonMode:
         p.seasonMode === 'spring' ||
@@ -79,7 +150,11 @@ export function loadSettings(): AquariumSettings {
           : DEFAULT_SETTINGS.volumeTap,
     };
   } catch {
-    return { ...DEFAULT_SETTINGS };
+    return {
+      ...DEFAULT_SETTINGS,
+      fishCounts: { ...DEFAULT_FISH_COUNTS },
+      cleanerCounts: { ...DEFAULT_CLEANER_COUNTS },
+    };
   }
 }
 
@@ -88,6 +163,8 @@ export function saveSettings(settings: AquariumSettings): void {
     const persisted = {
       artStyle: settings.artStyle,
       density: settings.density,
+      fishCounts: settings.fishCounts,
+      cleanerCounts: settings.cleanerCounts,
       airPumpStyle: settings.airPumpStyle,
       seasonMode: settings.seasonMode,
       lightingMode: settings.lightingMode,

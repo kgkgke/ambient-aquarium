@@ -10,6 +10,7 @@ import { getSubstrateY } from './layoutSystem';
 import type { FluidSystem } from './fluidSystem';
 import type { FoodSystem } from './foodSystem';
 import type {
+  FishCounts,
   FishDensity,
   FishEntity,
   FishPersonality,
@@ -45,7 +46,7 @@ const SPECIES_SPECS: Record<FishSpecies, SpeciesSpec> = {
     minSpeed: 34,
     maxSpeed: 105,
     turnSpeed: 3.4,
-    depthMin: 0.30,
+    depthMin: 0.3,
     depthMax: 0.72,
     curiousChance: 0.28,
     schoolRadius: 125,
@@ -105,12 +106,78 @@ const SPECIES_SPECS: Record<FishSpecies, SpeciesSpec> = {
     cohesionWeight: 0.0,
     separationWeight: 2.4,
   },
+  hastatus: {
+    segmentCount: 5,
+    length: 25,
+    bodyHeight: 9,
+    baseSpeed: 40,
+    minSpeed: 18,
+    maxSpeed: 82,
+    turnSpeed: 3.3,
+    depthMin: 0.44,
+    depthMax: 0.85,
+    curiousChance: 0.68,
+    schoolRadius: 120,
+    separationRadius: 26,
+    alignWeight: 1.55,
+    cohesionWeight: 1.25,
+    separationWeight: 1.85,
+  },
+  glowTetra: {
+    segmentCount: 5,
+    length: 34,
+    bodyHeight: 16,
+    baseSpeed: 44,
+    minSpeed: 24,
+    maxSpeed: 86,
+    turnSpeed: 3.1,
+    depthMin: 0.22,
+    depthMax: 0.68,
+    curiousChance: 0.62,
+    schoolRadius: 120,
+    separationRadius: 34,
+    alignWeight: 1.05,
+    cohesionWeight: 0.85,
+    separationWeight: 1.7,
+  },
 };
 
-const DENSITY_TARGETS: Record<FishDensity, Record<FishSpecies, number>> = {
-  low: { neonTetra: 12, guppy: 6, angelfish: 6, betta: 3 },
-  normal: { neonTetra: 21, guppy: 12, angelfish: 9, betta: 6 },
-  high: { neonTetra: 36, guppy: 18, angelfish: 15, betta: 6 },
+export const DEFAULT_FISH_COUNTS: FishCounts = {
+  neonTetra: 21,
+  guppy: 12,
+  angelfish: 9,
+  betta: 6,
+  hastatus: 12,
+  glowTetra: 9,
+};
+
+export const FISH_MAX_COUNTS: FishCounts = {
+  neonTetra: 63,
+  guppy: 36,
+  angelfish: 27,
+  betta: 18,
+  hastatus: 36,
+  glowTetra: 27,
+};
+
+export const DENSITY_FISH_PRESETS: Record<FishDensity, FishCounts> = {
+  low: {
+    neonTetra: 12,
+    guppy: 6,
+    angelfish: 6,
+    betta: 3,
+    hastatus: 6,
+    glowTetra: 5,
+  },
+  normal: { ...DEFAULT_FISH_COUNTS },
+  high: {
+    neonTetra: 36,
+    guppy: 18,
+    angelfish: 15,
+    betta: 6,
+    hastatus: 20,
+    glowTetra: 15,
+  },
 };
 
 const GUPPY_PALETTES = [
@@ -129,41 +196,73 @@ const BETTA_PALETTES = [
   { primary: '#c85a62', secondary: '#4e1f2d', fin: '#e87e7a' },
 ];
 
+const GLOW_TETRA_PALETTES = [
+  { primary: '#ff5eb8', secondary: '#ffd1ec', fin: '#ff96d3' },
+  { primary: '#4df57a', secondary: '#d8ffe3', fin: '#8cffaa' },
+  { primary: '#ff8a33', secondary: '#ffe2c2', fin: '#ffb070' },
+  { primary: '#32d9ff', secondary: '#d4f8ff', fin: '#7eeaff' },
+  { primary: '#b56bff', secondary: '#ecd4ff', fin: '#d19eff' },
+];
+
+const SPATIAL_CELL_SIZE = 155;
+
 /**
- * 관상어 4종의 척추 세그먼트 물리, 군영(Boids), 성격별 반응 및 먹이 탐색을 담당한다.
+ * 관상어 6종의 척추 세그먼트 물리, 공간 격자 기반 군영(Boids), 성격별 반응 및 먹이 탐색을 담당한다.
  */
 export class FishSystem {
   public readonly fishes: FishEntity[] = [];
 
   private nextId = 1;
+  private glowColorCursor = 0;
+  private readonly spatialCells: FishEntity[][] = [];
   private readonly rng = createSeededRng(73319);
 
-  public init(bounds: WorldBounds, density: FishDensity): void {
+  public init(
+    bounds: WorldBounds,
+    countsOrDensity: FishCounts | FishDensity = DEFAULT_FISH_COUNTS
+  ): void {
     this.fishes.length = 0;
-    const targets = DENSITY_TARGETS[density];
+    this.glowColorCursor = 0;
+    const targets =
+      typeof countsOrDensity === 'string'
+        ? DENSITY_FISH_PRESETS[countsOrDensity]
+        : countsOrDensity;
 
-    (Object.keys(targets) as FishSpecies[]).forEach((species) => {
-      for (let i = 0; i < targets[species]; i++) {
+    (Object.keys(DEFAULT_FISH_COUNTS) as FishSpecies[]).forEach((species) => {
+      const count = clamp(
+        Math.round(targets[species] ?? 0),
+        0,
+        FISH_MAX_COUNTS[species]
+      );
+      for (let i = 0; i < count; i++) {
         this.fishes.push(this.createFish(species, bounds, false));
       }
     });
   }
 
   /**
-   * 물고기 밀도 변경 시 기존 물고기를 리셋하지 않고 자연스럽게 추가/퇴장시킨다.
+   * 물고기 밀도 프리셋 변경 시 기존 물고기를 리셋하지 않고 자연스럽게 추가/퇴장시킨다.
    */
   public applyDensity(density: FishDensity, bounds: WorldBounds): void {
-    const targets = DENSITY_TARGETS[density];
+    this.applyCounts(DENSITY_FISH_PRESETS[density], bounds);
+  }
 
-    (Object.keys(targets) as FishSpecies[]).forEach((species) => {
-      const targetCount = targets[species];
+  /**
+   * 어종별 목표 개체 수 변경 시 기존 물고기를 유지한 채 가장자리에서 자연스럽게 추가/퇴장시킨다.
+   */
+  public applyCounts(counts: FishCounts, bounds: WorldBounds): void {
+    (Object.keys(DEFAULT_FISH_COUNTS) as FishSpecies[]).forEach((species) => {
+      const targetCount = clamp(
+        Math.round(counts[species] ?? 0),
+        0,
+        FISH_MAX_COUNTS[species]
+      );
       const sameSpecies = this.fishes.filter((f) => f.species === species);
       const active = sameSpecies.filter((f) => !f.leaving);
       const leaving = sameSpecies.filter((f) => f.leaving);
 
       if (active.length < targetCount) {
         let needed = targetCount - active.length;
-        // 퇴장 중이던 개체가 있으면 먼저 복귀시킨다
         while (needed > 0 && leaving.length > 0) {
           const revived = leaving.pop()!;
           revived.leaving = false;
@@ -174,19 +273,23 @@ export class FishSystem {
         }
       } else if (active.length > targetCount) {
         const excess = active.length - targetCount;
-        // 가장 나중에 합류한 물고기부터 가장자리로 자연스럽게 퇴장
         for (let i = 0; i < excess; i++) {
           const fish = active[active.length - 1 - i];
           fish.leaving = true;
           fish.reactionMode = 'none';
-          fish.leaveTargetX = fish.x < bounds.width * 0.5 ? -50 : bounds.width + 50;
+          fish.leaveTargetX =
+            fish.x < bounds.width * 0.5 ? -50 : bounds.width + 50;
         }
       }
     });
   }
 
   public reactToGlassTap(x: number, y: number, bounds: WorldBounds): void {
-    const reactionRadius = clamp(Math.min(bounds.width, bounds.height) * 0.42, 210, 340);
+    const reactionRadius = clamp(
+      Math.min(bounds.width, bounds.height) * 0.42,
+      210,
+      340
+    );
 
     for (const fish of this.fishes) {
       if (fish.leaving) continue;
@@ -196,7 +299,11 @@ export class FishSystem {
       if (fish.personality === 'curious') {
         fish.reactionMode = 'curiousApproach';
         fish.reactionTimer = 3.2 + this.rng() * 1.4;
-        fish.reactionTargetX = clamp(x + (this.rng() - 0.5) * 44, 34, bounds.width - 34);
+        fish.reactionTargetX = clamp(
+          x + (this.rng() - 0.5) * 44,
+          34,
+          bounds.width - 34
+        );
         fish.reactionTargetY = clamp(
           y + (this.rng() - 0.5) * 36,
           bounds.waterSurfaceY + 28,
@@ -219,7 +326,35 @@ export class FishSystem {
     food: FoodSystem
   ): void {
     const waterTop = bounds.waterSurfaceY + 20;
-    const waterHeight = Math.max(120, bounds.substrateBaseY - bounds.waterSurfaceY);
+    const waterHeight = Math.max(
+      120,
+      bounds.substrateBaseY - bounds.waterSurfaceY
+    );
+
+    // O(N) Boids 이웃 탐색용 균일 공간 격자 갱신
+    const gridCols = Math.max(1, Math.ceil(bounds.width / SPATIAL_CELL_SIZE));
+    const gridRows = Math.max(1, Math.ceil(bounds.height / SPATIAL_CELL_SIZE));
+    const totalCells = gridCols * gridRows;
+    while (this.spatialCells.length < totalCells) {
+      this.spatialCells.push([]);
+    }
+    for (let i = 0; i < totalCells; i++) {
+      this.spatialCells[i].length = 0;
+    }
+    for (const fish of this.fishes) {
+      if (fish.leaving) continue;
+      const cx = clamp(
+        Math.floor(fish.x / SPATIAL_CELL_SIZE),
+        0,
+        gridCols - 1
+      );
+      const cy = clamp(
+        Math.floor(fish.y / SPATIAL_CELL_SIZE),
+        0,
+        gridRows - 1
+      );
+      this.spatialCells[cy * gridCols + cx].push(fish);
+    }
 
     for (let idx = this.fishes.length - 1; idx >= 0; idx--) {
       const fish = this.fishes[idx];
@@ -228,7 +363,11 @@ export class FishSystem {
       // 퇴장 및 등장 투명도 보간
       if (fish.leaving) {
         fish.opacity = Math.max(0, fish.opacity - dt * 0.45);
-        if (fish.opacity <= 0.01 || fish.x < -36 || fish.x > bounds.width + 36) {
+        if (
+          fish.opacity <= 0.01 ||
+          fish.x < -36 ||
+          fish.x > bounds.width + 36
+        ) {
           this.fishes.splice(idx, 1);
           continue;
         }
@@ -236,16 +375,20 @@ export class FishSystem {
         fish.opacity = Math.min(1, fish.opacity + dt * 0.75);
       }
 
-      // 기본 유영 조향 벡터 계산
       let steerX = 0;
       let steerY = 0;
-      let targetSpeed = fish.baseSpeed * (0.9 + 0.16 * Math.sin(time * 0.8 + fish.id * 1.7));
+      let targetSpeed =
+        fish.baseSpeed * (0.9 + 0.16 * Math.sin(time * 0.8 + fish.id * 1.7));
 
       // 1. 자유 배회(wander) 조향
       fish.wanderTimer -= dt;
       if (fish.wanderTimer <= 0) {
         fish.wanderTimer = 1.4 + this.rng() * 2.4;
-        fish.wanderAngle = clamp(fish.wanderAngle + (this.rng() - 0.5) * 1.2, -0.75, 0.75);
+        fish.wanderAngle = clamp(
+          fish.wanderAngle + (this.rng() - 0.5) * 1.2,
+          -0.75,
+          0.75
+        );
       }
       const wanderHeading = fish.heading + fish.wanderAngle * 0.45;
       steerX += Math.cos(wanderHeading) * 28;
@@ -253,14 +396,17 @@ export class FishSystem {
 
       // 2. 선호 수심 유지
       const minPrefY = waterTop + waterHeight * fish.preferredDepthMin;
-      const maxPrefY = Math.min(getSubstrateY(fish.x, bounds) - 24, waterTop + waterHeight * fish.preferredDepthMax);
+      const maxPrefY = Math.min(
+        getSubstrateY(fish.x, bounds) - 24,
+        waterTop + waterHeight * fish.preferredDepthMax
+      );
       if (fish.y < minPrefY) {
         steerY += (minPrefY - fish.y) * 0.75;
       } else if (fish.y > maxPrefY) {
         steerY -= (fish.y - maxPrefY) * 0.75;
       }
 
-      // 3. 종별 군영(Boids) 또는 영역 분리
+      // 3. 공간 격자 기반 종별 군영(Boids) 또는 영역 분리
       let sepX = 0;
       let sepY = 0;
       let alignX = 0;
@@ -271,30 +417,52 @@ export class FishSystem {
       const maxCheckRadius = Math.max(spec.schoolRadius, spec.separationRadius);
       const maxCheckRadiusSq = maxCheckRadius * maxCheckRadius;
 
-      for (const other of this.fishes) {
-        if (other.id === fish.id || other.leaving) continue;
-        const dx = other.x - fish.x;
-        const dy = other.y - fish.y;
-        const dSq = dx * dx + dy * dy;
-        if (dSq <= 0.0001 || dSq > maxCheckRadiusSq) continue;
-        const d = Math.sqrt(dSq);
+      const fcx = clamp(
+        Math.floor(fish.x / SPATIAL_CELL_SIZE),
+        0,
+        gridCols - 1
+      );
+      const fcy = clamp(
+        Math.floor(fish.y / SPATIAL_CELL_SIZE),
+        0,
+        gridRows - 1
+      );
+      const minRow = Math.max(0, fcy - 1);
+      const maxRow = Math.min(gridRows - 1, fcy + 1);
+      const minCol = Math.max(0, fcx - 1);
+      const maxCol = Math.min(gridCols - 1, fcx + 1);
 
-        const sameKind = other.species === fish.species;
-        const minGap = sameKind
-          ? spec.separationRadius
-          : Math.min(spec.separationRadius * 0.78, 48);
-        if (d < minGap) {
-          const push = (minGap - d) / minGap;
-          sepX -= (dx / d) * push * 85;
-          sepY -= (dy / d) * push * 65;
-        }
+      for (let r = minRow; r <= maxRow; r++) {
+        const rowOffset = r * gridCols;
+        for (let c = minCol; c <= maxCol; c++) {
+          const cell = this.spatialCells[rowOffset + c];
+          for (let j = 0; j < cell.length; j++) {
+            const other = cell[j];
+            if (other.id === fish.id) continue;
+            const dx = other.x - fish.x;
+            const dy = other.y - fish.y;
+            const dSq = dx * dx + dy * dy;
+            if (dSq <= 0.0001 || dSq > maxCheckRadiusSq) continue;
+            const d = Math.sqrt(dSq);
 
-        if (sameKind && spec.schoolRadius > 0 && d < spec.schoolRadius) {
-          alignX += Math.cos(other.heading);
-          alignY += Math.sin(other.heading);
-          cohX += other.x;
-          cohY += other.y;
-          neighborCount++;
+            const sameKind = other.species === fish.species;
+            const minGap = sameKind
+              ? spec.separationRadius
+              : Math.min(spec.separationRadius * 0.78, 48);
+            if (d < minGap) {
+              const push = (minGap - d) / minGap;
+              sepX -= (dx / d) * push * 85;
+              sepY -= (dy / d) * push * 65;
+            }
+
+            if (sameKind && spec.schoolRadius > 0 && d < spec.schoolRadius) {
+              alignX += Math.cos(other.heading);
+              alignY += Math.sin(other.heading);
+              cohX += other.x;
+              cohY += other.y;
+              neighborCount++;
+            }
+          }
         }
       }
 
@@ -332,11 +500,16 @@ export class FishSystem {
         const d = Math.max(1, Math.hypot(awayX, awayY));
         steerX += (awayX / d) * 240;
         steerY += (awayY / d) * 165;
-        targetSpeed = spec.maxSpeed * (0.75 + 0.25 * clamp(fish.reactionTimer / 1.8, 0, 1));
+        targetSpeed =
+          spec.maxSpeed *
+          (0.75 + 0.25 * clamp(fish.reactionTimer / 1.8, 0, 1));
         if (fish.reactionTimer <= 0) {
           fish.reactionMode = 'none';
         }
-      } else if (fish.reactionMode === 'curiousApproach' || fish.reactionMode === 'curiousLinger') {
+      } else if (
+        fish.reactionMode === 'curiousApproach' ||
+        fish.reactionMode === 'curiousLinger'
+      ) {
         fish.reactionTimer -= dt;
         const dx = fish.reactionTargetX - fish.x;
         const dy = fish.reactionTargetY - fish.y;
@@ -351,7 +524,6 @@ export class FishSystem {
             fish.reactionTimer = Math.min(fish.reactionTimer, 2.4);
           }
         } else {
-          // 두드린 위치 주변을 호기심 있게 천천히 맴돔
           const orbitAngle = Math.atan2(dy, dx) + 1.15;
           steerX += Math.cos(orbitAngle) * 58 + dx * 0.55;
           steerY += Math.sin(orbitAngle) * 44 + dy * 0.55;
@@ -362,7 +534,6 @@ export class FishSystem {
           fish.reactionMode = 'none';
         }
       } else {
-        // 먹이 탐색 (알갱이 또는 벽면 태블릿)
         const foodTarget = this.findNearestFoodTarget(fish, food);
         if (foodTarget) {
           const dx = foodTarget.x - fish.x;
@@ -372,12 +543,15 @@ export class FishSystem {
           if (foodTarget.kind === 'pellet') {
             steerX += dx * 2.6;
             steerY += dy * 2.6;
-            targetSpeed = clamp(fish.baseSpeed * 1.45, spec.minSpeed, spec.maxSpeed * 0.92);
+            targetSpeed = clamp(
+              fish.baseSpeed * 1.45,
+              spec.minSpeed,
+              spec.maxSpeed * 0.92
+            );
             if (d < fish.length * 0.34 + 6) {
               food.removePelletById(foodTarget.id);
             }
           } else {
-            // 태블릿 먹이 주변을 좌우로 나뉘어 자연스럽게 맴돌며 번갈아 갉아먹도록 처리
             const stopDist = 26 + fish.length * 0.42;
             const orbitDir = fish.id % 2 === 0 ? 1 : -1;
             if (d > stopDist) {
@@ -395,7 +569,7 @@ export class FishSystem {
         }
       }
 
-      // 5. 수조 유리벽 및 수면/바닥 부드러운 회피 (퇴장 중일 때는 좌우 경계 무시)
+      // 5. 수조 유리벽 및 수면/바닥 부드러운 회피
       const marginX = clamp(bounds.width * 0.075, 36, 76);
       const localBottom = getSubstrateY(fish.x, bounds) - 24;
       if (!fish.leaving) {
@@ -419,10 +593,17 @@ export class FishSystem {
       fish.turnRate = appliedTurn / Math.max(dt, 0.001);
       fish.heading = normalizeAngle(fish.heading + appliedTurn);
 
-      // 급선회 시 자연스러운 감속
       const turnPenalty = 1 - clamp(Math.abs(diff) / Math.PI, 0, 0.45);
-      const smoothedTargetSpeed = clamp(targetSpeed * turnPenalty, spec.minSpeed, spec.maxSpeed);
-      fish.speed = lerp(fish.speed, smoothedTargetSpeed, clamp(dt * 2.8, 0, 1));
+      const smoothedTargetSpeed = clamp(
+        targetSpeed * turnPenalty,
+        spec.minSpeed,
+        spec.maxSpeed
+      );
+      fish.speed = lerp(
+        fish.speed,
+        smoothedTargetSpeed,
+        clamp(dt * 2.8, 0, 1)
+      );
 
       const current = fluid.getCurrentAt(fish.x, fish.y, time, bounds);
       fish.vx = Math.cos(fish.heading) * fish.speed + current.vx * 0.18;
@@ -434,8 +615,13 @@ export class FishSystem {
       if (!fish.leaving) {
         fish.x = clamp(fish.x, 12, Math.max(20, bounds.width - 12));
       }
-      const clampedBottom = getSubstrateY(clamp(fish.x, 0, bounds.width), bounds) - 18;
-      fish.y = clamp(fish.y, bounds.waterSurfaceY + 14, Math.max(bounds.waterSurfaceY + 24, clampedBottom));
+      const clampedBottom =
+        getSubstrateY(clamp(fish.x, 0, bounds.width), bounds) - 18;
+      fish.y = clamp(
+        fish.y,
+        bounds.waterSurfaceY + 14,
+        Math.max(bounds.waterSurfaceY + 24, clampedBottom)
+      );
 
       // 7. 척추 체인 추적 및 유영 파동 업데이트
       this.updateSpine(fish, dt);
@@ -449,7 +635,11 @@ export class FishSystem {
       const oldY = fish.y;
       const newX = clamp(fish.x, 16, Math.max(24, bounds.width - 16));
       const bottom = getSubstrateY(newX, bounds) - 20;
-      const newY = clamp(fish.y, bounds.waterSurfaceY + 16, Math.max(bounds.waterSurfaceY + 26, bottom));
+      const newY = clamp(
+        fish.y,
+        bounds.waterSurfaceY + 16,
+        Math.max(bounds.waterSurfaceY + 26, bottom)
+      );
 
       const dx = newX - oldX;
       const dy = newY - oldY;
@@ -479,7 +669,11 @@ export class FishSystem {
           ? 0.12
           : fish.species === 'guppy'
             ? 0.11
-            : 0.095;
+            : fish.species === 'hastatus'
+              ? 0.09
+              : fish.species === 'glowTetra'
+                ? 0.085
+                : 0.095;
 
     for (let i = 1; i < fish.segments.length; i++) {
       const prev = fish.segments[i - 1];
@@ -489,7 +683,6 @@ export class FishSystem {
       const dy = seg.y - prev.y;
       let linkAngle = Math.atan2(dy, dx);
 
-      // 꼬리 쪽으로 갈수록 커지는 유영 파동
       const tailFactor = i / (fish.segments.length - 1);
       const wave =
         Math.sin(fish.swimPhase - i * 0.72) *
@@ -499,7 +692,9 @@ export class FishSystem {
 
       const targetBackAngle = normalizeAngle(prev.angle + Math.PI + wave);
       const diff = angleDiff(linkAngle, targetBackAngle);
-      linkAngle = normalizeAngle(linkAngle + diff * clamp(dt * 18, 0.25, 0.85));
+      linkAngle = normalizeAngle(
+        linkAngle + diff * clamp(dt * 18, 0.25, 0.85)
+      );
 
       seg.x = prev.x + Math.cos(linkAngle) * fish.segmentSpacing;
       seg.y = prev.y + Math.sin(linkAngle) * fish.segmentSpacing;
@@ -512,10 +707,14 @@ export class FishSystem {
     food: FoodSystem
   ): { kind: 'pellet' | 'wafer'; id: number; x: number; y: number } | null {
     let bestDist = 330;
-    let target: { kind: 'pellet' | 'wafer'; id: number; x: number; y: number } | null = null;
+    let target: {
+      kind: 'pellet' | 'wafer';
+      id: number;
+      x: number;
+      y: number;
+    } | null = null;
 
     for (const p of food.pellets) {
-      // 떠 있거나 가라앉는 중인 알갱이를 우선 선호
       const d = distance(fish.x, fish.y, p.x, p.y) + (p.settled ? 65 : 0);
       if (d < bestDist) {
         bestDist = d;
@@ -550,9 +749,15 @@ export class FishSystem {
       : (0.14 + this.rng() * 0.72) * bounds.width;
 
     const waterTop = bounds.waterSurfaceY + 22;
-    const waterDepth = Math.max(100, bounds.substrateBaseY - bounds.waterSurfaceY);
+    const waterDepth = Math.max(
+      100,
+      bounds.substrateBaseY - bounds.waterSurfaceY
+    );
     const minY = waterTop + waterDepth * spec.depthMin;
-    const maxY = Math.min(getSubstrateY(x, bounds) - 24, waterTop + waterDepth * spec.depthMax);
+    const maxY = Math.min(
+      getSubstrateY(x, bounds) - 24,
+      waterTop + waterDepth * spec.depthMax
+    );
     const y = lerp(minY, Math.max(minY + 12, maxY), this.rng());
 
     const heading = spawnAtEdge
@@ -573,7 +778,7 @@ export class FishSystem {
       });
     }
 
-    const variant = Math.floor(this.rng() * 3);
+    let variant = Math.floor(this.rng() * 3);
     let primaryColor = '#2e9ee6';
     let secondaryColor = '#e63a35';
     let finColor = '#93d8f2';
@@ -590,6 +795,16 @@ export class FishSystem {
       finColor = p.fin;
     } else if (species === 'betta') {
       const p = BETTA_PALETTES[variant % BETTA_PALETTES.length];
+      primaryColor = p.primary;
+      secondaryColor = p.secondary;
+      finColor = p.fin;
+    } else if (species === 'hastatus') {
+      primaryColor = '#cfd8d2';
+      secondaryColor = '#182026';
+      finColor = '#dfe8e2';
+    } else if (species === 'glowTetra') {
+      variant = this.glowColorCursor++ % GLOW_TETRA_PALETTES.length;
+      const p = GLOW_TETRA_PALETTES[variant];
       primaryColor = p.primary;
       secondaryColor = p.secondary;
       finColor = p.fin;

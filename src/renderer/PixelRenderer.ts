@@ -634,6 +634,35 @@ export class PixelRenderer implements AquariumRenderer {
       pctx.fillRect(px(tail.x) - dir * 3, px(tail.y) - 2, 3, 5);
       pctx.fillStyle = '#09141b';
       pctx.fillRect(hx + dir * 2, hy - 1, 1, 1);
+    } else if (fish.species === 'hastatus') {
+      for (let i = 0; i < fish.segments.length; i++) {
+        const sx = px(fish.segments[i].x);
+        const sy = px(fish.segments[i].y);
+        pctx.fillStyle = i === fish.segments.length - 1 ? '#182026' : '#cfd8d2';
+        pctx.fillRect(sx - 1, sy - 1, 2, 2);
+      }
+      const tail = fish.segments[fish.segments.length - 1];
+      pctx.fillStyle = '#f8fcff';
+      pctx.fillRect(px(tail.x) - dir * 2, px(tail.y) - 1, 1, 1);
+      pctx.fillRect(px(tail.x) - dir * 2, px(tail.y) + 1, 1, 1);
+      pctx.fillStyle = '#09141b';
+      pctx.fillRect(hx + dir, hy - 1, 1, 1);
+    } else if (fish.species === 'glowTetra') {
+      const mid = fish.segments[Math.floor(fish.segments.length / 2)];
+      const mx = px(mid.x);
+      const my = px(mid.y);
+      pctx.fillStyle = fish.primaryColor;
+      pctx.fillRect(mx - 3, my - 3, 6, 6);
+      pctx.fillRect(mx - 4, my - 2, 8, 4);
+      pctx.fillStyle = fish.secondaryColor;
+      pctx.fillRect(mx - 1, my - 1, 2, 2);
+      pctx.fillStyle = fish.finColor;
+      pctx.fillRect(mx - 2, my + 3, 4, 2);
+      pctx.fillRect(mx - 1, my - 5, 2, 2);
+      const tail = fish.segments[fish.segments.length - 1];
+      pctx.fillRect(px(tail.x) - dir * 3, px(tail.y) - 2, 2, 4);
+      pctx.fillStyle = '#09141b';
+      pctx.fillRect(hx + dir, hy - 1, 1, 1);
     } else {
       // 베타: 긴 몸통과 하프문 부채 꼬리
       for (let i = 0; i < fish.segments.length; i++) {
@@ -675,20 +704,25 @@ export class PixelRenderer implements AquariumRenderer {
       pctx.fillStyle = '#151c1f';
       pctx.fillRect(cx + c.facing * 2, cy - 1, 1, 1);
     } else if (c.kind === 'pleco') {
-      pctx.fillStyle = '#473e34';
+      const isGolden = c.variant !== 2;
+      pctx.fillStyle = isGolden ? '#ebc355' : '#5e4b3a';
       pctx.fillRect(cx - 5, cy - 2, 10, 4);
-      pctx.fillStyle = '#9a8c6f';
+      pctx.fillStyle = isGolden ? '#fff2b2' : '#d8bd84';
       pctx.fillRect(cx - 2, cy - 1, 1, 1);
       pctx.fillRect(cx + 2, cy, 1, 1);
+      pctx.fillStyle = isGolden ? '#f7dc78' : '#7a6450';
+      pctx.fillRect(cx + 5, cy - 1, 1, 2);
     } else if (c.kind === 'snail') {
       pctx.fillStyle = '#dfd1ad';
       pctx.fillRect(cx - 2, cy + 1, 4, 1);
       pctx.fillStyle = '#c58c42';
       pctx.fillRect(cx - 2, cy - 2, 3, 3);
     } else {
-      pctx.fillStyle = c.variant === 0 ? '#df5d4a' : '#e69452';
+      pctx.fillStyle =
+        c.variant === 0 ? '#e8463a' : c.variant === 1 ? '#f0c62c' : '#2e8ae8';
       pctx.fillRect(cx - 2, cy - 1, 4, 2);
-      pctx.fillStyle = '#f5cab8';
+      pctx.fillStyle =
+        c.variant === 0 ? '#f5cab8' : c.variant === 1 ? '#fff0a6' : '#a8dbff';
       pctx.fillRect(cx + c.facing * 2, cy - 2, 2, 1);
     }
   }

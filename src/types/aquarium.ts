@@ -1,6 +1,12 @@
 // 아쿠아리움 엔진, 렌더러, 사운드 및 UI에서 공용으로 사용하는 핵심 타입 정의
 
-export type FishSpecies = 'neonTetra' | 'guppy' | 'angelfish' | 'betta';
+export type FishSpecies =
+  | 'neonTetra'
+  | 'guppy'
+  | 'angelfish'
+  | 'betta'
+  | 'hastatus'
+  | 'glowTetra';
 
 export type FishPersonality = 'curious' | 'shy';
 
@@ -357,9 +363,15 @@ export interface LightingVisuals {
   luminanceDimAlpha: number;
 }
 
+export type FishCounts = Record<FishSpecies, number>;
+
+export type CleanerCounts = Record<CleanerKind, number>;
+
 export interface AquariumSettings {
   artStyle: ArtStyle;
   density: FishDensity;
+  fishCounts: FishCounts;
+  cleanerCounts: CleanerCounts;
   airPumpStyle: AirPumpStyle;
   seasonMode: SeasonMode;
   lightingMode: LightingMode;

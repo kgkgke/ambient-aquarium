@@ -1,7 +1,13 @@
 import { AirPumpSystem } from './airPumpSystem';
 import { AmbienceSystem } from './ambienceSystem';
-import { CleanerSystem } from './cleanerSystem';
-import { FishSystem } from './fishSystem';
+import {
+  CleanerSystem,
+  DENSITY_CLEANER_PRESETS,
+} from './cleanerSystem';
+import {
+  DENSITY_FISH_PRESETS,
+  FishSystem,
+} from './fishSystem';
 import { FluidSystem } from './fluidSystem';
 import { FoodSystem } from './foodSystem';
 import { FountainSystem } from './fountainSystem';
@@ -16,9 +22,11 @@ import { WeatherSystem } from './weatherSystem';
 import type {
   AirPumpStyle,
   AquariumSettings,
+  CleanerCounts,
   DecorPiece,
   EffectiveWeather,
   EngineMetrics,
+  FishCounts,
   FishDensity,
   LightingMode,
   PixelShiftOffset,
@@ -64,9 +72,18 @@ export class AquariumEngine {
     this.weather.setMode(initialSettings.weatherMode ?? 'auto');
     this.weather.setPreviewMode(initialSettings.weatherPreview ?? 'none');
 
+    const density = initialSettings.density ?? 'normal';
     this.plants.init(this.bounds);
-    this.fish.init(this.bounds, initialSettings.density ?? 'normal');
-    this.cleaners.init(this.bounds, this.plants.rootedPlants, this.decor);
+    this.fish.init(
+      this.bounds,
+      initialSettings.fishCounts ?? DENSITY_FISH_PRESETS[density]
+    );
+    this.cleaners.init(
+      this.bounds,
+      this.plants.rootedPlants,
+      this.decor,
+      initialSettings.cleanerCounts ?? DENSITY_CLEANER_PRESETS[density]
+    );
     this.airPump.init(this.bounds, initialSettings.airPumpStyle ?? 'shell');
     this.fountain.init(this.bounds);
   }
@@ -123,6 +140,25 @@ export class AquariumEngine {
 
   public setDensity(density: FishDensity): void {
     this.fish.applyDensity(density, this.bounds);
+    this.cleaners.applyCounts(
+      DENSITY_CLEANER_PRESETS[density],
+      this.bounds,
+      this.plants.rootedPlants,
+      this.decor
+    );
+  }
+
+  public setFishCounts(counts: FishCounts): void {
+    this.fish.applyCounts(counts, this.bounds);
+  }
+
+  public setCleanerCounts(counts: CleanerCounts): void {
+    this.cleaners.applyCounts(
+      counts,
+      this.bounds,
+      this.plants.rootedPlants,
+      this.decor
+    );
   }
 
   public setAirPumpStyle(style: AirPumpStyle): void {
