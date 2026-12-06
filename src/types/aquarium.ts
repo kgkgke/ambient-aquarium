@@ -14,6 +14,20 @@ export type CleanerKind = 'corydoras' | 'pleco' | 'snail' | 'shrimp';
 
 export type PlantKind = 'vallisneria' | 'sword' | 'rotala' | 'javaFern';
 
+export type ArtStyle = 'realistic' | 'pixel';
+
+export type AirPumpStyle = 'shell' | 'house';
+
+export type SeasonMode = 'auto' | 'spring' | 'summer' | 'autumn' | 'winter';
+
+export type ResolvedSeason = 'spring' | 'summer' | 'autumn' | 'winter';
+
+export type LightingMode = 'auto' | 'morning' | 'day' | 'sunset' | 'night';
+
+export type ResolvedLighting = 'morning' | 'day' | 'sunset' | 'night';
+
+export type WeatherMode = 'clear' | 'rain' | 'snow';
+
 export interface WorldBounds {
   width: number;
   height: number;
@@ -188,8 +202,130 @@ export interface DecorPiece {
   variant: number;
 }
 
+export interface AirPumpState {
+  style: AirPumpStyle;
+  u: number;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  /** 조개 열림 정도 (0: 닫힘 ~ 1: 완전히 열림) */
+  openAmount: number;
+  cycleTime: number;
+  bubbleTimer: number;
+}
+
+export interface FountainDroplet {
+  id: number;
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  radius: number;
+  isSplash: boolean;
+  alpha: number;
+}
+
+export interface FountainState {
+  u: number;
+  x: number;
+  nozzleY: number;
+  splashX: number;
+  droplets: FountainDroplet[];
+}
+
+export interface RainDrop {
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  length: number;
+  alpha: number;
+}
+
+export interface RainTrail {
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  radius: number;
+  alpha: number;
+  age: number;
+  maxAge: number;
+}
+
+export interface Snowflake {
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  radius: number;
+  variant: number;
+  phase: number;
+  resting: boolean;
+  restTimer: number;
+  alpha: number;
+  scale: number;
+}
+
+export interface SeasonPalette {
+  id: ResolvedSeason;
+  waterTop: string;
+  waterMid: string;
+  waterDeep: string;
+  waterBottom: string;
+  topGlowRgb: [number, number, number];
+  rayRgb: [number, number, number];
+  causticsRgb: [number, number, number];
+  sandTop: string;
+  sandMid: string;
+  sandDeep: string;
+  sandBottom: string;
+  sandBack: string;
+  sandRim: string;
+  vallisDark: string;
+  vallisLight: string;
+  swordDark: string;
+  swordLight: string;
+  fernDark: string;
+  fernLight: string;
+  rotalaStem: string;
+  rotalaLeaf: string;
+  floatingLight: string;
+  floatingDark: string;
+  floatingRoot: string;
+  blossomAccent: string | null;
+  /** 픽셀화 모드 제한 팔레트 */
+  pixelPalette: {
+    waterBands: [string, string, string, string];
+    sandBands: [string, string, string];
+    plantColors: [string, string, string];
+    floatingColors: [string, string];
+    blossom: string | null;
+  };
+}
+
+export interface LightingVisuals {
+  airTopRgb: [number, number, number];
+  airBotRgb: [number, number, number];
+  tintRgb: [number, number, number];
+  tintAlpha: number;
+  rayAlpha: number;
+  causticsAlpha: number;
+  moonAlpha: number;
+  nightFactor: number;
+  creatureVeilAlpha: number;
+  houseGlowAlpha: number;
+  luminanceDimAlpha: number;
+}
+
 export interface AquariumSettings {
+  artStyle: ArtStyle;
   density: FishDensity;
+  airPumpStyle: AirPumpStyle;
+  seasonMode: SeasonMode;
+  lightingMode: LightingMode;
+  weatherMode: WeatherMode;
   feedingMode: boolean;
   foodType: FoodType;
   fpsMode: FpsMode;
@@ -198,6 +334,7 @@ export interface AquariumSettings {
 export interface EngineMetrics {
   fps: number;
   targetFps: FpsMode;
+  artStyle: ArtStyle;
   width: number;
   height: number;
   waterSurfaceY: number;
@@ -207,8 +344,14 @@ export interface EngineMetrics {
   pelletCount: number;
   waferCount: number;
   rippleCount: number;
+  bubbleCount: number;
+  fountainDropCount: number;
+  weatherParticleCount: number;
   rootedPlantCount: number;
   floatingPlantCount: number;
+  resolvedSeason: ResolvedSeason;
+  resolvedLighting: ResolvedLighting;
+  nightFactor: number;
   lastClampedDt: number;
   simTime: number;
 }

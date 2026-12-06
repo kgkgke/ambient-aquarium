@@ -1,23 +1,31 @@
+import { AirPumpSystem } from './airPumpSystem';
+import { AmbienceSystem } from './ambienceSystem';
 import { CleanerSystem } from './cleanerSystem';
 import { FishSystem } from './fishSystem';
 import { FluidSystem } from './fluidSystem';
 import { FoodSystem } from './foodSystem';
+import { FountainSystem } from './fountainSystem';
 import {
   computeWorldBounds,
   createInitialDecor,
   updateDecorLayout,
 } from './layoutSystem';
 import { PlantSystem } from './plantSystem';
+import { WeatherSystem } from './weatherSystem';
 import type {
+  AirPumpStyle,
   AquariumSettings,
   DecorPiece,
   EngineMetrics,
   FishDensity,
+  LightingMode,
+  SeasonMode,
+  WeatherMode,
   WorldBounds,
 } from '../types/aquarium';
 
 /**
- * 아쿠아리움의 모든 물리, 생물 AI, 먹이, 수초 및 유체 상태를 소유하는 핵심 시뮬레이션 엔진.
+ * 아쿠아리움의 모든 물리, 생물 AI, 먹이, 기포기, 분수, 계절·조명·날씨 상태를 소유하는 핵심 엔진.
  * 렌더러와 완전히 분리되어 아트 스타일 전환이나 리사이즈 시에도 상태가 보존된다.
  */
 export class AquariumEngine {
@@ -28,6 +36,10 @@ export class AquariumEngine {
   public readonly fish = new FishSystem();
   public readonly cleaners = new CleanerSystem();
   public readonly food = new FoodSystem();
+  public readonly airPump = new AirPumpSystem();
+  public readonly fountain = new FountainSystem();
+  public readonly ambience: AmbienceSystem;
+  public readonly weather = new WeatherSystem();
 
   public simTime = 0;
   public lastClampedDt = 0;
@@ -36,13 +48,21 @@ export class AquariumEngine {
     width: number,
     height: number,
     dpr: number,
-    initialDensity: FishDensity = 'normal'
+    initialSettings: Partial<AquariumSettings> = {}
   ) {
     this.bounds = computeWorldBounds(width, height, dpr);
     this.decor = createInitialDecor(this.bounds);
+    this.ambience = new AmbienceSystem(
+      initialSettings.seasonMode ?? 'auto',
+      initialSettings.lightingMode ?? 'auto'
+    );
+    this.weather.setMode(initialSettings.weatherMode ?? 'clear');
+
     this.plants.init(this.bounds);
-    this.fish.init(this.bounds, initialDensity);
+    this.fish.init(this.bounds, initialSettings.density ?? 'normal');
     this.cleaners.init(this.bounds, this.plants.rootedPlants);
+    this.airPump.init(this.bounds, initialSettings.airPumpStyle ?? 'shell');
+    this.fountain.init(this.bounds);
   }
 
   /**
@@ -53,9 +73,20 @@ export class AquariumEngine {
     this.lastClampedDt = dt;
     this.simTime += dt;
 
+    this.ambience.update(dt);
+    this.airPump.update(dt, this.fluid);
+    this.fountain.update(dt, this.bounds, this.fluid);
+    this.weather.update(dt, this.simTime, this.bounds, this.fluid, this.plants.rootedPlants);
     this.fluid.update(dt, this.simTime, this.bounds, this.decor);
     this.food.update(dt, this.simTime, this.bounds, this.fluid);
-    this.plants.update(dt, this.simTime, this.bounds, this.fluid, this.fish.fishes);
+    this.plants.update(
+      dt,
+      this.simTime,
+      this.bounds,
+      this.fluid,
+      this.fish.fishes,
+      this.fountain.state.splashX
+    );
     this.fish.update(dt, this.simTime, this.bounds, this.fluid, this.food);
     this.cleaners.update(
       dt,
@@ -73,8 +104,11 @@ export class AquariumEngine {
   public resize(width: number, height: number, dpr: number): void {
     this.bounds = computeWorldBounds(width, height, dpr);
     updateDecorLayout(this.decor, this.bounds);
+    this.airPump.syncLayout(this.bounds);
+    this.fountain.syncLayout(this.bounds);
     this.plants.syncLayout(this.bounds);
     this.fluid.clampToBounds(this.bounds);
+    this.weather.clampToBounds(this.bounds);
     this.food.clampToBounds(this.bounds);
     this.fish.clampToBounds(this.bounds);
     this.cleaners.clampToBounds(this.bounds);
@@ -82,6 +116,22 @@ export class AquariumEngine {
 
   public setDensity(density: FishDensity): void {
     this.fish.applyDensity(density, this.bounds);
+  }
+
+  public setAirPumpStyle(style: AirPumpStyle): void {
+    this.airPump.setStyle(style);
+  }
+
+  public setSeasonMode(mode: SeasonMode): void {
+    this.ambience.setSeasonMode(mode);
+  }
+
+  public setLightingMode(mode: LightingMode): void {
+    this.ambience.setLightingMode(mode);
+  }
+
+  public setWeatherMode(mode: WeatherMode): void {
+    this.weather.setMode(mode);
   }
 
   public handleGlassTap(x: number, y: number): void {
@@ -105,6 +155,7 @@ export class AquariumEngine {
     return {
       fps,
       targetFps: settings.fpsMode,
+      artStyle: settings.artStyle,
       width: this.bounds.width,
       height: this.bounds.height,
       waterSurfaceY: this.bounds.waterSurfaceY,
@@ -114,8 +165,14 @@ export class AquariumEngine {
       pelletCount: this.food.pellets.length,
       waferCount: this.food.wafers.length,
       rippleCount: this.fluid.ripples.length,
+      bubbleCount: this.fluid.bubbles.length,
+      fountainDropCount: this.fountain.state.droplets.length,
+      weatherParticleCount: this.weather.getParticleCount(),
       rootedPlantCount: this.plants.rootedPlants.length,
       floatingPlantCount: this.plants.floatingPlants.length,
+      resolvedSeason: this.ambience.resolvedSeason,
+      resolvedLighting: this.ambience.resolvedLighting,
+      nightFactor: Number(this.ambience.visuals.nightFactor.toFixed(2)),
       lastClampedDt: this.lastClampedDt,
       simTime: this.simTime,
     };

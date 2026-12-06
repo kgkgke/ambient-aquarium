@@ -167,15 +167,15 @@ export class FluidSystem {
 
   private updateBubbles(dt: number, bounds: WorldBounds, decor: DecorPiece[]): void {
     this.bubbleSpawnTimer -= dt;
-    if (this.bubbleSpawnTimer <= 0 && this.bubbles.length < 28) {
-      this.bubbleSpawnTimer = 0.55 + this.rng() * 1.15;
+    if (this.bubbleSpawnTimer <= 0 && this.bubbles.length < 14) {
+      this.bubbleSpawnTimer = 2.6 + this.rng() * 2.2;
       const anchors = decor.filter((d) => d.kind === 'driftwood');
       const anchor = anchors.length > 0 ? anchors[Math.floor(this.rng() * anchors.length)] : null;
       const x = anchor
-        ? clamp(anchor.x + (this.rng() - 0.5) * anchor.width * 0.65, 24, bounds.width - 24)
+        ? clamp(anchor.x + (this.rng() - 0.5) * anchor.width * 0.55, 24, bounds.width - 24)
         : (0.18 + this.rng() * 0.64) * bounds.width;
-      const y = getSubstrateY(x, bounds) - 8 - this.rng() * 20;
-      this.spawnBubble(x, y);
+      const y = getSubstrateY(x, bounds) - 8 - this.rng() * 18;
+      this.spawnBubble(x, y, 1.5 + this.rng() * 1.8);
     }
 
     for (let i = this.bubbles.length - 1; i >= 0; i--) {

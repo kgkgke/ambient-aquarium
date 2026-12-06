@@ -192,7 +192,7 @@ export function AquariumCanvas({
       <canvas
         ref={canvasRef}
         id="aquarium-canvas"
-        className="aquarium-canvas"
+        className={`aquarium-canvas ${settings.artStyle === 'pixel' ? 'is-pixel-art' : ''}`}
         onContextMenu={(e) => {
           e.preventDefault();
           onContextMenuPrevented?.();

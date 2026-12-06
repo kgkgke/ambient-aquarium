@@ -1,21 +1,27 @@
 import type { AquariumEngine } from '../engine/AquariumEngine';
+import { rgbString } from '../engine/ambienceSystem';
 import { clamp } from '../engine/math';
 import type { AquariumRenderer } from './AquariumRenderer';
 import { drawRealisticCleaner, drawRealisticFish } from './fishDrawRealistic';
 import { OffscreenCaches } from './OffscreenCaches';
-import type { DecorPiece, FloatingPlant, RootedPlant } from '../types/aquarium';
+import type {
+  DecorPiece,
+  FloatingPlant,
+  RootedPlant,
+  SeasonPalette,
+} from '../types/aquarium';
 
 /**
- * 1차 사실적 렌더러:
- * 오프스크린 캐시(배경, 빛줄기, 카우스틱스, 모래 바닥, 기포 스프라이트)를 재사용하며
- * shadowBlur / ctx.filter 없이 깊이감 있는 수중 풍경을 그린다.
+ * 사실적 모드 렌더러:
+ * 계절 팔레트, 시간대 조명/야간 무드등, 기포기(조개/집), 상단 분수, 비·눈 날씨를
+ * 오프스크린 캐시 재사용으로 부드럽게 그린다. (shadowBlur / ctx.filter 0건)
  */
 export class RealisticRenderer implements AquariumRenderer {
   public readonly id = 'realistic' as const;
   private readonly caches = new OffscreenCaches();
 
   public rebuildCaches(engine: AquariumEngine): void {
-    this.caches.ensureBuilt(engine.bounds);
+    this.caches.ensureBuilt(engine.bounds, engine.ambience.palette);
   }
 
   public dispose(): void {
@@ -28,7 +34,10 @@ export class RealisticRenderer implements AquariumRenderer {
     time: number
   ): void {
     const bounds = engine.bounds;
-    this.caches.ensureBuilt(bounds);
+    const palette = engine.ambience.palette;
+    const visuals = engine.ambience.visuals;
+
+    this.caches.ensureBuilt(bounds, palette);
 
     const w = bounds.width;
     const h = bounds.height;
@@ -36,32 +45,46 @@ export class RealisticRenderer implements AquariumRenderer {
     ctx.save();
     ctx.setTransform(bounds.dpr, 0, 0, bounds.dpr, 0, 0);
 
-    // 1. 캐시된 수중 & 공기층 배경
+    // 1. 캐시된 수중 배경
     ctx.drawImage(this.caches.backdropCanvas, 0, 0, w, h);
 
-    // 2. 은은하게 일렁이는 캐시된 빛줄기 (God rays)
-    const rayShiftX = Math.sin(time * 0.25) * 14;
-    ctx.save();
-    ctx.globalAlpha = 0.85 + Math.sin(time * 0.4) * 0.08;
-    ctx.drawImage(this.caches.godRaysCanvas, rayShiftX, 0, w, h);
-    ctx.restore();
+    // 2. 상단 공기층 (시간대 조명에 따라 부드럽게 색온도 변화)
+    this.drawAirGap(ctx, engine);
 
-    // 3. 타일링된 물빛 카우스틱스 (수면 아래 상~중층)
-    this.drawCaustics(ctx, engine, time);
+    // 3. 야간 무드등 달빛 기둥
+    if (visuals.moonAlpha > 0.02) {
+      this.drawMoonlight(ctx, engine);
+    }
 
-    // 4. 후경 바닥 수초
+    // 4. 은은하게 일렁이는 캐시된 빛줄기 (God rays)
+    const rayAlpha = visuals.rayAlpha * (0.94 + Math.sin(time * 0.4) * 0.06);
+    if (rayAlpha > 0.02) {
+      const rayShiftX = Math.sin(time * 0.25) * 14;
+      ctx.save();
+      ctx.globalAlpha = rayAlpha;
+      ctx.drawImage(this.caches.godRaysCanvas, rayShiftX, 0, w, h);
+      ctx.restore();
+    }
+
+    // 5. 타일링된 물빛 카우스틱스
+    this.drawCaustics(ctx, engine, time, visuals.causticsAlpha);
+
+    // 6. 수중 비 흔적 (물빛 아래로 부드럽게 퍼지는 빗물 잔상)
+    this.drawRainTrails(ctx, engine);
+
+    // 7. 후경 바닥 수초 (계절 팔레트 반영)
     for (const plant of engine.plants.rootedPlants) {
       if (plant.layer === 'back') {
-        this.drawRootedPlant(ctx, plant, engine);
+        this.drawRootedPlant(ctx, plant, engine, palette);
       }
     }
 
-    // 5. 유목 및 강돌 장식
+    // 8. 유목 및 강돌 장식
     for (const piece of engine.decor) {
       this.drawDecor(ctx, piece);
     }
 
-    // 6. 캐시된 모래/자갈 바닥 (수초 뿌리와 장식 하단을 자연스럽게 감쌈)
+    // 9. 캐시된 모래/자갈 바닥
     ctx.drawImage(
       this.caches.substrateCanvas,
       0,
@@ -70,60 +93,149 @@ export class RealisticRenderer implements AquariumRenderer {
       this.caches.substrateHeight
     );
 
-    // 7. 전경 바닥 수초
+    // 10. 기포기 장식 (미니어처 조개 / 미니어처 집)
+    this.drawAirPump(ctx, engine, time);
+
+    // 11. 전경 바닥 수초
     for (const plant of engine.plants.rootedPlants) {
       if (plant.layer === 'front') {
-        this.drawRootedPlant(ctx, plant, engine);
+        this.drawRootedPlant(ctx, plant, engine, palette);
       }
     }
 
-    // 8. 바닥/수초/장식 구역 청소 생물
+    // 12. 야간/노을 배경 휘도 저감 베일 (생물 전단계 배경 차분화)
+    if (visuals.luminanceDimAlpha > 0.01) {
+      ctx.fillStyle = `rgba(3, 10, 18, ${visuals.luminanceDimAlpha * 0.72})`;
+      ctx.fillRect(0, bounds.waterSurfaceY, w, h - bounds.waterSurfaceY);
+    }
+
+    // 13. 바닥/수초/장식 구역 청소 생물
     for (const cleaner of engine.cleaners.cleaners) {
       if (cleaner.zone !== 'glass') {
         drawRealisticCleaner(ctx, cleaner);
       }
     }
 
-    // 9. 관상어 4종
+    // 14. 관상어 4종
     for (const fish of engine.fish.fishes) {
       drawRealisticFish(ctx, fish, time);
     }
 
-    // 10. 유리벽 구역 청소 생물 (플레코, 달팽이)
+    // 15. 유리벽 구역 청소 생물
     for (const cleaner of engine.cleaners.cleaners) {
       if (cleaner.zone === 'glass') {
         drawRealisticCleaner(ctx, cleaner);
       }
     }
 
-    // 11. 먹이 (알갱이 먹이 & 벽면 태블릿 먹이)
-    this.drawFood(ctx, engine);
-
-    // 12. 상승 기포 (캐시된 기포 스프라이트 재사용)
-    this.drawBubbles(ctx, engine);
-
-    // 13. 부상 수초 (수면선 위 잎 + 수면 아래 뿌리)
-    for (const fp of engine.plants.floatingPlants) {
-      this.drawFloatingPlant(ctx, fp, time);
+    // 16. 야간 무드등 생물 실루엣 베일 (눈부심 없이 은은한 실루엣만 유지)
+    if (visuals.creatureVeilAlpha > 0.01) {
+      ctx.fillStyle = `rgba(4, 15, 28, ${visuals.creatureVeilAlpha})`;
+      ctx.fillRect(0, bounds.waterSurfaceY, w, h - bounds.waterSurfaceY);
     }
 
-    // 14. 수면선 및 메니스커스 반사광
+    // 17. 먹이 (알갱이 / 벽면 태블릿)
+    this.drawFood(ctx, engine);
+
+    // 18. 상승 기포 (야간 무드등에서도 은은한 달빛 반사 유지)
+    this.drawBubbles(ctx, engine, visuals.nightFactor);
+
+    // 19. 눈송이 (스노우볼 스타일: 가라앉고 바닥/수초에 잠시 머문 뒤 녹아 사라짐)
+    this.drawSnowflakes(ctx, engine, visuals.nightFactor);
+
+    // 20. 부상 수초 (수면 위 잎 + 수면 아래 뿌리)
+    for (const fp of engine.plants.floatingPlants) {
+      this.drawFloatingPlant(ctx, fp, time, palette, visuals.nightFactor);
+    }
+
+    // 21. 상단 소형 분수 (노즐 + 공기층 포물선 물줄기)
+    this.drawFountain(ctx, engine);
+
+    // 22. 공기층 내 빗줄기
+    this.drawRainDrops(ctx, engine);
+
+    // 23. 수면선 및 메니스커스 반사광
     this.drawWaterSurface(ctx, engine, time);
 
-    // 15. 유리 두드리기 동심원 파문
+    // 24. 유리 두드리기 동심원 파문
     this.drawRipples(ctx, engine);
 
-    // 16. 은은한 수조 전면 유리 가장자리 비네팅
+    // 25. 시간대 색온도 틴트 및 야간 최종 휘도 정돈
+    if (visuals.tintAlpha > 0.005) {
+      ctx.fillStyle = rgbString(visuals.tintRgb, visuals.tintAlpha);
+      ctx.fillRect(0, 0, w, h);
+    }
+
+    // 26. 은은한 수조 유리 가장자리 비네팅
     this.drawTankFrame(ctx, w, h);
 
+    ctx.restore();
+  }
+
+  private drawAirGap(ctx: CanvasRenderingContext2D, engine: AquariumEngine): void {
+    const { width, waterSurfaceY } = engine.bounds;
+    const heights = engine.fluid.surfaceHeights;
+    const visuals = engine.ambience.visuals;
+
+    ctx.save();
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.lineTo(width, 0);
+    for (let i = heights.length - 1; i >= 0; i--) {
+      const x = (i / (heights.length - 1)) * width;
+      ctx.lineTo(x, waterSurfaceY + heights[i]);
+    }
+    ctx.closePath();
+
+    const airGrad = ctx.createLinearGradient(0, 0, 0, waterSurfaceY + 8);
+    airGrad.addColorStop(0, rgbString(visuals.airTopRgb, 1));
+    airGrad.addColorStop(1, rgbString(visuals.airBotRgb, 1));
+    ctx.fillStyle = airGrad;
+    ctx.fill();
+    ctx.restore();
+  }
+
+  private drawMoonlight(ctx: CanvasRenderingContext2D, engine: AquariumEngine): void {
+    const { width, height, waterSurfaceY } = engine.bounds;
+    const moonAlpha = engine.ambience.visuals.moonAlpha;
+    const moonX = width * 0.56;
+    const moonY = Math.max(18, waterSurfaceY * 0.45);
+
+    ctx.save();
+    // 공기층 달빛 원반 & 은은한 후광
+    ctx.globalAlpha = moonAlpha * 0.72;
+    ctx.drawImage(this.caches.moonGlowSprite, moonX - 68, moonY - 68, 136, 136);
+
+    ctx.globalAlpha = moonAlpha * 0.85;
+    ctx.fillStyle = '#dceeff';
+    ctx.beginPath();
+    ctx.arc(moonX, moonY, clamp(waterSurfaceY * 0.16, 7, 14), 0, Math.PI * 2);
+    ctx.fill();
+
+    // 수중으로 비치는 고요한 달빛 기둥
+    ctx.globalAlpha = moonAlpha * 0.18;
+    const beamGrad = ctx.createLinearGradient(moonX, waterSurfaceY, moonX - 40, height * 0.85);
+    beamGrad.addColorStop(0, 'rgba(186, 224, 255, 0.85)');
+    beamGrad.addColorStop(0.55, 'rgba(130, 184, 232, 0.35)');
+    beamGrad.addColorStop(1, 'rgba(70, 120, 175, 0)');
+    ctx.fillStyle = beamGrad;
+    ctx.beginPath();
+    ctx.moveTo(moonX - 36, waterSurfaceY);
+    ctx.lineTo(moonX + 36, waterSurfaceY);
+    ctx.lineTo(moonX + 110, height * 0.86);
+    ctx.lineTo(moonX - 150, height * 0.86);
+    ctx.closePath();
+    ctx.fill();
     ctx.restore();
   }
 
   private drawCaustics(
     ctx: CanvasRenderingContext2D,
     engine: AquariumEngine,
-    time: number
+    time: number,
+    alpha: number
   ): void {
+    if (alpha <= 0.005) return;
     const { width, waterSurfaceY } = engine.bounds;
     const band = this.caches.causticsBandCanvas;
     const tileW = band.width;
@@ -137,7 +249,7 @@ export class RealisticRenderer implements AquariumRenderer {
     ctx.beginPath();
     ctx.rect(0, waterSurfaceY, width, bandH + 8);
     ctx.clip();
-    ctx.globalAlpha = 0.17;
+    ctx.globalAlpha = alpha;
 
     for (let x = offsetX; x < width; x += tileW) {
       ctx.drawImage(band, x, waterSurfaceY + swayY, tileW, bandH);
@@ -154,7 +266,6 @@ export class RealisticRenderer implements AquariumRenderer {
       const w = piece.width;
       const h = piece.height;
 
-      // 주 유목 가지
       const woodGrad = ctx.createLinearGradient(-w * 0.4, -h, w * 0.4, 0);
       woodGrad.addColorStop(0, '#4f3a29');
       woodGrad.addColorStop(0.5, '#3b2b1e');
@@ -171,7 +282,6 @@ export class RealisticRenderer implements AquariumRenderer {
       ctx.closePath();
       ctx.fill();
 
-      // 보조 곁가지
       ctx.beginPath();
       ctx.moveTo(-w * 0.2, -h * 0.25);
       ctx.quadraticCurveTo(-w * 0.38, -h * 0.65, -w * 0.48, -h * 0.78);
@@ -179,7 +289,6 @@ export class RealisticRenderer implements AquariumRenderer {
       ctx.closePath();
       ctx.fill();
 
-      // 나무결 하이라이트
       ctx.strokeStyle = 'rgba(134, 108, 78, 0.24)';
       ctx.lineWidth = 1.4;
       ctx.beginPath();
@@ -187,7 +296,6 @@ export class RealisticRenderer implements AquariumRenderer {
       ctx.quadraticCurveTo(-w * 0.14, -h * 0.4, w * 0.26, -h * 0.74);
       ctx.stroke();
 
-      // 은은한 이끼 포인트
       ctx.fillStyle = 'rgba(54, 104, 66, 0.46)';
       ctx.beginPath();
       ctx.ellipse(-w * 0.12, -h * 0.34, w * 0.14, h * 0.08, -0.3, 0, Math.PI * 2);
@@ -208,7 +316,6 @@ export class RealisticRenderer implements AquariumRenderer {
       ctx.ellipse(0, -ry * 0.35, rx, ry, 0, 0, Math.PI * 2);
       ctx.fill();
 
-      // 상단 물빛 하이라이트
       ctx.fillStyle = 'rgba(182, 224, 218, 0.12)';
       ctx.beginPath();
       ctx.ellipse(-rx * 0.18, -ry * 0.62, rx * 0.48, ry * 0.22, -0.1, 0, Math.PI * 2);
@@ -218,10 +325,147 @@ export class RealisticRenderer implements AquariumRenderer {
     ctx.restore();
   }
 
+  private drawAirPump(
+    ctx: CanvasRenderingContext2D,
+    engine: AquariumEngine,
+    _time: number
+  ): void {
+    const pump = engine.airPump.state;
+    const houseGlow = Math.max(0.2, engine.ambience.visuals.houseGlowAlpha);
+
+    ctx.save();
+    ctx.translate(pump.x, pump.y);
+    const w = pump.width;
+    const h = pump.height;
+
+    if (pump.style === 'shell') {
+      // 미니어처 조개: 모래 위에 자리한 부채꼴 조개껍데기 + 여닫힘 + 진주
+      const openAngle = 0.05 + pump.openAmount * 0.64;
+
+      // 조개 아랫껍질
+      const lowerGrad = ctx.createLinearGradient(0, -h * 0.22, 0, 4);
+      lowerGrad.addColorStop(0, '#d8c7ba');
+      lowerGrad.addColorStop(0.65, '#9d8376');
+      lowerGrad.addColorStop(1, '#5d4a42');
+      ctx.fillStyle = lowerGrad;
+      ctx.beginPath();
+      ctx.moveTo(-w * 0.46, -h * 0.1);
+      ctx.quadraticCurveTo(0, h * 0.18, w * 0.46, -h * 0.1);
+      ctx.quadraticCurveTo(0, -h * 0.24, -w * 0.46, -h * 0.1);
+      ctx.closePath();
+      ctx.fill();
+
+      // 내부 연분홍 진주층 및 은은한 진주
+      if (pump.openAmount > 0.06) {
+        ctx.fillStyle = 'rgba(232, 198, 206, 0.55)';
+        ctx.beginPath();
+        ctx.ellipse(0, -h * 0.13, w * 0.34, h * 0.08, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        const pearlR = clamp(w * 0.085, 4, 7);
+        const pearlGrad = ctx.createRadialGradient(-1.5, -h * 0.18 - 1.5, 1, 0, -h * 0.18, pearlR);
+        pearlGrad.addColorStop(0, '#ffffff');
+        pearlGrad.addColorStop(0.55, '#f0e2ea');
+        pearlGrad.addColorStop(1, '#b8a2b2');
+        ctx.fillStyle = pearlGrad;
+        ctx.beginPath();
+        ctx.arc(0, -h * 0.18, pearlR, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // 힌지를 중심으로 열리는 윗껍질
+      ctx.save();
+      ctx.translate(-w * 0.38, -h * 0.14);
+      ctx.rotate(-openAngle);
+      const upperGrad = ctx.createLinearGradient(0, -h * 0.32, w * 0.78, 0);
+      upperGrad.addColorStop(0, '#c8b2a4');
+      upperGrad.addColorStop(0.55, '#ead8cb');
+      upperGrad.addColorStop(1, '#9d8376');
+      ctx.fillStyle = upperGrad;
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.quadraticCurveTo(w * 0.4, -h * 0.42, w * 0.84, 0.04 * h);
+      ctx.quadraticCurveTo(w * 0.42, h * 0.06, 0, 0);
+      ctx.closePath();
+      ctx.fill();
+
+      // 조개 부채꼴 골 홈
+      ctx.strokeStyle = 'rgba(116, 88, 76, 0.38)';
+      ctx.lineWidth = 1;
+      for (let i = 1; i <= 4; i++) {
+        const tx = (w * 0.84 * i) / 5;
+        ctx.beginPath();
+        ctx.moveTo(w * 0.05, 0);
+        ctx.quadraticCurveTo(tx * 0.6, -h * 0.24, tx, -h * 0.03);
+        ctx.stroke();
+      }
+      ctx.restore();
+    } else {
+      // 미니어처 집: 수중 돌집 + 굴뚝 + 따뜻한 창문 불빛
+      const houseW = w * 0.82;
+      const houseH = h * 0.72;
+
+      // 굴뚝
+      ctx.fillStyle = '#6c5a50';
+      ctx.fillRect(houseW * 0.14, -houseH * 1.32, houseW * 0.16, houseH * 0.55);
+      ctx.fillStyle = '#4e3f37';
+      ctx.fillRect(houseW * 0.12, -houseH * 1.36, houseW * 0.2, houseH * 0.09);
+
+      // 벽체
+      const wallGrad = ctx.createLinearGradient(-houseW * 0.4, -houseH, houseW * 0.4, 0);
+      wallGrad.addColorStop(0, '#9a8e7c');
+      wallGrad.addColorStop(1, '#685e50');
+      ctx.fillStyle = wallGrad;
+      ctx.fillRect(-houseW * 0.42, -houseH * 0.75, houseW * 0.84, houseH * 0.75);
+
+      // 지붕
+      const roofGrad = ctx.createLinearGradient(0, -houseH * 1.25, 0, -houseH * 0.7);
+      roofGrad.addColorStop(0, '#96543f');
+      roofGrad.addColorStop(1, '#613427');
+      ctx.fillStyle = roofGrad;
+      ctx.beginPath();
+      ctx.moveTo(-houseW * 0.52, -houseH * 0.72);
+      ctx.lineTo(0, -houseH * 1.22);
+      ctx.lineTo(houseW * 0.52, -houseH * 0.72);
+      ctx.closePath();
+      ctx.fill();
+
+      // 지붕 이끼 포인트
+      ctx.fillStyle = 'rgba(72, 126, 78, 0.55)';
+      ctx.beginPath();
+      ctx.ellipse(-houseW * 0.18, -houseH * 0.92, houseW * 0.14, houseH * 0.07, -0.5, 0, Math.PI * 2);
+      ctx.fill();
+
+      // 어두운 돌 문
+      ctx.fillStyle = '#2d2520';
+      ctx.beginPath();
+      ctx.roundRect(-houseW * 0.24, -houseH * 0.42, houseW * 0.2, houseH * 0.42, [6, 6, 0, 0]);
+      ctx.fill();
+
+      // 노을/야간 무드등에서 따뜻하게 빛나는 창문
+      ctx.save();
+      ctx.globalAlpha = houseGlow * 0.45;
+      ctx.drawImage(this.caches.glowSprite, houseW * 0.16 - 20, -houseH * 0.44 - 20, 40, 40);
+      ctx.restore();
+
+      ctx.fillStyle = `rgba(255, 206, 118, ${0.42 + houseGlow * 0.52})`;
+      ctx.beginPath();
+      ctx.roundRect(houseW * 0.08, -houseH * 0.52, houseW * 0.18, houseH * 0.22, 3);
+      ctx.fill();
+
+      ctx.strokeStyle = '#3b2e26';
+      ctx.lineWidth = 1;
+      ctx.strokeRect(houseW * 0.08, -houseH * 0.52, houseW * 0.18, houseH * 0.22);
+    }
+
+    ctx.restore();
+  }
+
   private drawRootedPlant(
     ctx: CanvasRenderingContext2D,
     plant: RootedPlant,
-    engine: AquariumEngine
+    engine: AquariumEngine,
+    palette: SeasonPalette
   ): void {
     const waterDepth = Math.max(120, engine.bounds.substrateBaseY - engine.bounds.waterSurfaceY);
     const maxHeight = waterDepth * plant.heightRatio;
@@ -249,13 +493,20 @@ export class RealisticRenderer implements AquariumRenderer {
       }
 
       if (plant.kind === 'vallisneria') {
-        this.drawRibbonLeaf(ctx, points, blade.width, isBack ? '#20594b' : '#318468', '#56b587');
+        this.drawRibbonLeaf(ctx, points, blade.width, palette.vallisDark, palette.vallisLight);
       } else if (plant.kind === 'sword') {
-        this.drawSwordLeaf(ctx, points, blade.width, isBack ? '#215f44' : '#348c5d', '#62bd7d');
+        this.drawSwordLeaf(ctx, points, blade.width, palette.swordDark, palette.swordLight);
       } else if (plant.kind === 'javaFern') {
-        this.drawSwordLeaf(ctx, points, blade.width * 0.9, '#235e46', '#4ba371');
+        this.drawSwordLeaf(ctx, points, blade.width * 0.9, palette.fernDark, palette.fernLight);
       } else {
-        this.drawRotalaStem(ctx, points, blade.width, isBack ? '#2d684f' : '#43966b', '#6dc589');
+        this.drawRotalaStem(
+          ctx,
+          points,
+          blade.width,
+          palette.rotalaStem,
+          palette.rotalaLeaf,
+          palette.blossomAccent
+        );
       }
     }
 
@@ -317,7 +568,6 @@ export class RealisticRenderer implements AquariumRenderer {
 
     for (let i = 0; i < pts.length; i++) {
       const t = i / (pts.length - 1);
-      // 아마존 소드 특유의 가운데가 넓고 끝이 뾰족한 잎 형태
       const envelope = Math.sin(Math.pow(t, 0.72) * Math.PI);
       const w = Math.max(0.8, maxW * (0.2 + envelope * 0.85) * 0.5);
       const prev = pts[Math.max(0, i - 1)];
@@ -349,8 +599,7 @@ export class RealisticRenderer implements AquariumRenderer {
     ctx.closePath();
     ctx.fill();
 
-    // 중앙 잎맥 하이라이트
-    ctx.strokeStyle = 'rgba(182, 236, 190, 0.2)';
+    ctx.strokeStyle = 'rgba(216, 240, 224, 0.16)';
     ctx.lineWidth = 1;
     ctx.beginPath();
     ctx.moveTo(pts[0].x, pts[0].y);
@@ -365,7 +614,8 @@ export class RealisticRenderer implements AquariumRenderer {
     pts: Array<{ x: number; y: number }>,
     leafSize: number,
     stemColor: string,
-    leafColor: string
+    leafColor: string,
+    blossomAccent: string | null
   ): void {
     ctx.strokeStyle = stemColor;
     ctx.lineWidth = 1.8;
@@ -376,19 +626,28 @@ export class RealisticRenderer implements AquariumRenderer {
     }
     ctx.stroke();
 
-    ctx.fillStyle = leafColor;
     for (let i = 1; i < pts.length; i++) {
       const prev = pts[i - 1];
       const cur = pts[i];
       const angle = Math.atan2(cur.y - prev.y, cur.x - prev.x);
       const scale = 1 - (i / pts.length) * 0.3;
+      const isSpringTip = blossomAccent !== null && i >= pts.length - 2;
+      ctx.fillStyle = isSpringTip ? blossomAccent : leafColor;
 
       for (const side of [-1, 1]) {
         ctx.save();
         ctx.translate(cur.x, cur.y);
         ctx.rotate(angle + side * 0.95);
         ctx.beginPath();
-        ctx.ellipse(leafSize * 0.9 * scale, 0, leafSize * 1.15 * scale, leafSize * 0.45 * scale, 0, 0, Math.PI * 2);
+        ctx.ellipse(
+          leafSize * 0.9 * scale,
+          0,
+          leafSize * 1.15 * scale,
+          leafSize * 0.45 * scale,
+          0,
+          0,
+          Math.PI * 2
+        );
         ctx.fill();
         ctx.restore();
       }
@@ -398,12 +657,15 @@ export class RealisticRenderer implements AquariumRenderer {
   private drawFloatingPlant(
     ctx: CanvasRenderingContext2D,
     fp: FloatingPlant,
-    time: number
+    time: number,
+    palette: SeasonPalette,
+    nightFactor: number
   ): void {
     ctx.save();
+    ctx.globalAlpha = 1 - nightFactor * 0.42;
+
     // 수면 아래 드리운 뿌리
-    ctx.strokeStyle =
-      fp.kind === 'frogbit' ? 'rgba(198, 224, 174, 0.42)' : 'rgba(176, 212, 162, 0.34)';
+    ctx.strokeStyle = palette.floatingRoot;
     ctx.lineWidth = fp.kind === 'frogbit' ? 1.25 : 0.9;
 
     for (let r = 0; r < fp.rootLengths.length; r++) {
@@ -412,7 +674,8 @@ export class RealisticRenderer implements AquariumRenderer {
       const offsetX = (r - (fp.rootLengths.length - 1) * 0.5) * 4.5;
       const sx = fp.x + offsetX;
       const sy = fp.y + 1;
-      const midX = sx + Math.sin(baseAngle + Math.sin(time * 1.2 + fp.phase + r) * 0.14) * len * 0.5;
+      const midX =
+        sx + Math.sin(baseAngle + Math.sin(time * 1.2 + fp.phase + r) * 0.14) * len * 0.5;
       const midY = sy + len * 0.52;
       const ex = midX + Math.sin(baseAngle * 1.35) * len * 0.55;
       const ey = sy + len;
@@ -432,14 +695,22 @@ export class RealisticRenderer implements AquariumRenderer {
       const ly = Math.sin(angle) * dist * 0.24;
       const lr = fp.kind === 'frogbit' ? fp.radius * 0.44 : fp.radius * 0.36;
 
-      ctx.fillStyle = l % 2 === 0 ? '#5ea665' : '#468a54';
+      ctx.fillStyle = l % 2 === 0 ? palette.floatingLight : palette.floatingDark;
       ctx.beginPath();
       ctx.ellipse(lx, ly, lr, lr * 0.48, angle * 0.15, 0, Math.PI * 2);
       ctx.fill();
 
-      ctx.fillStyle = 'rgba(196, 238, 176, 0.32)';
+      ctx.fillStyle = 'rgba(220, 244, 210, 0.26)';
       ctx.beginPath();
       ctx.ellipse(lx - lr * 0.18, ly - lr * 0.1, lr * 0.45, lr * 0.18, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // 봄 계절 프로그빗 은은한 벚꽃 분홍 꽃봉오리 포인트
+    if (palette.blossomAccent && fp.kind === 'frogbit' && fp.id % 2 === 0) {
+      ctx.fillStyle = palette.blossomAccent;
+      ctx.beginPath();
+      ctx.arc(0, -1.5, 2.3, 0, Math.PI * 2);
       ctx.fill();
     }
 
@@ -447,7 +718,6 @@ export class RealisticRenderer implements AquariumRenderer {
   }
 
   private drawFood(ctx: CanvasRenderingContext2D, engine: AquariumEngine): void {
-    // 1. 알갱이 먹이
     for (const p of engine.food.pellets) {
       ctx.save();
       const grad = ctx.createRadialGradient(p.x - 0.8, p.y - 0.8, 0.4, p.x, p.y, p.radius);
@@ -461,17 +731,25 @@ export class RealisticRenderer implements AquariumRenderer {
       ctx.restore();
     }
 
-    // 2. 벽면 태블릿 먹이 (줄어드는 크기 + 은은한 부스러기)
     for (const w of engine.food.wafers) {
-      const radius = Math.max(2.5, w.maxRadius * (0.28 + 0.72 * Math.sqrt(clamp(w.amount, 0, 1))));
+      const radius = Math.max(
+        2.5,
+        w.maxRadius * (0.28 + 0.72 * Math.sqrt(clamp(w.amount, 0, 1)))
+      );
       ctx.save();
 
-      // 은은한 주변 빛무리
       ctx.globalAlpha = 0.28;
       ctx.drawImage(this.caches.glowSprite, w.x - 24, w.y - 24, 48, 48);
       ctx.globalAlpha = 1;
 
-      const grad = ctx.createRadialGradient(w.x - radius * 0.25, w.y - radius * 0.25, 1, w.x, w.y, radius);
+      const grad = ctx.createRadialGradient(
+        w.x - radius * 0.25,
+        w.y - radius * 0.25,
+        1,
+        w.x,
+        w.y,
+        radius
+      );
       grad.addColorStop(0, '#d8c58c');
       grad.addColorStop(0.7, '#998249');
       grad.addColorStop(1, '#584b29');
@@ -485,7 +763,6 @@ export class RealisticRenderer implements AquariumRenderer {
       ctx.lineWidth = 1;
       ctx.stroke();
 
-      // 갉아먹힐 때 떨어지는 미세 부스러기 연출
       if (w.nibblers > 0) {
         ctx.fillStyle = 'rgba(220, 198, 134, 0.65)';
         for (let i = 0; i < 4; i++) {
@@ -503,16 +780,107 @@ export class RealisticRenderer implements AquariumRenderer {
     }
   }
 
-  private drawBubbles(ctx: CanvasRenderingContext2D, engine: AquariumEngine): void {
+  private drawBubbles(
+    ctx: CanvasRenderingContext2D,
+    engine: AquariumEngine,
+    nightFactor: number
+  ): void {
     const sprites = this.caches.bubbleSprites;
     if (sprites.length === 0) return;
 
+    ctx.save();
+    ctx.globalAlpha = 1 - nightFactor * 0.36;
     for (const b of engine.fluid.bubbles) {
       const spriteIdx = b.radius < 2.6 ? 0 : b.radius < 4.0 ? 1 : 2;
       const sprite = sprites[spriteIdx];
       const drawSize = b.radius * 2.4;
       ctx.drawImage(sprite, b.x - drawSize * 0.5, b.y - drawSize * 0.5, drawSize, drawSize);
     }
+    ctx.restore();
+  }
+
+  private drawFountain(ctx: CanvasRenderingContext2D, engine: AquariumEngine): void {
+    const f = engine.fountain.state;
+    const nightDim = 1 - engine.ambience.visuals.nightFactor * 0.45;
+
+    ctx.save();
+    ctx.globalAlpha = nightDim;
+
+    // 수면 위 작은 분수 노즐
+    ctx.fillStyle = '#5f6f73';
+    ctx.beginPath();
+    ctx.roundRect(f.x - 5, f.nozzleY - 5, 10, 9, 2);
+    ctx.fill();
+    ctx.fillStyle = '#8aa1a6';
+    ctx.fillRect(f.x - 2.5, f.nozzleY - 7, 5, 3);
+
+    // 공기층 포물선 물방울 및 물보라
+    for (const d of f.droplets) {
+      ctx.fillStyle = d.isSplash
+        ? `rgba(218, 248, 255, ${d.alpha * 0.85})`
+        : `rgba(182, 238, 250, ${d.alpha})`;
+      ctx.beginPath();
+      ctx.arc(d.x, d.y, d.radius, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    ctx.restore();
+  }
+
+  private drawRainDrops(ctx: CanvasRenderingContext2D, engine: AquariumEngine): void {
+    const drops = engine.weather.rainDrops;
+    if (drops.length === 0) return;
+
+    ctx.save();
+    const dim = 1 - engine.ambience.visuals.nightFactor * 0.35;
+    ctx.lineCap = 'round';
+    ctx.lineWidth = 1.25;
+
+    for (const d of drops) {
+      const norm = Math.hypot(d.vx, d.vy) || 1;
+      const dx = (d.vx / norm) * d.length;
+      const dy = (d.vy / norm) * d.length;
+      ctx.strokeStyle = `rgba(194, 232, 250, ${d.alpha * dim})`;
+      ctx.beginPath();
+      ctx.moveTo(d.x, d.y);
+      ctx.lineTo(d.x - dx, d.y - dy);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  private drawRainTrails(ctx: CanvasRenderingContext2D, engine: AquariumEngine): void {
+    const trails = engine.weather.rainTrails;
+    if (trails.length === 0) return;
+
+    ctx.save();
+    for (const t of trails) {
+      ctx.fillStyle = `rgba(180, 234, 246, ${t.alpha * 0.45})`;
+      ctx.beginPath();
+      ctx.arc(t.x, t.y, t.radius, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  private drawSnowflakes(
+    ctx: CanvasRenderingContext2D,
+    engine: AquariumEngine,
+    nightFactor: number
+  ): void {
+    const flakes = engine.weather.snowflakes;
+    const sprites = this.caches.snowflakeSprites;
+    if (flakes.length === 0 || sprites.length === 0) return;
+
+    ctx.save();
+    const dim = 1 - nightFactor * 0.34;
+    for (const s of flakes) {
+      const sprite = sprites[s.variant % sprites.length];
+      const drawSize = s.radius * 3.1 * s.scale;
+      ctx.globalAlpha = clamp(s.alpha * dim, 0, 1);
+      ctx.drawImage(sprite, s.x - drawSize * 0.5, s.y - drawSize * 0.5, drawSize, drawSize);
+    }
+    ctx.restore();
   }
 
   private drawWaterSurface(
@@ -523,9 +891,9 @@ export class RealisticRenderer implements AquariumRenderer {
     const { width, waterSurfaceY } = engine.bounds;
     const heights = engine.fluid.surfaceHeights;
     const count = heights.length;
+    const nightFactor = engine.ambience.visuals.nightFactor;
 
     ctx.save();
-    // 수면 아래 부드러운 반짝임 띠
     ctx.beginPath();
     for (let i = 0; i < count; i++) {
       const x = (i / (count - 1)) * width;
@@ -538,12 +906,11 @@ export class RealisticRenderer implements AquariumRenderer {
     ctx.closePath();
 
     const surfaceGrad = ctx.createLinearGradient(0, waterSurfaceY - 4, 0, waterSurfaceY + 18);
-    surfaceGrad.addColorStop(0, 'rgba(174, 240, 245, 0.24)');
+    surfaceGrad.addColorStop(0, `rgba(174, 240, 245, ${0.24 - nightFactor * 0.12})`);
     surfaceGrad.addColorStop(1, 'rgba(30, 118, 140, 0)');
     ctx.fillStyle = surfaceGrad;
     ctx.fill();
 
-    // 수면 메니스커스 선
     ctx.beginPath();
     for (let i = 0; i < count; i++) {
       const x = (i / (count - 1)) * width;
@@ -551,19 +918,20 @@ export class RealisticRenderer implements AquariumRenderer {
       if (i === 0) ctx.moveTo(x, y);
       else ctx.lineTo(x, y);
     }
-    ctx.strokeStyle = `rgba(202, 246, 250, ${0.46 + Math.sin(time * 1.4) * 0.06})`;
+    ctx.strokeStyle = `rgba(202, 246, 250, ${0.46 - nightFactor * 0.22 + Math.sin(time * 1.4) * 0.05})`;
     ctx.lineWidth = 1.8;
     ctx.stroke();
     ctx.restore();
   }
 
   private drawRipples(ctx: CanvasRenderingContext2D, engine: AquariumEngine): void {
+    const dim = 1 - engine.ambience.visuals.nightFactor * 0.4;
     for (const r of engine.fluid.ripples) {
       ctx.save();
       for (let ring = 0; ring < r.rings; ring++) {
         const radius = r.radius - ring * (r.isFoodImpact ? 7 : 15);
         if (radius <= 1) continue;
-        const alpha = r.alpha * (1 - ring * 0.3);
+        const alpha = r.alpha * (1 - ring * 0.3) * dim;
         ctx.strokeStyle = `rgba(202, 246, 250, ${clamp(alpha, 0, 1)})`;
         ctx.lineWidth = Math.max(0.8, 2.0 - ring * 0.45);
         ctx.beginPath();
@@ -584,7 +952,6 @@ export class RealisticRenderer implements AquariumRenderer {
 
   private drawTankFrame(ctx: CanvasRenderingContext2D, w: number, h: number): void {
     ctx.save();
-    // 좌우/상단 은은한 유리 엣지 하이라이트
     const leftEdge = ctx.createLinearGradient(0, 0, 14, 0);
     leftEdge.addColorStop(0, 'rgba(180, 238, 242, 0.08)');
     leftEdge.addColorStop(1, 'rgba(180, 238, 242, 0)');

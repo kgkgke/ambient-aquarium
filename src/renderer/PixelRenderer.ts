@@ -1,0 +1,696 @@
+import type { AquariumEngine } from '../engine/AquariumEngine';
+import { rgbString } from '../engine/ambienceSystem';
+import { getSubstrateY } from '../engine/layoutSystem';
+import { clamp, createSeededRng } from '../engine/math';
+import type { AquariumRenderer } from './AquariumRenderer';
+import type {
+  CleanerEntity,
+  FishEntity,
+  ResolvedSeason,
+  SeasonPalette,
+  WorldBounds,
+} from '../types/aquarium';
+
+export interface PixelGridSpec {
+  scale: number;
+  lowResW: number;
+  lowResH: number;
+}
+
+const BAYER_4X4 = [
+  [0, 8, 2, 10],
+  [12, 4, 14, 6],
+  [3, 11, 1, 9],
+  [15, 7, 13, 5],
+];
+
+/**
+ * 짧은 변을 ~240 논리 픽셀 기준으로 정수 배율(scale)을 계산한다.
+ */
+export function computePixelGrid(physicalW: number, physicalH: number): PixelGridSpec {
+  const shortSide = Math.max(1, Math.min(physicalW, physicalH));
+  const scale = Math.max(1, Math.round(shortSide / 240));
+  const lowResW = Math.max(1, Math.ceil(physicalW / scale));
+  const lowResH = Math.max(1, Math.ceil(physicalH / scale));
+  return { scale, lowResW, lowResH };
+}
+
+/**
+ * 픽셀화 모드 렌더러:
+ * 단일 저해상도 픽셀 격자와 제한된 계절 팔레트 위에 수조 전체를 그린 뒤,
+ * imageSmoothingEnabled = false로 정수 배 확대(초과분 크롭)하여 출력한다.
+ * (shadowBlur 및 ctx.filter는 일절 사용하지 않는다.)
+ */
+export class PixelRenderer implements AquariumRenderer {
+  public readonly id = 'pixel' as const;
+
+  private readonly lowResCanvas: HTMLCanvasElement;
+  private readonly lowResCtx: CanvasRenderingContext2D;
+  private readonly backdropCanvas: HTMLCanvasElement;
+
+  private cachedLowW = 0;
+  private cachedLowH = 0;
+  private cachedSeason: ResolvedSeason | null = null;
+  private currentGrid: PixelGridSpec = { scale: 1, lowResW: 320, lowResH: 240 };
+
+  constructor() {
+    this.lowResCanvas = document.createElement('canvas');
+    const ctx = this.lowResCanvas.getContext('2d', { alpha: false });
+    if (!ctx) {
+      throw new Error('픽셀 렌더러용 2D 컨텍스트를 초기화할 수 없습니다.');
+    }
+    this.lowResCtx = ctx;
+    this.lowResCtx.imageSmoothingEnabled = false;
+    this.backdropCanvas = document.createElement('canvas');
+  }
+
+  public getGridSpec(): PixelGridSpec {
+    return this.currentGrid;
+  }
+
+  public rebuildCaches(engine: AquariumEngine): void {
+    this.ensureBackdrop(engine.bounds, engine.ambience.palette);
+  }
+
+  public dispose(): void {
+    this.cachedLowW = 0;
+    this.cachedLowH = 0;
+    this.cachedSeason = null;
+    this.lowResCanvas.width = 0;
+    this.backdropCanvas.width = 0;
+  }
+
+  public render(
+    ctx: CanvasRenderingContext2D,
+    engine: AquariumEngine,
+    time: number
+  ): void {
+    const bounds = engine.bounds;
+    const palette = engine.ambience.palette;
+    const visuals = engine.ambience.visuals;
+    const grid = this.ensureBackdrop(bounds, palette);
+
+    const pctx = this.lowResCtx;
+    const toPx = bounds.dpr / grid.scale;
+    const px = (v: number) => Math.round(v * toPx);
+    const surfacePxY = px(bounds.waterSurfaceY);
+
+    pctx.imageSmoothingEnabled = false;
+
+    // 1. 디더링 수중 배경 & 픽셀 모래 바닥 캐시 복사
+    pctx.drawImage(this.backdropCanvas, 0, 0);
+
+    // 2. 상단 공기층 채색 (수면 파동선 위쪽까지만 정확히 채색)
+    const airTopH = Math.max(1, Math.round(surfacePxY * 0.55));
+    pctx.fillStyle = rgbString(visuals.airTopRgb, 1);
+    pctx.fillRect(0, 0, grid.lowResW, airTopH);
+    pctx.fillStyle = rgbString(visuals.airBotRgb, 1);
+    const heights = engine.fluid.surfaceHeights;
+    for (let x = 0; x < grid.lowResW; x++) {
+      const idx = Math.min(
+        heights.length - 1,
+        Math.floor((x / grid.lowResW) * (heights.length - 1))
+      );
+      const waveY = px(bounds.waterSurfaceY + heights[idx]);
+      if (waveY > airTopH) {
+        pctx.fillRect(x, airTopH, 1, waveY - airTopH);
+      }
+    }
+
+    // 3. 야간 무드등 픽셀 달 & 달빛 기둥
+    if (visuals.moonAlpha > 0.02) {
+      const mx = Math.round(grid.lowResW * 0.56);
+      const my = Math.max(5, Math.round(surfacePxY * 0.45));
+      pctx.save();
+      pctx.globalAlpha = visuals.moonAlpha * 0.9;
+      pctx.fillStyle = '#dceeff';
+      pctx.fillRect(mx - 3, my - 3, 6, 6);
+      pctx.fillStyle = '#ffffff';
+      pctx.fillRect(mx - 2, my - 2, 4, 4);
+      pctx.globalAlpha = visuals.moonAlpha * 0.14;
+      pctx.fillStyle = '#9ec8ee';
+      for (let row = surfacePxY; row < grid.lowResH; row += 2) {
+        const expand = Math.floor((row - surfacePxY) * 0.25);
+        pctx.fillRect(mx - 10 - expand, row, 20 + expand * 2, 2);
+      }
+      pctx.restore();
+    }
+
+    // 4. 계단형 픽셀 빛줄기
+    if (visuals.rayAlpha > 0.03) {
+      pctx.save();
+      pctx.globalAlpha = visuals.rayAlpha * 0.12;
+      pctx.fillStyle = rgbString(palette.rayRgb, 1);
+      const rayXs = [0.2, 0.48, 0.74];
+      const drift = Math.round(Math.sin(time * 0.3) * 3);
+      for (const r of rayXs) {
+        const startX = Math.round(grid.lowResW * r) + drift;
+        for (let y = surfacePxY; y < Math.round(grid.lowResH * 0.86); y += 3) {
+          const t = (y - surfacePxY) / Math.max(1, grid.lowResH);
+          const w = Math.round(14 + t * 28);
+          const sx = startX + Math.round(t * 22);
+          pctx.fillRect(sx, y, w, 3);
+        }
+      }
+      pctx.restore();
+    }
+
+    // 5. 픽셀 수중 빗물 흔적
+    for (const t of engine.weather.rainTrails) {
+      pctx.fillStyle = `rgba(188, 236, 248, ${(t.alpha * 0.6).toFixed(2)})`;
+      pctx.fillRect(px(t.x), px(t.y), 1, 2);
+    }
+
+    // 6. 픽셀 유목 & 강돌
+    this.drawPixelDecor(pctx, engine, px);
+
+    // 7. 픽셀 바닥 수초 (후경)
+    this.drawPixelPlants(pctx, engine, px, 'back');
+
+    // 8. 픽셀 기포기 장식 (미니어처 조개 / 미니어처 집)
+    this.drawPixelAirPump(pctx, engine, px);
+
+    // 9. 픽셀 바닥 수초 (전경)
+    this.drawPixelPlants(pctx, engine, px, 'front');
+
+    // 10. 야간 배경 휘도 저감
+    if (visuals.luminanceDimAlpha > 0.01) {
+      pctx.fillStyle = `rgba(3, 10, 18, ${(visuals.luminanceDimAlpha * 0.72).toFixed(2)})`;
+      pctx.fillRect(0, surfacePxY, grid.lowResW, grid.lowResH - surfacePxY);
+    }
+
+    // 11. 픽셀 청소 생물 & 관상어 4종
+    for (const c of engine.cleaners.cleaners) {
+      if (c.zone !== 'glass') this.drawPixelCleaner(pctx, c, px);
+    }
+    for (const fish of engine.fish.fishes) {
+      this.drawPixelFish(pctx, fish, px);
+    }
+    for (const c of engine.cleaners.cleaners) {
+      if (c.zone === 'glass') this.drawPixelCleaner(pctx, c, px);
+    }
+
+    // 12. 야간 무드등 생물 실루엣 베일
+    if (visuals.creatureVeilAlpha > 0.01) {
+      pctx.fillStyle = `rgba(4, 15, 28, ${visuals.creatureVeilAlpha.toFixed(2)})`;
+      pctx.fillRect(0, surfacePxY, grid.lowResW, grid.lowResH - surfacePxY);
+    }
+
+    // 13. 픽셀 먹이 (알갱이 / 벽면 태블릿)
+    for (const p of engine.food.pellets) {
+      pctx.fillStyle = '#dca254';
+      pctx.fillRect(px(p.x) - 1, px(p.y) - 1, 2, 2);
+    }
+    for (const w of engine.food.wafers) {
+      const r = Math.max(1, Math.round(px(w.maxRadius * (0.32 + 0.68 * Math.sqrt(w.amount)))));
+      const wx = px(w.x);
+      const wy = px(w.y);
+      pctx.fillStyle = '#9b8247';
+      pctx.fillRect(wx - r, wy - r + 1, r * 2, r * 2 - 2);
+      pctx.fillRect(wx - r + 1, wy - r, r * 2 - 2, r * 2);
+      pctx.fillStyle = '#dec98e';
+      pctx.fillRect(wx - Math.max(1, r - 1), wy - Math.max(1, r - 1), Math.max(1, r), Math.max(1, r));
+    }
+
+    // 14. 픽셀 기포
+    const bubbleAlpha = (1 - visuals.nightFactor * 0.35).toFixed(2);
+    for (const b of engine.fluid.bubbles) {
+      const bx = px(b.x);
+      const by = px(b.y);
+      const size = b.radius < 2.6 ? 1 : b.radius < 4.0 ? 2 : 3;
+      pctx.fillStyle = `rgba(195, 246, 255, ${bubbleAlpha})`;
+      pctx.fillRect(bx, by, size, size);
+      if (size >= 2) {
+        pctx.fillStyle = `rgba(255, 255, 255, ${bubbleAlpha})`;
+        pctx.fillRect(bx, by, 1, 1);
+      }
+    }
+
+    // 15. 픽셀 눈송이
+    for (const s of engine.weather.snowflakes) {
+      const sx = px(s.x);
+      const sy = px(s.y);
+      const alpha = clamp(s.alpha * (1 - visuals.nightFactor * 0.3), 0, 1).toFixed(2);
+      pctx.fillStyle = `rgba(240, 250, 255, ${alpha})`;
+      if (s.scale < 0.75 || s.variant === 0) {
+        pctx.fillRect(sx, sy, 1, 1);
+      } else {
+        // '+' 픽셀 눈결정
+        pctx.fillRect(sx - 1, sy, 3, 1);
+        pctx.fillRect(sx, sy - 1, 1, 3);
+      }
+    }
+
+    // 16. 픽셀 부상 수초 & 뿌리
+    const [fLight, fDark] = palette.pixelPalette.floatingColors;
+    for (const fp of engine.plants.floatingPlants) {
+      const fx = px(fp.x);
+      const fy = px(fp.y);
+      pctx.fillStyle = palette.floatingRoot;
+      for (let r = 0; r < fp.rootLengths.length; r++) {
+        const len = Math.max(3, Math.round(px(fp.rootLengths[r])));
+        const rx = fx + (r - 1) * 2;
+        const driftX = Math.round(fp.rootAngles[r] * 4);
+        this.drawPixelLine(pctx, rx, fy + 1, rx + driftX, fy + len);
+      }
+      const wLeaf = fp.kind === 'frogbit' ? 5 : 3;
+      pctx.fillStyle = fDark;
+      pctx.fillRect(fx - Math.floor(wLeaf / 2), fy - 1, wLeaf, 2);
+      pctx.fillStyle = fLight;
+      pctx.fillRect(fx - Math.floor(wLeaf / 2) + 1, fy - 1, Math.max(1, wLeaf - 2), 1);
+      if (palette.pixelPalette.blossom && fp.kind === 'frogbit' && fp.id % 2 === 0) {
+        pctx.fillStyle = palette.pixelPalette.blossom;
+        pctx.fillRect(fx, fy - 2, 1, 1);
+      }
+    }
+
+    // 17. 픽셀 상단 분수
+    const f = engine.fountain.state;
+    pctx.fillStyle = '#6c7c80';
+    pctx.fillRect(px(f.x) - 2, surfacePxY - 2, 4, 3);
+    for (const d of f.droplets) {
+      pctx.fillStyle = d.isSplash ? '#dcf8ff' : '#9ee5f6';
+      pctx.fillRect(px(d.x), px(d.y), 1, 1);
+    }
+
+    // 18. 픽셀 빗줄기 (공기층)
+    for (const d of engine.weather.rainDrops) {
+      const rx = px(d.x);
+      const ry = px(d.y);
+      pctx.fillStyle = `rgba(194, 234, 252, ${(d.alpha * 0.85).toFixed(2)})`;
+      this.drawPixelLine(pctx, rx, ry, rx + 1, ry - 4);
+    }
+
+    // 19. 픽셀 수면선 및 파문
+    pctx.fillStyle = visuals.nightFactor > 0.5 ? '#5b8a98' : '#9adbe6';
+    for (let x = 0; x < grid.lowResW; x++) {
+      const idx = Math.min(
+        heights.length - 1,
+        Math.floor((x / grid.lowResW) * (heights.length - 1))
+      );
+      const wy = px(bounds.waterSurfaceY + heights[idx]);
+      pctx.fillRect(x, wy, 1, 1);
+    }
+
+    for (const r of engine.fluid.ripples) {
+      const rx = px(r.x);
+      const ry = px(r.y);
+      const rad = Math.max(2, px(r.radius));
+      const ryRad = r.isFoodImpact ? Math.max(1, Math.round(rad * 0.4)) : rad;
+      pctx.fillStyle = `rgba(198, 244, 250, ${clamp(r.alpha, 0, 0.9).toFixed(2)})`;
+      for (let a = 0; a < 16; a++) {
+        const ang = (a / 16) * Math.PI * 2;
+        pctx.fillRect(
+          Math.round(rx + Math.cos(ang) * rad),
+          Math.round(ry + Math.sin(ang) * ryRad),
+          1,
+          1
+        );
+      }
+    }
+
+    // 20. 시간대 색온도 틴트
+    if (visuals.tintAlpha > 0.005) {
+      pctx.fillStyle = rgbString(visuals.tintRgb, visuals.tintAlpha);
+      pctx.fillRect(0, 0, grid.lowResW, grid.lowResH);
+    }
+
+    // 21. 메인 캔버스에 imageSmoothingEnabled = false로 정확히 정수 배 확대 출력
+    ctx.save();
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(
+      this.lowResCanvas,
+      0,
+      0,
+      grid.lowResW,
+      grid.lowResH,
+      0,
+      0,
+      grid.lowResW * grid.scale,
+      grid.lowResH * grid.scale
+    );
+    ctx.restore();
+  }
+
+  private ensureBackdrop(bounds: WorldBounds, palette: SeasonPalette): PixelGridSpec {
+    const physicalW = Math.max(1, Math.round(bounds.width * bounds.dpr));
+    const physicalH = Math.max(1, Math.round(bounds.height * bounds.dpr));
+    const grid = computePixelGrid(physicalW, physicalH);
+    this.currentGrid = grid;
+
+    if (
+      this.cachedLowW === grid.lowResW &&
+      this.cachedLowH === grid.lowResH &&
+      this.cachedSeason === palette.id &&
+      this.backdropCanvas.width > 0
+    ) {
+      return grid;
+    }
+
+    this.cachedLowW = grid.lowResW;
+    this.cachedLowH = grid.lowResH;
+    this.cachedSeason = palette.id;
+
+    this.lowResCanvas.width = grid.lowResW;
+    this.lowResCanvas.height = grid.lowResH;
+    this.lowResCtx.imageSmoothingEnabled = false;
+
+    this.backdropCanvas.width = grid.lowResW;
+    this.backdropCanvas.height = grid.lowResH;
+    const bctx = this.backdropCanvas.getContext('2d');
+    if (!bctx) return grid;
+
+    const { waterBands, sandBands } = palette.pixelPalette;
+    const toPx = bounds.dpr / grid.scale;
+    const surfacePx = Math.round(bounds.waterSurfaceY * toPx);
+
+    // Bayer 4x4 디더링 수중 배경
+    for (let y = surfacePx; y < grid.lowResH; y++) {
+      const t = clamp((y - surfacePx) / Math.max(1, grid.lowResH - surfacePx), 0, 0.999);
+      const scaled = t * (waterBands.length - 1);
+      const idx = Math.floor(scaled);
+      const frac = scaled - idx;
+
+      for (let x = 0; x < grid.lowResW; x++) {
+        const threshold = (BAYER_4X4[y & 3][x & 3] + 0.5) / 16;
+        const chosen = frac > threshold ? Math.min(waterBands.length - 1, idx + 1) : idx;
+        bctx.fillStyle = waterBands[chosen];
+        bctx.fillRect(x, y, 1, 1);
+      }
+    }
+
+    // 픽셀 모래 바닥 및 알갱이
+    const rng = createSeededRng(41129);
+    for (let x = 0; x < grid.lowResW; x++) {
+      const worldX = x / toPx;
+      const sandY = Math.round(getSubstrateY(worldX, bounds) * toPx);
+      bctx.fillStyle = sandBands[0];
+      bctx.fillRect(x, sandY, 1, 2);
+      for (let y = sandY + 2; y < grid.lowResH; y++) {
+        const depth = (y - sandY) / Math.max(1, grid.lowResH - sandY);
+        const band = depth < 0.35 ? sandBands[1] : sandBands[2];
+        bctx.fillStyle = rng() < 0.14 ? sandBands[0] : band;
+        bctx.fillRect(x, y, 1, 1);
+      }
+    }
+
+    return grid;
+  }
+
+  private drawPixelDecor(
+    pctx: CanvasRenderingContext2D,
+    engine: AquariumEngine,
+    px: (v: number) => number
+  ): void {
+    for (const d of engine.decor) {
+      const cx = px(d.x);
+      const cy = px(d.y);
+      const w = Math.max(6, px(d.width));
+      const h = Math.max(4, px(d.height));
+
+      if (d.kind === 'driftwood') {
+        pctx.fillStyle = '#3b2b1e';
+        const dir = d.variant === 0 ? 1 : -1;
+        this.drawPixelLine(pctx, cx - Math.round(w * 0.35), cy, cx + dir * Math.round(w * 0.32), cy - Math.round(h * 0.72), 4);
+        this.drawPixelLine(pctx, cx - Math.round(w * 0.1), cy - Math.round(h * 0.25), cx - dir * Math.round(w * 0.38), cy - Math.round(h * 0.58), 3);
+        pctx.fillStyle = '#53402e';
+        this.drawPixelLine(pctx, cx - Math.round(w * 0.28), cy - 2, cx + dir * Math.round(w * 0.2), cy - Math.round(h * 0.55), 1);
+      } else {
+        const rw = Math.max(4, Math.round(w * 0.5));
+        const rh = Math.max(3, Math.round(h * 0.45));
+        pctx.fillStyle = '#3c4546';
+        pctx.fillRect(cx - rw, cy - rh, rw * 2, rh);
+        pctx.fillStyle = '#5f6969';
+        pctx.fillRect(cx - rw + 1, cy - rh - 1, Math.max(2, rw * 2 - 2), 2);
+      }
+    }
+  }
+
+  private drawPixelPlants(
+    pctx: CanvasRenderingContext2D,
+    engine: AquariumEngine,
+    px: (v: number) => number,
+    layer: 'back' | 'front'
+  ): void {
+    const palette = engine.ambience.palette;
+    const [darkC, midC, lightC] = palette.pixelPalette.plantColors;
+    const waterDepth = Math.max(120, engine.bounds.substrateBaseY - engine.bounds.waterSurfaceY);
+
+    for (const plant of engine.plants.rootedPlants) {
+      if (plant.layer !== layer) continue;
+      const maxH = waterDepth * plant.heightRatio;
+
+      for (const blade of plant.blades) {
+        const bladeH = maxH * blade.lengthRatio;
+        const segLen = bladeH / blade.segmentCount;
+        let cx = plant.x + blade.offsetX;
+        let cy = plant.baseY;
+        let accumAngle = 0;
+
+        for (let s = 0; s < blade.segmentCount; s++) {
+          const prevX = cx;
+          const prevY = cy;
+          accumAngle += blade.angles[s];
+          cx += Math.sin(accumAngle) * segLen;
+          cy -= Math.cos(accumAngle) * segLen;
+
+          const isTip = s >= blade.segmentCount - 2;
+          const blossom = palette.pixelPalette.blossom;
+          if (plant.kind === 'rotala' && isTip && blossom) {
+            pctx.fillStyle = blossom;
+          } else {
+            pctx.fillStyle =
+              layer === 'back' ? darkC : s < 2 ? darkC : isTip ? lightC : midC;
+          }
+
+          const thickness =
+            plant.kind === 'sword'
+              ? s > 0 && s < blade.segmentCount - 1
+                ? 3
+                : 2
+              : plant.kind === 'vallisneria'
+                ? 1
+                : 1;
+          this.drawPixelLine(pctx, px(prevX), px(prevY), px(cx), px(cy), thickness);
+
+          if (plant.kind === 'rotala' && s > 0) {
+            pctx.fillRect(px(cx) - 2, px(cy), 5, 1);
+          }
+        }
+      }
+    }
+  }
+
+  private drawPixelAirPump(
+    pctx: CanvasRenderingContext2D,
+    engine: AquariumEngine,
+    px: (v: number) => number
+  ): void {
+    const pump = engine.airPump.state;
+    const cx = px(pump.x);
+    const cy = px(pump.y);
+    const w = Math.max(12, px(pump.width));
+    const h = Math.max(9, px(pump.height));
+
+    if (pump.style === 'shell') {
+      const halfW = Math.round(w * 0.45);
+      // 아랫껍질
+      pctx.fillStyle = '#9d8376';
+      pctx.fillRect(cx - halfW, cy - 3, halfW * 2, 3);
+      pctx.fillStyle = '#d6c2b4';
+      pctx.fillRect(cx - halfW + 1, cy - 4, halfW * 2 - 2, 2);
+
+      // 열린 틈 & 픽셀 진주
+      const lift = Math.round(pump.openAmount * 5);
+      if (lift > 0) {
+        pctx.fillStyle = '#ffffff';
+        pctx.fillRect(cx - 1, cy - 5, 2, 2);
+      }
+
+      // 윗껍질
+      pctx.fillStyle = '#e6d3c6';
+      pctx.fillRect(cx - halfW + 1, cy - 6 - lift, halfW * 2 - 2, 3);
+      pctx.fillStyle = '#b4988a';
+      pctx.fillRect(cx - halfW + 3, cy - 7 - lift, Math.max(4, halfW * 2 - 6), 1);
+    } else {
+      const hw = Math.max(6, Math.round(w * 0.4));
+      const hh = Math.max(6, Math.round(h * 0.65));
+      // 굴뚝
+      pctx.fillStyle = '#6c5a50';
+      pctx.fillRect(cx + Math.round(hw * 0.25), cy - hh - 4, 3, 5);
+      // 지붕
+      pctx.fillStyle = '#8b4d3b';
+      for (let row = 0; row < 5; row++) {
+        const span = Math.max(2, hw * 2 + 2 - row * 2);
+        pctx.fillRect(cx - Math.floor(span / 2), cy - hh - row, span, 1);
+      }
+      // 벽체
+      pctx.fillStyle = '#8b7f6e';
+      pctx.fillRect(cx - hw, cy - hh, hw * 2, hh);
+      // 문 & 따뜻한 창문
+      pctx.fillStyle = '#2d2520';
+      pctx.fillRect(cx - Math.floor(hw * 0.55), cy - Math.max(3, Math.floor(hh * 0.5)), 3, Math.max(3, Math.floor(hh * 0.5)));
+      const glow = Math.max(0.3, engine.ambience.visuals.houseGlowAlpha);
+      pctx.fillStyle = `rgba(255, 206, 114, ${(0.5 + glow * 0.5).toFixed(2)})`;
+      pctx.fillRect(cx + 2, cy - Math.max(4, Math.floor(hh * 0.65)), 3, 3);
+    }
+  }
+
+  private drawPixelFish(
+    pctx: CanvasRenderingContext2D,
+    fish: FishEntity,
+    px: (v: number) => number
+  ): void {
+    if (fish.segments.length < 2 || fish.opacity <= 0.05) return;
+    pctx.save();
+    pctx.globalAlpha = clamp(fish.opacity, 0, 1);
+
+    const head = fish.segments[0];
+    const hx = px(head.x);
+    const hy = px(head.y);
+    const dir = Math.cos(fish.heading) >= 0 ? 1 : -1;
+
+    if (fish.species === 'neonTetra') {
+      // 세그먼트 따라 5칸 픽셀 네온 테트라
+      for (let i = 0; i < fish.segments.length; i++) {
+        const sx = px(fish.segments[i].x);
+        const sy = px(fish.segments[i].y);
+        pctx.fillStyle = i < 3 ? '#38deff' : '#e6423a';
+        pctx.fillRect(sx - 1, sy - 1, 2, 2);
+      }
+      const tail = fish.segments[fish.segments.length - 1];
+      pctx.fillStyle = '#a6dce8';
+      pctx.fillRect(px(tail.x) - dir * 2, px(tail.y) - 1, 2, 1);
+      pctx.fillRect(px(tail.x) - dir * 2, px(tail.y) + 1, 2, 1);
+      pctx.fillStyle = '#09141b';
+      pctx.fillRect(hx + dir, hy - 1, 1, 1);
+    } else if (fish.species === 'guppy') {
+      for (let i = 0; i < fish.segments.length; i++) {
+        const sx = px(fish.segments[i].x);
+        const sy = px(fish.segments[i].y);
+        pctx.fillStyle = i < 2 ? '#cbd6d2' : fish.primaryColor;
+        pctx.fillRect(sx - 1, sy - 1, 3, 2);
+      }
+      const tail = fish.segments[fish.segments.length - 1];
+      const tx = px(tail.x);
+      const ty = px(tail.y);
+      pctx.fillStyle = fish.finColor;
+      pctx.fillRect(tx - dir * 3, ty - 2, 3, 5);
+      pctx.fillRect(tx - dir * 5, ty - 3, 2, 7);
+      pctx.fillStyle = '#09141b';
+      pctx.fillRect(hx + dir, hy - 1, 1, 1);
+    } else if (fish.species === 'angelfish') {
+      const mid = fish.segments[Math.floor(fish.segments.length / 2)];
+      const mx = px(mid.x);
+      const my = px(mid.y);
+      // 다이아몬드형 픽셀 몸통 & 긴 등/배 지느러미
+      pctx.fillStyle = fish.primaryColor;
+      pctx.fillRect(mx - 5, my - 5, 10, 10);
+      pctx.fillRect(mx - 7, my - 3, 14, 6);
+      pctx.fillStyle = fish.finColor;
+      pctx.fillRect(mx - 4 - dir * 2, my - 10, 5, 5);
+      pctx.fillRect(mx - 4 - dir * 2, my + 5, 5, 5);
+      // 수직 줄무늬
+      pctx.fillStyle = fish.secondaryColor;
+      pctx.fillRect(mx - 2, my - 5, 1, 10);
+      pctx.fillRect(mx + 2, my - 4, 1, 8);
+      // 꼬리 & 눈
+      const tail = fish.segments[fish.segments.length - 1];
+      pctx.fillStyle = fish.finColor;
+      pctx.fillRect(px(tail.x) - dir * 3, px(tail.y) - 2, 3, 5);
+      pctx.fillStyle = '#09141b';
+      pctx.fillRect(hx + dir * 2, hy - 1, 1, 1);
+    } else {
+      // 베타: 긴 몸통과 하프문 부채 꼬리
+      for (let i = 0; i < fish.segments.length; i++) {
+        const sx = px(fish.segments[i].x);
+        const sy = px(fish.segments[i].y);
+        pctx.fillStyle = i < 3 ? fish.secondaryColor : fish.primaryColor;
+        pctx.fillRect(sx - 2, sy - 2, 4, 3);
+      }
+      const mid = fish.segments[4] ?? head;
+      pctx.fillStyle = fish.finColor;
+      pctx.fillRect(px(mid.x) - 3, px(mid.y) - 5, 6, 3);
+      pctx.fillRect(px(mid.x) - 3, px(mid.y) + 2, 6, 3);
+
+      const tail = fish.segments[fish.segments.length - 1];
+      const tx = px(tail.x);
+      const ty = px(tail.y);
+      pctx.fillRect(tx - dir * 4, ty - 4, 4, 8);
+      pctx.fillRect(tx - dir * 6, ty - 5, 3, 10);
+      pctx.fillStyle = '#09141b';
+      pctx.fillRect(hx + dir, hy - 1, 1, 1);
+    }
+
+    pctx.restore();
+  }
+
+  private drawPixelCleaner(
+    pctx: CanvasRenderingContext2D,
+    c: CleanerEntity,
+    px: (v: number) => number
+  ): void {
+    const cx = px(c.x);
+    const cy = px(c.y);
+
+    if (c.kind === 'corydoras') {
+      pctx.fillStyle = '#c4be9f';
+      pctx.fillRect(cx - 4, cy - 2, 8, 4);
+      pctx.fillStyle = '#8b8870';
+      pctx.fillRect(cx - 3, cy - 3, 5, 1);
+      pctx.fillStyle = '#151c1f';
+      pctx.fillRect(cx + c.facing * 2, cy - 1, 1, 1);
+    } else if (c.kind === 'pleco') {
+      pctx.fillStyle = '#473e34';
+      pctx.fillRect(cx - 5, cy - 2, 10, 4);
+      pctx.fillStyle = '#9a8c6f';
+      pctx.fillRect(cx - 2, cy - 1, 1, 1);
+      pctx.fillRect(cx + 2, cy, 1, 1);
+    } else if (c.kind === 'snail') {
+      pctx.fillStyle = '#dfd1ad';
+      pctx.fillRect(cx - 2, cy + 1, 4, 1);
+      pctx.fillStyle = '#c58c42';
+      pctx.fillRect(cx - 2, cy - 2, 3, 3);
+    } else {
+      pctx.fillStyle = c.variant === 0 ? '#df5d4a' : '#e69452';
+      pctx.fillRect(cx - 2, cy - 1, 4, 2);
+      pctx.fillStyle = '#f5cab8';
+      pctx.fillRect(cx + c.facing * 2, cy - 2, 2, 1);
+    }
+  }
+
+  private drawPixelLine(
+    pctx: CanvasRenderingContext2D,
+    x0: number,
+    y0: number,
+    x1: number,
+    y1: number,
+    thickness = 1
+  ): void {
+    let cx = Math.round(x0);
+    let cy = Math.round(y0);
+    const tx = Math.round(x1);
+    const ty = Math.round(y1);
+    const dx = Math.abs(tx - cx);
+    const dy = Math.abs(ty - cy);
+    const sx = cx < tx ? 1 : -1;
+    const sy = cy < ty ? 1 : -1;
+    let err = dx - dy;
+
+    const half = Math.floor(thickness / 2);
+    for (let step = 0; step < 300; step++) {
+      pctx.fillRect(cx - half, cy - half, thickness, thickness);
+      if (cx === tx && cy === ty) break;
+      const e2 = 2 * err;
+      if (e2 > -dy) {
+        err -= dy;
+        cx += sx;
+      }
+      if (e2 < dx) {
+        err += dx;
+        cy += sy;
+      }
+    }
+  }
+}

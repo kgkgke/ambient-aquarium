@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AquariumEngine } from './engine/AquariumEngine';
 import { FrameLoop } from './loop/FrameLoop';
+import type { AquariumRenderer } from './renderer/AquariumRenderer';
+import { PixelRenderer } from './renderer/PixelRenderer';
 import { RealisticRenderer } from './renderer/RealisticRenderer';
 import type { AquariumSettings, EngineMetrics } from './types/aquarium';
 import { AquariumCanvas } from './ui/AquariumCanvas';
@@ -28,7 +30,12 @@ declare global {
 
 export function App() {
   const [settings, setSettings] = useState<AquariumSettings>({
+    artStyle: 'realistic',
     density: 'normal',
+    airPumpStyle: 'shell',
+    seasonMode: 'auto',
+    lightingMode: 'auto',
+    weatherMode: 'clear',
     feedingMode: false,
     foodType: 'pellet',
     fpsMode: 60,
@@ -49,12 +56,26 @@ export function App() {
         typeof window !== 'undefined' ? window.innerWidth : 1280,
         typeof window !== 'undefined' ? window.innerHeight : 800,
         typeof window !== 'undefined' ? Math.min(window.devicePixelRatio || 1, 3) : 1,
-        settings.density
+        settings
       )
   );
 
-  const rendererRef = useRef<RealisticRenderer | null>(null);
+  const realisticRendererRef = useRef<RealisticRenderer | null>(null);
+  const pixelRendererRef = useRef<PixelRenderer | null>(null);
   const loopRef = useRef<FrameLoop | null>(null);
+
+  const getRendererForStyle = useCallback((style: AquariumSettings['artStyle']): AquariumRenderer => {
+    if (style === 'pixel') {
+      if (!pixelRendererRef.current) {
+        pixelRendererRef.current = new PixelRenderer();
+      }
+      return pixelRendererRef.current;
+    }
+    if (!realisticRendererRef.current) {
+      realisticRendererRef.current = new RealisticRenderer();
+    }
+    return realisticRendererRef.current;
+  }, []);
 
   const syncDomTelemetry = useCallback(() => {
     const stage = stageRef.current;
@@ -73,6 +94,11 @@ export function App() {
         f.y > engine.bounds.height
     ).length;
 
+    const sampleFish = active
+      .slice(0, 2)
+      .map((f) => `${f.id}:${f.x.toFixed(1)}:${f.y.toFixed(1)}`)
+      .join(',');
+
     stage.setAttribute('data-fps', String(metrics.fps));
     stage.setAttribute(
       'data-raf-fps',
@@ -83,10 +109,21 @@ export function App() {
       String(loopRef.current?.getAverageFrameCostMs() ?? 0)
     );
     stage.setAttribute('data-target-fps', String(metrics.targetFps));
+    stage.setAttribute('data-art-style', metrics.artStyle);
+    if (pixelRendererRef.current && metrics.artStyle === 'pixel') {
+      const grid = pixelRendererRef.current.getGridSpec();
+      stage.setAttribute('data-pixel-scale', String(grid.scale));
+      stage.setAttribute('data-pixel-grid', `${grid.lowResW}x${grid.lowResH}`);
+    } else {
+      stage.setAttribute('data-pixel-scale', '0');
+      stage.setAttribute('data-pixel-grid', 'none');
+    }
+
     stage.setAttribute('data-bounds', `${metrics.width}x${metrics.height}`);
     stage.setAttribute('data-water-y', String(metrics.waterSurfaceY));
     stage.setAttribute('data-fish-count', String(metrics.fishCount));
     stage.setAttribute('data-fish-ids', metrics.fishIds.join(','));
+    stage.setAttribute('data-fish-sample-pos', sampleFish);
     stage.setAttribute('data-cleaner-count', String(metrics.cleanerCount));
     stage.setAttribute('data-pellet-count', String(metrics.pelletCount));
     stage.setAttribute(
@@ -103,6 +140,14 @@ export function App() {
       engine.food.wafers.map((w) => w.amount.toFixed(2)).join(',')
     );
     stage.setAttribute('data-ripple-count', String(metrics.rippleCount));
+    stage.setAttribute('data-air-pump', engine.airPump.state.style);
+    stage.setAttribute('data-bubble-count', String(metrics.bubbleCount));
+    stage.setAttribute('data-fountain-drops', String(metrics.fountainDropCount));
+    stage.setAttribute('data-season', metrics.resolvedSeason);
+    stage.setAttribute('data-lighting', metrics.resolvedLighting);
+    stage.setAttribute('data-night-factor', metrics.nightFactor.toFixed(2));
+    stage.setAttribute('data-weather', engine.weather.mode);
+    stage.setAttribute('data-weather-particles', String(metrics.weatherParticleCount));
     stage.setAttribute('data-out-of-bounds', String(outOfBounds));
     stage.setAttribute(
       'data-contextmenu-prevented',
@@ -119,13 +164,32 @@ export function App() {
         if (patch.density && patch.density !== prev.density) {
           engine.setDensity(patch.density);
         }
-        if (loop && patch.fpsMode && patch.fpsMode !== prev.fpsMode) {
+        if (patch.airPumpStyle && patch.airPumpStyle !== prev.airPumpStyle) {
+          engine.setAirPumpStyle(patch.airPumpStyle);
+        }
+        if (patch.seasonMode && patch.seasonMode !== prev.seasonMode) {
+          engine.setSeasonMode(patch.seasonMode);
+          getRendererForStyle(next.artStyle).rebuildCaches(engine);
+        }
+        if (patch.lightingMode && patch.lightingMode !== prev.lightingMode) {
+          engine.setLightingMode(patch.lightingMode);
+        }
+        if (patch.weatherMode && patch.weatherMode !== prev.weatherMode) {
+          engine.setWeatherMode(patch.weatherMode);
+        }
+        if (patch.artStyle && patch.artStyle !== prev.artStyle && loop) {
+          // 렌더러만 즉시 교체하여 위치/속도/먹이 상태 보존
+          const nextRenderer = getRendererForStyle(patch.artStyle);
+          loop.setRenderer(nextRenderer);
+        }
+        if (patch.fpsMode && patch.fpsMode !== prev.fpsMode && loop) {
           loop.setFpsMode(patch.fpsMode);
         }
         return next;
       });
+      window.setTimeout(syncDomTelemetry, 0);
     },
-    [engine]
+    [engine, getRendererForStyle, syncDomTelemetry]
   );
 
   const handleCanvasReady = useCallback(
@@ -133,12 +197,10 @@ export function App() {
       if (loopRef.current) {
         loopRef.current.stop();
       }
-      if (!rendererRef.current) {
-        rendererRef.current = new RealisticRenderer();
-      }
+      const renderer = getRendererForStyle(settingsRef.current.artStyle);
       const loop = new FrameLoop(
         engine,
-        rendererRef.current,
+        renderer,
         ctx,
         settingsRef.current.fpsMode
       );
@@ -146,16 +208,16 @@ export function App() {
       loop.start();
       syncDomTelemetry();
     },
-    [engine, syncDomTelemetry]
+    [engine, getRendererForStyle, syncDomTelemetry]
   );
 
   const handleResize = useCallback(
     (width: number, height: number, dpr: number) => {
       engine.resize(width, height, dpr);
-      rendererRef.current?.rebuildCaches(engine);
+      getRendererForStyle(settingsRef.current.artStyle).rebuildCaches(engine);
       syncDomTelemetry();
     },
-    [engine, syncDomTelemetry]
+    [engine, getRendererForStyle, syncDomTelemetry]
   );
 
   useEffect(() => {
@@ -194,8 +256,10 @@ export function App() {
       window.clearInterval(telemetryTimer);
       loopRef.current?.stop();
       loopRef.current = null;
-      rendererRef.current?.dispose();
-      rendererRef.current = null;
+      realisticRendererRef.current?.dispose();
+      realisticRendererRef.current = null;
+      pixelRendererRef.current?.dispose();
+      pixelRendererRef.current = null;
       delete window.__AQUARIUM__;
     };
   }, [engine, syncDomTelemetry, updateSettings]);
@@ -230,6 +294,8 @@ export function App() {
       <SettingsPanel
         isOpen={settingsOpen}
         settings={settings}
+        resolvedSeason={engine.ambience.resolvedSeason}
+        resolvedLighting={engine.ambience.resolvedLighting}
         onClose={() => setSettingsOpen(false)}
         onUpdateSettings={updateSettings}
       />

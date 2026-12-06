@@ -129,7 +129,8 @@ export class PlantSystem {
     time: number,
     bounds: WorldBounds,
     fluid: FluidSystem,
-    fishes: FishEntity[]
+    fishes: FishEntity[],
+    fountainSplashX?: number
   ): void {
     const waterDepth = Math.max(120, bounds.substrateBaseY - bounds.waterSurfaceY);
 
@@ -190,11 +191,23 @@ export class PlantSystem {
       }
     }
 
-    // 부상 수초 수면 표류 및 뿌리 흔들림
+    // 부상 수초 수면 표류 및 분수 파문 연동 뿌리 흔들림
     for (let i = 0; i < this.floatingPlants.length; i++) {
       const fp = this.floatingPlants[i];
       const surfaceCurrent = fluid.getCurrentAt(fp.x, bounds.waterSurfaceY + 12, time, bounds);
-      const targetVx = surfaceCurrent.vx * 0.42 + Math.sin(time * 0.35 + fp.phase) * 2.2;
+      let targetVx = surfaceCurrent.vx * 0.42 + Math.sin(time * 0.35 + fp.phase) * 2.2;
+
+      let fountainSway = 0;
+      if (fountainSplashX !== undefined) {
+        const distFromSplash = fp.x - fountainSplashX;
+        const absDist = Math.abs(distFromSplash);
+        if (absDist < 95) {
+          const strength = (1 - absDist / 95);
+          targetVx += (distFromSplash >= 0 ? 1 : -1) * strength * 16;
+          fountainSway = Math.sin(time * 4.5 + fp.phase) * strength * 0.24;
+        }
+      }
+
       fp.vx = lerp(fp.vx, targetVx, clamp(dt * 1.8, 0, 1));
       fp.x += fp.vx * dt;
 
@@ -226,6 +239,7 @@ export class PlantSystem {
         const targetRootAngle =
           -fp.vx * 0.015 +
           surfaceCurrent.vx * 0.01 +
+          fountainSway +
           Math.sin(time * 1.3 + fp.phase + r * 0.9) * 0.12;
         fp.rootAngles[r] = lerp(fp.rootAngles[r], clamp(targetRootAngle, -0.55, 0.55), clamp(dt * 3, 0, 1));
       }
