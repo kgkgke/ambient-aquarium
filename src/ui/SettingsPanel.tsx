@@ -77,7 +77,8 @@ const LIGHTING_LABELS: Record<ResolvedLighting, string> = {
   morning: '아침',
   day: '낮',
   sunset: '노을',
-  night: '야간 무드등',
+  evening: '저녁',
+  night: '밤 (무드등)',
 };
 
 /**
@@ -226,7 +227,8 @@ export function SettingsPanel({
     { value: 'morning', label: '아침' },
     { value: 'day', label: '낮' },
     { value: 'sunset', label: '노을' },
-    { value: 'night', label: '야간 무드등' },
+    { value: 'evening', label: '저녁' },
+    { value: 'night', label: '밤 (무드등)' },
   ];
 
   const weatherOptions: Array<{ value: WeatherMode; label: string }> = [
@@ -848,7 +850,7 @@ export function SettingsPanel({
             ))}
           </div>
           <div className="settings-section-row">
-            <span className="settings-hint">야간 네온테트라 발광</span>
+            <span className="settings-hint">저녁·야간 형광 발광</span>
             <button
               id="night-neon-glow-toggle"
               type="button"
@@ -864,7 +866,7 @@ export function SettingsPanel({
             </button>
           </div>
           <p className="settings-hint">
-            어두운 밤이나 야간 무드등에서 네온 테트라가 은은한 형광빛으로 빛납니다.
+            저녁에는 살짝, 밤(무드등)에는 더 선명하게 형광테트라와 네온테트라가 몸통 윤곽을 따라 빛납니다.
           </p>
         </section>
 

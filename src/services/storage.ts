@@ -157,6 +157,7 @@ export function loadSettings(): AquariumSettings {
         p.lightingMode === 'morning' ||
         p.lightingMode === 'day' ||
         p.lightingMode === 'sunset' ||
+        p.lightingMode === 'evening' ||
         p.lightingMode === 'night'
           ? p.lightingMode
           : 'auto',

@@ -47,9 +47,9 @@ export type SeasonMode = 'auto' | 'spring' | 'summer' | 'autumn' | 'winter';
 
 export type ResolvedSeason = 'spring' | 'summer' | 'autumn' | 'winter';
 
-export type LightingMode = 'auto' | 'morning' | 'day' | 'sunset' | 'night';
+export type LightingMode = 'auto' | 'morning' | 'day' | 'sunset' | 'evening' | 'night';
 
-export type ResolvedLighting = 'morning' | 'day' | 'sunset' | 'night';
+export type ResolvedLighting = 'morning' | 'day' | 'sunset' | 'evening' | 'night';
 
 export type WeatherMode = 'auto' | 'clear' | 'rain' | 'snow';
 

@@ -344,36 +344,48 @@ export class PixelRenderer implements AquariumRenderer {
       pctx.fillRect(0, 0, grid.lowResW, grid.lowResH);
     }
 
-    // 20-1. 야간 네온 테트라 형광 발광 효과 (옵션 켜짐 시)
-    if (engine.nightNeonGlow && visuals.nightFactor > 0.35) {
-      const glowStrength = clamp((visuals.nightFactor - 0.35) / 0.65, 0, 1);
+    // 20-1. 저녁·야간 형광테트라 및 네온테트라 형광 발광 효과 (옵션 켜짐 시)
+    const eveningGlow = clamp((visuals.nightFactor - 0.32) / 0.30, 0, 1);
+    const deepNightGlow = clamp((visuals.nightFactor - 0.62) / 0.38, 0, 1);
+    const glowStrength = eveningGlow * 0.30 + deepNightGlow * 0.42;
+    if (engine.nightNeonGlow && glowStrength > 0.01) {
       const sc = clamp(fishScale, 0.4, 2.5);
       const k = (v: number) => Math.round(v * sc);
       const sz = (v: number) => Math.max(1, Math.round(v * sc));
+      pctx.save();
       for (const fish of engine.fish.fishes) {
-        if (fish.species !== 'neonTetra' || fish.segments.length < 4 || fish.opacity <= 0.05) {
+        if (fish.segments.length < 4 || fish.opacity <= 0.05) {
           continue;
         }
         const a = clamp(fish.opacity * glowStrength, 0, 1);
-        pctx.fillStyle = `rgba(36, 238, 255, ${(a * 0.28).toFixed(2)})`;
-        for (let i = 0; i < 3; i++) {
-          const sx = px(fish.segments[i].x);
-          const sy = px(fish.segments[i].y);
-          pctx.fillRect(sx - k(2), sy - k(2), sz(4), sz(4));
-        }
-        pctx.fillStyle = `rgba(152, 255, 255, ${(a * 0.95).toFixed(2)})`;
-        for (let i = 0; i < 3; i++) {
-          const sx = px(fish.segments[i].x);
-          const sy = px(fish.segments[i].y);
-          pctx.fillRect(sx - k(1), sy - k(1), sz(2), sz(1));
-        }
-        pctx.fillStyle = `rgba(255, 62, 110, ${(a * 0.88).toFixed(2)})`;
-        for (let i = 3; i < fish.segments.length; i++) {
-          const sx = px(fish.segments[i].x);
-          const sy = px(fish.segments[i].y);
-          pctx.fillRect(sx - k(1), sy, sz(2), sz(2));
+        if (fish.species === 'glowTetra') {
+          const mid = fish.segments[Math.floor(fish.segments.length / 2)];
+          const mx = px(mid.x);
+          const my = px(mid.y);
+          pctx.globalAlpha = a * 0.22;
+          pctx.fillStyle = fish.primaryColor;
+          pctx.fillRect(mx - k(4), my - k(3), sz(8), sz(6));
+          pctx.globalAlpha = a * 0.46;
+          pctx.fillStyle = fish.secondaryColor;
+          pctx.fillRect(mx - k(2), my - k(1), sz(4), sz(2));
+        } else if (fish.species === 'neonTetra') {
+          pctx.globalAlpha = a * 0.65;
+          pctx.fillStyle = '#38efff';
+          for (let i = 0; i < 3; i++) {
+            const sx = px(fish.segments[i].x);
+            const sy = px(fish.segments[i].y);
+            pctx.fillRect(sx - k(1), sy - k(1), sz(2), sz(1));
+          }
+          pctx.globalAlpha = a * 0.45;
+          pctx.fillStyle = '#ff3e6e';
+          for (let i = 3; i < fish.segments.length; i++) {
+            const sx = px(fish.segments[i].x);
+            const sy = px(fish.segments[i].y);
+            pctx.fillRect(sx - k(1), sy, sz(2), sz(2));
+          }
         }
       }
+      pctx.restore();
     }
 
     // 21. 메인 캔버스에 imageSmoothingEnabled = false로 정확히 정수 배 확대 출력

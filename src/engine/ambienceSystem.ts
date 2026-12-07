@@ -156,17 +156,17 @@ export const SEASON_PALETTES: Record<ResolvedSeason, SeasonPalette> = {
 
 const LIGHTING_TARGETS: Record<ResolvedLighting, LightingVisuals> = {
   morning: {
-    airTopRgb: [15, 27, 42],
-    airBotRgb: [36, 56, 74],
-    tintRgb: [255, 214, 174],
-    tintAlpha: 0.11,
-    rayAlpha: 0.72,
-    causticsAlpha: 0.14,
+    airTopRgb: [10, 22, 42],
+    airBotRgb: [28, 52, 82],
+    tintRgb: [110, 176, 236],
+    tintAlpha: 0.16,
+    rayAlpha: 0.56,
+    causticsAlpha: 0.11,
     moonAlpha: 0,
-    nightFactor: 0.12,
-    creatureVeilAlpha: 0.04,
-    houseGlowAlpha: 0.35,
-    luminanceDimAlpha: 0.08,
+    nightFactor: 0.18,
+    creatureVeilAlpha: 0.12,
+    houseGlowAlpha: 0.42,
+    luminanceDimAlpha: 0.24,
   },
   day: {
     airTopRgb: [5, 16, 25],
@@ -182,30 +182,43 @@ const LIGHTING_TARGETS: Record<ResolvedLighting, LightingVisuals> = {
     luminanceDimAlpha: 0,
   },
   sunset: {
-    airTopRgb: [24, 16, 27],
-    airBotRgb: [62, 36, 38],
-    tintRgb: [244, 134, 72],
-    tintAlpha: 0.22,
-    rayAlpha: 0.68,
-    causticsAlpha: 0.11,
+    airTopRgb: [36, 14, 24],
+    airBotRgb: [112, 38, 36],
+    tintRgb: [236, 86, 62],
+    tintAlpha: 0.28,
+    rayAlpha: 0.62,
+    causticsAlpha: 0.10,
     moonAlpha: 0,
-    nightFactor: 0.24,
-    creatureVeilAlpha: 0.12,
+    nightFactor: 0.22,
+    creatureVeilAlpha: 0.14,
     houseGlowAlpha: 0.85,
-    luminanceDimAlpha: 0.16,
+    luminanceDimAlpha: 0.20,
+  },
+  evening: {
+    airTopRgb: [5, 11, 22],
+    airBotRgb: [12, 23, 40],
+    tintRgb: [12, 28, 52],
+    tintAlpha: 0.30,
+    rayAlpha: 0.18,
+    causticsAlpha: 0.05,
+    moonAlpha: 0.42,
+    nightFactor: 0.62,
+    creatureVeilAlpha: 0.42,
+    houseGlowAlpha: 0.92,
+    luminanceDimAlpha: 0.46,
   },
   night: {
-    airTopRgb: [2, 6, 12],
-    airBotRgb: [4, 12, 22],
-    tintRgb: [6, 18, 34],
-    tintAlpha: 0.38,
-    rayAlpha: 0.12,
-    causticsAlpha: 0.04,
-    moonAlpha: 0.72,
+    airTopRgb: [1, 3, 7],
+    airBotRgb: [2, 6, 13],
+    tintRgb: [3, 9, 20],
+    tintAlpha: 0.56,
+    rayAlpha: 0.04,
+    causticsAlpha: 0.015,
+    moonAlpha: 0.58,
     nightFactor: 1.0,
-    creatureVeilAlpha: 0.62,
-    houseGlowAlpha: 0.96,
-    luminanceDimAlpha: 0.56,
+    creatureVeilAlpha: 0.78,
+    houseGlowAlpha: 1.0,
+    luminanceDimAlpha: 0.78,
   },
 };
 
@@ -249,7 +262,7 @@ export function resolveSeason(mode: SeasonMode, date = new Date()): ResolvedSeas
 }
 
 /**
- * 일출/일몰 시각(분 단위)을 기준으로 현재 시간대 조명을 판정한다.
+ * 일출/일몰 시각(분 단위)을 기준으로 현재 시간대(아침/낮/노을/저녁/밤) 조명을 판정한다.
  * 기본값은 일출 06:30(390분), 일몰 18:30(1110분).
  */
 export function resolveLighting(
@@ -263,12 +276,13 @@ export function resolveLighting(
 
   const morningStart = sunriseMin - 60;
   const morningEnd = sunriseMin + 120;
-  const sunsetStart = sunsetMin - 60;
-  const sunsetEnd = sunsetMin + 45;
+  const sunsetStart = Math.max(morningEnd, sunsetMin - 120);
+  const sunsetEnd = Math.min(1440, sunsetMin + 60);
 
   if (nowMin >= morningStart && nowMin < morningEnd) return 'morning';
   if (nowMin >= morningEnd && nowMin < sunsetStart) return 'day';
   if (nowMin >= sunsetStart && nowMin < sunsetEnd) return 'sunset';
+  if (nowMin >= sunsetEnd) return 'evening';
   return 'night';
 }
 
