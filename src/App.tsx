@@ -391,20 +391,22 @@ export function App() {
         const next = { ...prev, ...patch };
         const loop = loopRef.current;
 
-        if (patch.density && patch.density !== prev.density) {
+        if (patch.density) {
           if (!patch.fishCounts) {
             next.fishCounts = { ...DENSITY_FISH_PRESETS[patch.density] };
           }
           if (!patch.cleanerCounts) {
             next.cleanerCounts = { ...DENSITY_CLEANER_PRESETS[patch.density] };
           }
-          engine.setDensity(patch.density);
-        }
-        if (patch.fishCounts) {
           engine.setFishCounts(next.fishCounts);
-        }
-        if (patch.cleanerCounts) {
           engine.setCleanerCounts(next.cleanerCounts);
+        } else {
+          if (patch.fishCounts) {
+            engine.setFishCounts(next.fishCounts);
+          }
+          if (patch.cleanerCounts) {
+            engine.setCleanerCounts(next.cleanerCounts);
+          }
         }
         if (typeof patch.creatureScale === 'number' && patch.creatureScale !== prev.creatureScale) {
           engine.setCreatureScale(patch.creatureScale);
