@@ -9,7 +9,14 @@ interface AquariumCanvasProps {
   isWallpaperMode?: boolean;
   disableLongPress?: boolean;
   onCanvasReady: (canvas: HTMLCanvasElement, ctx: CanvasRenderingContext2D) => void;
-  onResize: (width: number, height: number, dpr: number) => void;
+  onResize: (
+    width: number,
+    height: number,
+    dpr: number,
+    zoomScale: number,
+    viewportWidth: number,
+    viewportHeight: number
+  ) => void;
   onOpenSettings: () => void;
   onUserGesture?: () => void;
   onGlassTap?: () => void;
@@ -103,7 +110,7 @@ export function AquariumCanvas({
       const worldW = Math.max(120, Math.round(cssWidth / zoom));
       const worldH = Math.max(120, Math.round(cssHeight / zoom));
       const renderDpr = Math.max(targetW / worldW, targetH / worldH);
-      onResizeRef.current(worldW, worldH, renderDpr);
+      onResizeRef.current(worldW, worldH, renderDpr, zoom, cssWidth, cssHeight);
     };
 
     applySizeRef.current = applySize;

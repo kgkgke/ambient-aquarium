@@ -1,5 +1,10 @@
 import { clamp, createSeededRng, distance, lerp } from './math';
-import { getSubstrateY } from './layoutSystem';
+import {
+  getAquascapeStage,
+  getSubstrateY,
+  remapCoordinateX,
+  remapWaterCoordinateY,
+} from './layoutSystem';
 import type { FoodSystem } from './foodSystem';
 import type {
   CleanerCounts,
@@ -164,7 +169,9 @@ export class CleanerSystem {
     bounds: WorldBounds,
     decor: DecorPiece[]
   ): CleanerEntity {
-    const driftwood = decor.filter((d) => d.kind === 'driftwood');
+    const allWood = decor.filter((d) => d.kind === 'driftwood');
+    const inWood = allWood.filter((d) => d.x >= 24 && d.x <= bounds.width - 24);
+    const driftwood = inWood.length > 0 ? inWood : allWood;
     const onGlass = index % 2 === 0 || driftwood.length === 0;
     const anchorIndex = driftwood.length > 0 ? Math.floor(index / 2) % driftwood.length : 0;
     const anchorRatio = 0.24 + ((index * 0.23) % 0.54);
@@ -176,9 +183,34 @@ export class CleanerSystem {
 
     if (!onGlass && driftwood[anchorIndex]) {
       const wood = driftwood[anchorIndex];
+      const realIdx = Math.max(0, allWood.indexOf(wood));
       x = wood.x + (anchorRatio - 0.5) * wood.width * 0.55;
       y = wood.y - wood.height * (0.28 + Math.sin(anchorRatio * Math.PI) * 0.25);
       heading = wood.rotation - Math.PI * 0.15;
+      const baseSize = 40 + this.rng() * 6;
+      return {
+        id: this.nextId++,
+        kind: 'pleco',
+        x: clamp(x, 22, Math.max(30, bounds.width - 22)),
+        y: clamp(y, bounds.waterSurfaceY + 34, getSubstrateY(x, bounds) - 18),
+        vx: 0,
+        vy: -8,
+        heading,
+        facing: 1,
+        size: baseSize * this.creatureScale,
+        baseSize,
+        variant: index % 3,
+        zone: 'decor',
+        stateTimer: 2.5 + this.rng() * 3.5,
+        resting: index % 2 === 1,
+        hopVy: 0,
+        isHopping: false,
+        anchorIndex: realIdx,
+        anchorRatio,
+        phase: this.rng() * Math.PI * 2,
+        mealTimes: [],
+        waferNibbleAccum: 0,
+      };
     }
 
     const baseSize = 40 + this.rng() * 6;
@@ -213,11 +245,16 @@ export class CleanerSystem {
     bounds: WorldBounds,
     decor: DecorPiece[]
   ): CleanerEntity {
-    const stones = decor.filter((d) => d.kind === 'stone');
+    const allStones = decor.filter((d) => d.kind === 'stone');
+    const inStones = allStones.filter((d) => d.x >= 24 && d.x <= bounds.width - 24);
+    const stones = inStones.length > 0 ? inStones : allStones;
     const baseSize = 13 + this.rng() * 3;
     const size = baseSize * this.creatureScale;
     const useStone = index % 3 === 1 && stones.length > 0;
-    const anchorIndex = stones.length > 0 ? (2 + Math.floor(index / 3)) % stones.length : 0;
+    const pickedStone = useStone
+      ? stones[(2 + Math.floor(index / 3)) % stones.length]
+      : null;
+    const anchorIndex = pickedStone ? Math.max(0, allStones.indexOf(pickedStone)) : 0;
     const anchorRatio = 0.32 + ((index * 0.17) % 0.44);
     const bottomXs = [0.28, 0.5, 0.76, 0.18, 0.62, 0.84];
     let x = clamp(
@@ -227,8 +264,8 @@ export class CleanerSystem {
     );
     let y = getSubstrateY(x, bounds) - size * 0.28;
 
-    if (useStone && stones[anchorIndex]) {
-      const pos = this.getSnailStonePosition(stones[anchorIndex], anchorRatio, size, bounds);
+    if (useStone && pickedStone) {
+      const pos = this.getSnailStonePosition(pickedStone, anchorRatio, size, bounds);
       x = pos.x;
       y = pos.y;
     }
@@ -271,10 +308,23 @@ export class CleanerSystem {
     if (colorCounts[2] < colorCounts[chosenVariant]) chosenVariant = 2;
 
     const totalExisting = colorCounts[0] + colorCounts[1] + colorCounts[2];
-    const onPlant = totalExisting % 2 === 1 && plants.length > 0;
-    const plantIdx = plants.length > 0 ? (totalExisting * 2) % plants.length : 0;
+    const inBoundsPlantIndices: number[] = [];
+    for (let i = 0; i < plants.length; i++) {
+      if (plants[i].x >= 22 && plants[i].x <= bounds.width - 22) {
+        inBoundsPlantIndices.push(i);
+      }
+    }
+    const candidateIndices =
+      inBoundsPlantIndices.length > 0
+        ? inBoundsPlantIndices
+        : plants.map((_, i) => i);
+    const onPlant = totalExisting % 2 === 1 && candidateIndices.length > 0;
+    const plantIdx =
+      candidateIndices.length > 0
+        ? candidateIndices[(totalExisting * 2) % candidateIndices.length]
+        : 0;
     const x = onPlant
-      ? plants[plantIdx].x
+      ? clamp(plants[plantIdx].x, 22, Math.max(28, bounds.width - 22))
       : clamp(
           (0.14 + ((totalExisting * 0.13) % 0.72) + (this.rng() - 0.5) * 0.06) * bounds.width,
           22,
@@ -287,8 +337,7 @@ export class CleanerSystem {
     let y = groundY;
     if (onPlant && plants[plantIdx]) {
       const plant = plants[plantIdx];
-      const waterDepth = Math.max(120, bounds.substrateBaseY - bounds.waterSurfaceY);
-      const climbHeight = waterDepth * plant.heightRatio * anchorRatio;
+      const climbHeight = getAquascapeStage(bounds).depth * plant.heightRatio * anchorRatio;
       y = clamp(plant.baseY - climbHeight, bounds.waterSurfaceY + 28, groundY);
     }
 
@@ -380,6 +429,107 @@ export class CleanerSystem {
         bounds.waterSurfaceY + 18,
         Math.max(bounds.waterSurfaceY + 26, bottom)
       );
+    }
+  }
+
+  public rescaleToBounds(
+    prevBounds: WorldBounds,
+    nextBounds: WorldBounds,
+    decor: DecorPiece[] = [],
+    plants: RootedPlant[] = []
+  ): void {
+    const stage = getAquascapeStage(nextBounds);
+    const allStones = decor.filter((d) => d.kind === 'stone');
+    const inStones = allStones.filter((d) => d.x >= 24 && d.x <= nextBounds.width - 24);
+    const allWood = decor.filter((d) => d.kind === 'driftwood');
+    const inWood = allWood.filter((d) => d.x >= 24 && d.x <= nextBounds.width - 24);
+
+    for (const c of this.cleaners) {
+      if (c.kind === 'corydoras') {
+        c.x = remapCoordinateX(c.x, prevBounds, nextBounds, 22);
+        c.y = getSubstrateY(c.x, nextBounds) - c.size * 0.32;
+        continue;
+      }
+
+      if (c.kind === 'pleco') {
+        if (c.zone === 'decor') {
+          const pool = inWood.length > 0 ? inWood : allWood;
+          if (pool.length > 0) {
+            const picked =
+              allWood[c.anchorIndex % allWood.length] &&
+              allWood[c.anchorIndex % allWood.length].x >= 24 &&
+              allWood[c.anchorIndex % allWood.length].x <= nextBounds.width - 24
+                ? allWood[c.anchorIndex % allWood.length]
+                : pool[c.anchorIndex % pool.length];
+            c.anchorIndex = Math.max(0, allWood.indexOf(picked));
+            c.x = clamp(
+              picked.x + (c.anchorRatio - 0.5) * picked.width * 0.55,
+              22,
+              Math.max(30, nextBounds.width - 22)
+            );
+            const rawY =
+              picked.y - picked.height * (0.28 + Math.sin(c.anchorRatio * Math.PI) * 0.25);
+            c.y = clamp(
+              rawY,
+              nextBounds.waterSurfaceY + 34,
+              Math.max(nextBounds.waterSurfaceY + 40, getSubstrateY(c.x, nextBounds) - 18)
+            );
+            continue;
+          }
+          c.zone = 'glass';
+        }
+        c.x = c.x > prevBounds.width * 0.5 ? Math.max(24, nextBounds.width - 24) : 24;
+        c.y = remapWaterCoordinateY(c.y, c.x, prevBounds, nextBounds, 30, 24);
+        continue;
+      }
+
+      if (c.kind === 'snail') {
+        if (c.zone === 'decor' && inStones.length > 0) {
+          const orig = allStones[c.anchorIndex % Math.max(1, allStones.length)];
+          const stone =
+            orig && orig.x >= 24 && orig.x <= nextBounds.width - 24
+              ? orig
+              : inStones[c.anchorIndex % inStones.length];
+          c.anchorIndex = Math.max(0, allStones.indexOf(stone));
+          const pos = this.getSnailStonePosition(stone, c.anchorRatio, c.size, nextBounds);
+          c.x = pos.x;
+          c.y = pos.y;
+        } else {
+          c.zone = 'bottom';
+          c.x = remapCoordinateX(c.x, prevBounds, nextBounds, 24);
+          c.y = getSubstrateY(c.x, nextBounds) - c.size * 0.28;
+        }
+        continue;
+      }
+
+      // shrimp
+      const bottomOffset = c.size * 0.3;
+      if (
+        c.zone === 'plant' &&
+        plants[c.anchorIndex] &&
+        plants[c.anchorIndex].x >= 20 &&
+        plants[c.anchorIndex].x <= nextBounds.width - 20
+      ) {
+        const plant = plants[c.anchorIndex];
+        const climbHeight = stage.depth * plant.heightRatio * c.anchorRatio;
+        c.x = clamp(plant.x, 20, Math.max(26, nextBounds.width - 20));
+        c.y = clamp(
+          plant.baseY - climbHeight,
+          nextBounds.waterSurfaceY + 28,
+          Math.max(nextBounds.waterSurfaceY + 34, getSubstrateY(c.x, nextBounds) - bottomOffset)
+        );
+      } else {
+        if (c.zone === 'plant') {
+          c.zone = 'bottom';
+          c.resting = false;
+        }
+        c.x = remapCoordinateX(c.x, prevBounds, nextBounds, 20);
+        if (c.isHopping) {
+          c.y = remapWaterCoordinateY(c.y, c.x, prevBounds, nextBounds, 28, bottomOffset);
+        } else {
+          c.y = getSubstrateY(c.x, nextBounds) - bottomOffset;
+        }
+      }
     }
   }
 
@@ -792,7 +942,11 @@ export class CleanerSystem {
         const maxPlantReachX = Math.max(200, bounds.width * 0.3);
         const nearbyIndices: number[] = [];
         for (let i = 0; i < plants.length; i++) {
-          if (Math.abs(plants[i].x - c.x) <= maxPlantReachX) {
+          if (
+            plants[i].x >= 20 &&
+            plants[i].x <= bounds.width - 20 &&
+            Math.abs(plants[i].x - c.x) <= maxPlantReachX
+          ) {
             nearbyIndices.push(i);
           }
         }
@@ -821,8 +975,7 @@ export class CleanerSystem {
 
     if (c.zone === 'plant' && plants[c.anchorIndex]) {
       const plant = plants[c.anchorIndex];
-      const waterDepth = Math.max(120, bounds.substrateBaseY - bounds.waterSurfaceY);
-      const climbHeight = waterDepth * plant.heightRatio * c.anchorRatio;
+      const climbHeight = getAquascapeStage(bounds).depth * plant.heightRatio * c.anchorRatio;
       const blade = plant.blades[0];
       const swayX = blade ? Math.sin(blade.angles[0] || 0) * climbHeight * 0.7 : 0;
       const targetX = clamp(

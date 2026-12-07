@@ -124,6 +124,11 @@ export interface WorldBounds {
   waterSurfaceY: number;
   substrateBaseY: number;
   dpr: number;
+  zoomScale: number;
+  viewportWidth: number;
+  viewportHeight: number;
+  /** 정준(1280×800) 조경 좌표계에서 실제 수면선에 대응되는 상단 Y 한계 (조경 렌더링 전용) */
+  canonicalTopY?: number;
 }
 
 export interface SpineSegment {

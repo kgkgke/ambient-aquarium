@@ -1,4 +1,4 @@
-import { getSubstrateY } from '../engine/layoutSystem';
+import { getAquascapeStage, getSubstrateY } from '../engine/layoutSystem';
 import { clamp, createSeededRng } from '../engine/math';
 import type {
   AquascapeTheme,
@@ -263,13 +263,15 @@ export function drawGalleryThemeBackdropAtmosphere(
     ctx.fillRect(0, surf, w, h - surf);
   } else if (theme === 'paludarium') {
     // 중앙 뿌리굴 사이로 스며드는 황홀한 에메랄드 빛줄기 포털
+    const stage = getAquascapeStage(bounds);
+    const portalY = bounds.substrateBaseY - stage.depth * 0.28;
     const caveLight = ctx.createRadialGradient(
       w * 0.5,
-      surf + depth * 0.72,
+      portalY,
       12,
       w * 0.5,
-      surf + depth * 0.64,
-      Math.max(w, h) * 0.38
+      portalY,
+      Math.max(stage.width * 0.36, 160)
     );
     caveLight.addColorStop(0, 'rgba(74, 232, 148, 0.34)');
     caveLight.addColorStop(0.55, 'rgba(32, 152, 94, 0.14)');
@@ -836,9 +838,10 @@ export function drawGalleryThemeScapeBack(
       [0.64, '#b82246', 20],
       [0.74, '#368a2e', 24],
     ];
+    const topLimit = Math.min(surf, bounds.canonicalTopY ?? surf);
     for (const [u, col, size] of topLeaves) {
       const lx = w * u;
-      const ly = surf + 4;
+      const ly = topLimit + 4;
       ctx.fillStyle = col;
       for (let k = -2; k <= 2; k++) {
         ctx.save();
@@ -1072,6 +1075,11 @@ export function drawGalleryThemeScapeMid(
       ctx.fill();
     };
 
+    const topLimit = Math.min(surf, bounds.canonicalTopY ?? surf);
+    if (topLimit < surf - 2) {
+      drawRootBranch(w * 0.282, topLimit - 6, w * 0.281, (topLimit + surf) * 0.5, w * 0.28, surf, w * 0.28, surf + 4, w * 0.096, w * 0.09);
+      drawRootBranch(w * 0.708, topLimit - 6, w * 0.709, (topLimit + surf) * 0.5, w * 0.71, surf, w * 0.71, surf + 4, w * 0.1, w * 0.095);
+    }
     // 좌측 굵은 뿌리 줄기 -> 좌측 모서리 및 중앙 브릿지
     drawRootBranch(w * 0.28, surf - 4, w * 0.25, surf + depth * 0.24, w * 0.14, surf + depth * 0.62, w * 0.04, sub + 4, w * 0.09, w * 0.025);
     drawRootBranch(w * 0.3, surf + depth * 0.08, w * 0.38, caveTopY - 8, w * 0.54, caveTopY + 8, w * 0.66, caveTopY + depth * 0.06, w * 0.065, w * 0.03);

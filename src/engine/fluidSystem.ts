@@ -1,5 +1,9 @@
 import { clamp, createSeededRng, lerp } from './math';
-import { getSubstrateY } from './layoutSystem';
+import {
+  getSubstrateY,
+  remapCoordinateX,
+  remapWaterCoordinateY,
+} from './layoutSystem';
 import type {
   AmbientBubble,
   DecorPiece,
@@ -117,6 +121,17 @@ export class FluidSystem {
       b.x = clamp(b.x, 8, bounds.width - 8);
       const bottom = getSubstrateY(b.x, bounds);
       b.y = clamp(b.y, bounds.waterSurfaceY + 2, bottom);
+    }
+  }
+
+  public rescaleToBounds(prevBounds: WorldBounds, nextBounds: WorldBounds): void {
+    for (const r of this.ripples) {
+      r.x = remapCoordinateX(r.x, prevBounds, nextBounds, 0);
+      r.y = remapWaterCoordinateY(r.y, r.x, prevBounds, nextBounds, 0, 0);
+    }
+    for (const b of this.bubbles) {
+      b.x = remapCoordinateX(b.x, prevBounds, nextBounds, 8);
+      b.y = remapWaterCoordinateY(b.y, b.x, prevBounds, nextBounds, 2, 0);
     }
   }
 

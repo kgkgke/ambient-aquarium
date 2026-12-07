@@ -1,6 +1,7 @@
 import type { AquariumEngine } from '../engine/AquariumEngine';
 import { rgbString } from '../engine/ambienceSystem';
 import { isJellyfishSpecies } from '../engine/fishSystem';
+import { getAquascapeStage } from '../engine/layoutSystem';
 import { clamp } from '../engine/math';
 import type { AquariumRenderer } from './AquariumRenderer';
 import { drawRealisticJellyfishNightGlow } from './creatureDrawAquatic';
@@ -625,8 +626,8 @@ export class RealisticRenderer implements AquariumRenderer {
     shiftX: number,
     shiftY: number
   ): void {
-    const waterDepth = Math.max(120, engine.bounds.substrateBaseY - engine.bounds.waterSurfaceY);
-    const maxHeight = waterDepth * plant.heightRatio;
+    const stage = getAquascapeStage(engine.bounds);
+    const maxHeight = stage.depth * plant.heightRatio;
     const isBack = plant.layer === 'back';
 
     ctx.save();
@@ -635,7 +636,7 @@ export class RealisticRenderer implements AquariumRenderer {
     for (const blade of plant.blades) {
       const bladeHeight = maxHeight * blade.lengthRatio;
       const segLen = bladeHeight / blade.segmentCount;
-      let cx = plant.x + blade.offsetX + shiftX;
+      let cx = plant.x + blade.offsetX * stage.scale + shiftX;
       let cy = plant.baseY + shiftY;
       const points: Array<{ x: number; y: number }> = [{ x: cx, y: cy }];
 
@@ -648,17 +649,19 @@ export class RealisticRenderer implements AquariumRenderer {
         points.push({ x: cx, y: cy });
       }
 
+      const scaledW = blade.width * stage.scale;
+
       if (plant.kind === 'vallisneria') {
-        this.drawRibbonLeaf(ctx, points, blade.width, palette.vallisDark, palette.vallisLight);
+        this.drawRibbonLeaf(ctx, points, scaledW, palette.vallisDark, palette.vallisLight);
       } else if (plant.kind === 'sword') {
-        this.drawSwordLeaf(ctx, points, blade.width, palette.swordDark, palette.swordLight);
+        this.drawSwordLeaf(ctx, points, scaledW, palette.swordDark, palette.swordLight);
       } else if (plant.kind === 'javaFern') {
-        this.drawSwordLeaf(ctx, points, blade.width * 0.9, palette.fernDark, palette.fernLight);
+        this.drawSwordLeaf(ctx, points, scaledW * 0.9, palette.fernDark, palette.fernLight);
       } else if (plant.kind === 'redRotala') {
         this.drawRotalaStem(
           ctx,
           points,
-          blade.width,
+          scaledW,
           plant.tintColor ?? '#8c3040',
           plant.tintColor ?? '#9e1d52',
           plant.accentColor ?? '#ef498c',
@@ -668,17 +671,17 @@ export class RealisticRenderer implements AquariumRenderer {
         this.drawLotusLeaf(
           ctx,
           points,
-          blade.width,
+          scaledW,
           plant.tintColor ?? '#6b2f2a',
           plant.accentColor ?? '#b25b42'
         );
       } else if (plant.kind === 'hairgrass') {
-        this.drawRibbonLeaf(ctx, points, blade.width, '#2c6c2c', '#74cf4e');
+        this.drawRibbonLeaf(ctx, points, scaledW, '#2c6c2c', '#74cf4e');
       } else if (plant.kind === 'anemone') {
         this.drawAnemoneTentacle(
           ctx,
           points,
-          blade.width,
+          scaledW,
           plant.tintColor ?? '#2f7d42',
           plant.accentColor ?? '#9bf056'
         );
@@ -686,7 +689,7 @@ export class RealisticRenderer implements AquariumRenderer {
         this.drawRotalaStem(
           ctx,
           points,
-          blade.width,
+          scaledW,
           palette.rotalaStem,
           palette.rotalaLeaf,
           palette.blossomAccent

@@ -1,13 +1,39 @@
 import { clamp } from './math';
 import type { AquascapeTheme, DecorPiece, WorldBounds } from '../types/aquarium';
 
+export const AQUASCAPE_REF_WIDTH = 1280;
+export const AQUASCAPE_REF_HEIGHT = 800;
+export const AQUASCAPE_REF_SURFACE_Y = 72;
+export const AQUASCAPE_REF_SUBSTRATE_Y = 700;
+export const AQUASCAPE_REF_DEPTH = AQUASCAPE_REF_SUBSTRATE_Y - AQUASCAPE_REF_SURFACE_Y;
+export const AQUASCAPE_OUTER_WING_WIDTH = 180;
+
+export interface AquascapeStage {
+  scale: number;
+  offsetX: number;
+  offsetY: number;
+  width: number;
+  depth: number;
+  canonicalTopY: number;
+}
+
 /**
- * 화면 크기에 따라 수조의 수면선, 바닥 기준선 및 장식 배치를 계산한다.
+ * 화면 크기에 따라 수조의 수면선, 바닥 기준선 및 뷰포트·확대 배율 정보를 계산한다.
  * 상단 약 9%는 공기층으로 비워 두고 그 아래를 수면선으로 사용한다.
  */
-export function computeWorldBounds(width: number, height: number, dpr: number): WorldBounds {
+export function computeWorldBounds(
+  width: number,
+  height: number,
+  dpr: number,
+  zoomScale = 1,
+  viewportWidth?: number,
+  viewportHeight?: number
+): WorldBounds {
   const safeW = Math.max(120, width);
   const safeH = Math.max(120, height);
+  const safeZoom = clamp(zoomScale || 1, 0.4, 2.5);
+  const vpW = Math.max(120, Math.round(viewportWidth ?? safeW * safeZoom));
+  const vpH = Math.max(120, Math.round(viewportHeight ?? safeH * safeZoom));
   const waterSurfaceY = Math.round(clamp(safeH * 0.09, 16, safeH * 0.14));
   const substrateBaseY = Math.round(safeH * 0.875);
 
@@ -17,23 +43,147 @@ export function computeWorldBounds(width: number, height: number, dpr: number): 
     waterSurfaceY,
     substrateBaseY,
     dpr: clamp(dpr, 0.25, 12),
+    zoomScale: safeZoom,
+    viewportWidth: vpW,
+    viewportHeight: vpH,
   };
 }
 
 /**
- * 정규화 X 좌표 기반으로 부드러운 모래/자갈 바닥 높이(Y)를 반환한다.
- * 화면 크기나 가로/세로 비율이 바뀌어도 지형 형태가 일관되게 유지된다.
+ * 어항 배경·장식·수초가 1:1 동일 비율로 확대/축소되고 태블릿 세로 회전 시에도
+ * 가로/세로 찌그러짐 없이 자연스럽게 배치되도록 정준(1280×800) 조경 스테이지를 계산한다.
+ * 기준 배율은 줌 전 실제 CSS 뷰포트 크기만으로 결정되므로,
+ * zoomScale 변경 시 배경과 모든 객체가 동일한 비율로 함께 커지거나 작아진다.
+ */
+export function getAquascapeStage(bounds: WorldBounds): AquascapeStage {
+  const zoom = clamp(bounds.zoomScale || 1, 0.4, 2.5);
+  const cssW = Math.max(120, bounds.viewportWidth || bounds.width * zoom);
+  const cssH = Math.max(120, bounds.viewportHeight || bounds.height * zoom);
+  const cssSurf = Math.round(clamp(cssH * 0.09, 16, cssH * 0.14));
+  const cssSub = Math.round(cssH * 0.875);
+  const cssDepth = Math.max(120, cssSub - cssSurf);
+
+  const fitW = cssW / AQUASCAPE_REF_WIDTH;
+  const fitH = cssDepth / AQUASCAPE_REF_DEPTH;
+  const scale = fitW <= fitH ? Math.sqrt(fitW * fitH) : Math.min(fitW, fitH * 1.18);
+
+  const width = AQUASCAPE_REF_WIDTH * scale;
+  const depth = AQUASCAPE_REF_DEPTH * scale;
+  const offsetX = (bounds.width - width) * 0.5;
+  const offsetY = bounds.substrateBaseY - AQUASCAPE_REF_SUBSTRATE_Y * scale;
+  const canonicalTopY = Math.min(
+    AQUASCAPE_REF_SURFACE_Y,
+    (bounds.waterSurfaceY - offsetY) / Math.max(0.001, scale)
+  );
+
+  return {
+    scale,
+    offsetX,
+    offsetY,
+    width,
+    depth,
+    canonicalTopY,
+  };
+}
+
+/**
+ * 15종 아쿠아스케이프 드로잉 함수가 항상 찌그러짐 없는 정준 1280×800 좌표계에서 그려지도록
+ * 가상 정준 WorldBounds를 생성한다.
+ */
+export function createCanonicalScapeBounds(stage: AquascapeStage): WorldBounds {
+  return {
+    width: AQUASCAPE_REF_WIDTH,
+    height: AQUASCAPE_REF_HEIGHT,
+    waterSurfaceY: AQUASCAPE_REF_SURFACE_Y,
+    substrateBaseY: AQUASCAPE_REF_SUBSTRATE_Y,
+    dpr: 1,
+    zoomScale: 1,
+    viewportWidth: AQUASCAPE_REF_WIDTH,
+    viewportHeight: AQUASCAPE_REF_HEIGHT,
+    canonicalTopY: stage.canonicalTopY,
+  };
+}
+
+/**
+ * 줌 아웃이나 초광폭 화면에서 중앙 랜드마크는 1개만 유지한 채,
+ * 좌우 외곽 가장자리(외곽 180px 스트립)만 부드럽게 핑퐁 미러링해 빈 틈 없이 연장한다.
+ */
+export function mapCanonicalXWithWing(cx: number): number {
+  if (cx >= 0 && cx <= AQUASCAPE_REF_WIDTH) {
+    return cx;
+  }
+  const period = AQUASCAPE_OUTER_WING_WIDTH * 2;
+  if (cx < 0) {
+    const dist = -cx;
+    const mod = ((dist % period) + period) % period;
+    return mod <= AQUASCAPE_OUTER_WING_WIDTH ? mod : period - mod;
+  }
+  const dist = cx - AQUASCAPE_REF_WIDTH;
+  const mod = ((dist % period) + period) % period;
+  const inset = mod <= AQUASCAPE_OUTER_WING_WIDTH ? mod : period - mod;
+  return AQUASCAPE_REF_WIDTH - inset;
+}
+
+/**
+ * 정규화 정준 X 좌표 기반으로 부드러운 모래/자갈 바닥 높이(Y)를 반환한다.
+ * 배경 조경과 동일한 스테이지 변환·외곽 미러링을 사용해 수초·바위·생물이 바닥에 정확히 맞물린다.
  */
 export function getSubstrateY(x: number, bounds: WorldBounds): number {
-  const u = clamp(x / Math.max(1, bounds.width), 0, 1);
-  const amplitude = clamp(bounds.height * 0.022, 8, 26);
+  const stage = getAquascapeStage(bounds);
+  const rawCx = (x - stage.offsetX) / Math.max(0.001, stage.scale);
+  const cx = mapCanonicalXWithWing(rawCx);
+  const u = clamp(cx / AQUASCAPE_REF_WIDTH, 0, 1);
+  const refAmplitude = AQUASCAPE_REF_HEIGHT * 0.022;
 
-  const wave1 = Math.sin(u * Math.PI * 2.1 + 0.4) * amplitude * 0.65;
-  const wave2 = Math.sin(u * Math.PI * 5.2 - 0.8) * amplitude * 0.25;
-  const sideRise = Math.pow((u - 0.5) * 2, 2) * amplitude * 0.45;
+  const wave1 = Math.sin(u * Math.PI * 2.1 + 0.4) * refAmplitude * 0.65;
+  const wave2 = Math.sin(u * Math.PI * 5.2 - 0.8) * refAmplitude * 0.25;
+  const sideRise = Math.pow((u - 0.5) * 2, 2) * refAmplitude * 0.45;
 
-  const y = bounds.substrateBaseY + wave1 + wave2 - sideRise;
-  return clamp(y, bounds.waterSurfaceY + 80, bounds.height - 14);
+  const y = bounds.substrateBaseY + (wave1 + wave2 - sideRise) * stage.scale;
+  return clamp(y, bounds.waterSurfaceY + 60, bounds.height - 10);
+}
+
+/**
+ * 화면 리사이즈·줌 변경 시 X 좌표를 이전 월드에서 새 월드로 비례 이동시킨다.
+ */
+export function remapCoordinateX(
+  x: number,
+  prevBounds: WorldBounds,
+  nextBounds: WorldBounds,
+  margin: number
+): number {
+  const minX = margin;
+  const maxX = Math.max(minX + 4, nextBounds.width - margin);
+  const prevMin = margin;
+  const prevMax = Math.max(prevMin + 4, prevBounds.width - margin);
+  const prevSpan = prevMax - prevMin;
+  const ratio = prevSpan > 1 ? clamp((x - prevMin) / prevSpan, 0, 1) : 0.5;
+  return clamp(minX + ratio * (maxX - minX), minX, maxX);
+}
+
+/**
+ * 화면 리사이즈·줌 변경 시 수중 Y 좌표를 이전 수면~바닥 비율 그대로 새 경계에 매핑한다.
+ */
+export function remapWaterCoordinateY(
+  y: number,
+  newX: number,
+  prevBounds: WorldBounds,
+  nextBounds: WorldBounds,
+  topMargin: number,
+  bottomMargin: number
+): number {
+  const prevTop = prevBounds.waterSurfaceY + topMargin;
+  const prevBot = Math.max(prevTop + 12, prevBounds.substrateBaseY - bottomMargin);
+  const ratio = clamp((y - prevTop) / Math.max(1, prevBot - prevTop), 0, 1);
+
+  const nextTop = nextBounds.waterSurfaceY + topMargin;
+  const nextBottomLimit = Math.max(
+    nextTop + 12,
+    getSubstrateY(newX, nextBounds) - bottomMargin
+  );
+  const nextSubSpan = Math.max(nextTop + 12, nextBounds.substrateBaseY - bottomMargin);
+  const mapped = nextTop + ratio * (nextSubSpan - nextTop);
+  return clamp(mapped, nextTop, nextBottomLimit);
 }
 
 /**
@@ -160,14 +310,14 @@ export function createInitialDecor(bounds: WorldBounds): DecorPiece[] {
 }
 
 /**
- * 화면 리사이즈 시 기존 장식 객체의 좌표와 크기를 새 경계에 맞게 재계산한다.
+ * 화면 리사이즈·줌 변경 시 기존 장식 객체의 좌표와 크기를 조경 스테이지와 동일 배율로 재계산한다.
  */
 export function updateDecorLayout(pieces: DecorPiece[], bounds: WorldBounds): void {
-  const minDim = Math.min(bounds.width, bounds.height);
-  const scale = clamp(minDim / 780, 0.55, 1.35);
+  const stage = getAquascapeStage(bounds);
+  const scale = stage.scale;
 
   for (const piece of pieces) {
-    piece.x = piece.u * bounds.width;
+    piece.x = stage.offsetX + piece.u * stage.width;
     const groundY = getSubstrateY(piece.x, bounds);
 
     if (piece.kind === 'driftwood') {

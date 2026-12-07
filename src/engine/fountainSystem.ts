@@ -26,15 +26,19 @@ export class FountainSystem {
     this.syncLayout(bounds);
   }
 
-  public syncLayout(bounds: WorldBounds): void {
+  public syncLayout(bounds: WorldBounds, prevBounds?: WorldBounds): void {
+    const oldX = this.state.x;
+    const oldY = this.state.nozzleY;
     this.state.x = Math.round(clamp(bounds.width * this.state.u, 48, bounds.width * 0.3));
     this.state.nozzleY = bounds.waterSurfaceY + 2;
     const arcReach = clamp(bounds.width * 0.055, 34, 68);
     this.state.splashX = this.state.x + arcReach;
 
+    const dx = prevBounds ? this.state.x - oldX : 0;
+    const dy = prevBounds ? this.state.nozzleY - oldY : 0;
     for (const d of this.state.droplets) {
-      d.x = clamp(d.x, 8, bounds.width - 8);
-      d.y = clamp(d.y, 4, bounds.waterSurfaceY + 10);
+      d.x = clamp(d.x + dx, 8, Math.max(14, bounds.width - 8));
+      d.y = clamp(d.y + dy, 4, bounds.waterSurfaceY + 10);
     }
   }
 

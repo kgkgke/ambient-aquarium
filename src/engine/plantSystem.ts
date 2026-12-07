@@ -1,5 +1,5 @@
 import { clamp, createSeededRng, lerp } from './math';
-import { getSubstrateY } from './layoutSystem';
+import { getAquascapeStage, getSubstrateY, remapCoordinateX } from './layoutSystem';
 import type { FluidSystem } from './fluidSystem';
 import type {
   AquascapeTheme,
@@ -250,8 +250,7 @@ export class PlantSystem {
       ];
     }
 
-    const waterDepth = Math.max(120, bounds.substrateBaseY - bounds.waterSurfaceY);
-
+    const stage = getAquascapeStage(bounds);
     for (const spec of specList) {
       const blades: PlantBlade[] = [];
       for (let b = 0; b < spec.blades; b++) {
@@ -314,8 +313,8 @@ export class PlantSystem {
         });
       }
 
-      const x = spec.u * bounds.width;
-      const elevOffset = waterDepth * (spec.elevationRatio ?? 0);
+      const x = stage.offsetX + spec.u * stage.width;
+      const elevOffset = stage.depth * (spec.elevationRatio ?? 0);
       const baseY = Math.max(
         bounds.waterSurfaceY + 34,
         getSubstrateY(x, bounds) + (spec.layer === 'front' ? 5 : 2) - elevOffset
@@ -372,18 +371,20 @@ export class PlantSystem {
     }
   }
 
-  public syncLayout(bounds: WorldBounds): void {
-    const waterDepth = Math.max(120, bounds.substrateBaseY - bounds.waterSurfaceY);
+  public syncLayout(bounds: WorldBounds, prevBounds?: WorldBounds): void {
+    const stage = getAquascapeStage(bounds);
     for (const plant of this.rootedPlants) {
-      plant.x = plant.u * bounds.width;
-      const elevOffset = waterDepth * (plant.elevationRatio ?? 0);
+      plant.x = stage.offsetX + plant.u * stage.width;
+      const elevOffset = stage.depth * (plant.elevationRatio ?? 0);
       plant.baseY = Math.max(
         bounds.waterSurfaceY + 34,
         getSubstrateY(plant.x, bounds) + (plant.layer === 'front' ? 5 : 2) - elevOffset
       );
     }
     for (const fp of this.floatingPlants) {
-      fp.x = clamp(fp.x, 18, Math.max(24, bounds.width - 18));
+      fp.x = prevBounds
+        ? remapCoordinateX(fp.x, prevBounds, bounds, 18)
+        : clamp(fp.x, 18, Math.max(24, bounds.width - 18));
       fp.y = bounds.waterSurfaceY;
     }
   }
@@ -396,16 +397,16 @@ export class PlantSystem {
     fishes: FishEntity[],
     fountainSplashX?: number
   ): void {
-    const waterDepth = Math.max(120, bounds.substrateBaseY - bounds.waterSurfaceY);
+    const stage = getAquascapeStage(bounds);
 
     // 바닥 수초 세그먼트 흔들림 계산
     for (const plant of this.rootedPlants) {
-      const plantMaxHeight = waterDepth * plant.heightRatio;
+      const plantMaxHeight = stage.depth * plant.heightRatio;
 
       for (const blade of plant.blades) {
         const bladeHeight = plantMaxHeight * blade.lengthRatio;
         const segLen = bladeHeight / blade.segmentCount;
-        let curX = plant.x + blade.offsetX;
+        let curX = plant.x + blade.offsetX * stage.scale;
         let curY = plant.baseY;
         let accumAngle = 0;
 

@@ -6,7 +6,11 @@ import {
   lerp,
   normalizeAngle,
 } from './math';
-import { getSubstrateY } from './layoutSystem';
+import {
+  getSubstrateY,
+  remapCoordinateX,
+  remapWaterCoordinateY,
+} from './layoutSystem';
 import type { FluidSystem } from './fluidSystem';
 import type { FoodSystem } from './foodSystem';
 import type {
@@ -1377,6 +1381,53 @@ export class FishSystem {
       for (const seg of fish.segments) {
         seg.x += dx;
         seg.y += dy;
+      }
+    }
+  }
+
+  public rescaleToBounds(prevBounds: WorldBounds, nextBounds: WorldBounds): void {
+    for (const fish of this.fishes) {
+      if (fish.leaving) {
+        fish.leaveTargetX =
+          fish.leaveTargetX < prevBounds.width * 0.5 ? -80 : nextBounds.width + 80;
+        continue;
+      }
+
+      const bottomMargin = fish.species === 'jellyfishLong' ? 38 : 20;
+      const newX = remapCoordinateX(fish.x, prevBounds, nextBounds, 16);
+      const newY = remapWaterCoordinateY(
+        fish.y,
+        newX,
+        prevBounds,
+        nextBounds,
+        16,
+        bottomMargin
+      );
+
+      const dx = newX - fish.x;
+      const dy = newY - fish.y;
+      fish.x = newX;
+      fish.y = newY;
+      for (const seg of fish.segments) {
+        seg.x += dx;
+        seg.y += dy;
+      }
+
+      if (fish.reactionMode !== 'none') {
+        fish.reactionTargetX = remapCoordinateX(
+          fish.reactionTargetX,
+          prevBounds,
+          nextBounds,
+          24
+        );
+        fish.reactionTargetY = remapWaterCoordinateY(
+          fish.reactionTargetY,
+          fish.reactionTargetX,
+          prevBounds,
+          nextBounds,
+          24,
+          24
+        );
       }
     }
   }

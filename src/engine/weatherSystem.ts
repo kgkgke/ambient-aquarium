@@ -1,5 +1,10 @@
 import { clamp, createSeededRng } from './math';
-import { getSubstrateY } from './layoutSystem';
+import {
+  getAquascapeStage,
+  getSubstrateY,
+  remapCoordinateX,
+  remapWaterCoordinateY,
+} from './layoutSystem';
 import type { FluidSystem } from './fluidSystem';
 import type {
   EffectiveWeather,
@@ -66,6 +71,44 @@ export class WeatherSystem {
       s.x = clamp(s.x, 6, bounds.width - 6);
       const bottom = getSubstrateY(s.x, bounds) - 2;
       s.y = clamp(s.y, -12, bottom);
+    }
+  }
+
+  public rescaleToBounds(prevBounds: WorldBounds, nextBounds: WorldBounds): void {
+    for (const d of this.rainDrops) {
+      d.x = remapCoordinateX(d.x, prevBounds, nextBounds, 0);
+      const surfRatio = clamp(
+        (d.y + 20) / Math.max(1, prevBounds.waterSurfaceY + 28),
+        0,
+        1
+      );
+      d.y = clamp(
+        -20 + surfRatio * (nextBounds.waterSurfaceY + 28),
+        -20,
+        nextBounds.waterSurfaceY + 8
+      );
+    }
+    for (const t of this.rainTrails) {
+      t.x = remapCoordinateX(t.x, prevBounds, nextBounds, 4);
+      t.y = remapWaterCoordinateY(t.y, t.x, prevBounds, nextBounds, 0, 4);
+    }
+    for (const s of this.snowflakes) {
+      s.x = remapCoordinateX(s.x, prevBounds, nextBounds, 6);
+      const bottom = getSubstrateY(s.x, nextBounds) - 2;
+      if (s.resting) {
+        s.y = bottom;
+      } else {
+        const yRatio = clamp(
+          (s.y + 12) / Math.max(1, prevBounds.substrateBaseY + 10),
+          0,
+          1
+        );
+        s.y = clamp(
+          -12 + yRatio * (nextBounds.substrateBaseY + 10),
+          -12,
+          bottom
+        );
+      }
     }
   }
 
@@ -203,9 +246,10 @@ export class WeatherSystem {
 
       // 수초 잎 상단 부근에 가끔 잠시 걸렸다가 녹아 사라짐
       if (inWater && s.y > bounds.substrateBaseY - waterDepth * 0.5) {
+        const plantDepth = getAquascapeStage(bounds).depth;
         for (const p of plants) {
           if (Math.abs(s.x - p.x) < 16) {
-            const topY = p.baseY - waterDepth * p.heightRatio * 0.78;
+            const topY = p.baseY - plantDepth * p.heightRatio * 0.78;
             if (Math.abs(s.y - topY) < 4 && this.rng() < 0.14) {
               s.resting = true;
               break;

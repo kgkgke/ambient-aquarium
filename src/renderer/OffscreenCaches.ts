@@ -1,5 +1,5 @@
 import { createSeededRng } from '../engine/math';
-import { getSubstrateY } from '../engine/layoutSystem';
+import { getAquascapeStage, getSubstrateY } from '../engine/layoutSystem';
 import {
   drawThemeBackdropAtmosphere,
   drawThemeScapeBack,
@@ -8,6 +8,7 @@ import {
   getThemeSubstrateColors,
   getThemeWaterColors,
 } from './aquascapeDraw';
+import { renderProjectedScapeLayer } from './aquascapeStage';
 import type {
   AquascapeTheme,
   ResolvedSeason,
@@ -42,6 +43,8 @@ export class OffscreenCaches {
   private cachedWidth = 0;
   private cachedHeight = 0;
   private cachedDprKey = 0;
+  private cachedZoomKey = 0;
+  private cachedStageKey = 0;
   private cachedSeason: ResolvedSeason | null = null;
   private cachedTheme: AquascapeTheme | null = null;
 
@@ -74,10 +77,14 @@ export class OffscreenCaches {
     const w = Math.round(bounds.width);
     const h = Math.round(bounds.height);
     const dprKey = Math.round(bounds.dpr * 100);
+    const zoomKey = Math.round(bounds.zoomScale * 1000);
+    const stageKey = Math.round(getAquascapeStage(bounds).scale * 1000);
     if (
       w === this.cachedWidth &&
       h === this.cachedHeight &&
       dprKey === this.cachedDprKey &&
+      zoomKey === this.cachedZoomKey &&
+      stageKey === this.cachedStageKey &&
       palette.id === this.cachedSeason &&
       theme === this.cachedTheme &&
       this.backdropCanvas.width > 0 &&
@@ -99,6 +106,8 @@ export class OffscreenCaches {
     this.cachedWidth = w;
     this.cachedHeight = h;
     this.cachedDprKey = dprKey;
+    this.cachedZoomKey = zoomKey;
+    this.cachedStageKey = stageKey;
     this.cachedSeason = palette.id;
     this.cachedTheme = theme;
     this.rebuildCount += 1;
@@ -114,6 +123,8 @@ export class OffscreenCaches {
     this.cachedWidth = 0;
     this.cachedHeight = 0;
     this.cachedDprKey = 0;
+    this.cachedZoomKey = 0;
+    this.cachedStageKey = 0;
     this.cachedSeason = null;
     this.cachedTheme = null;
     this.backdropCanvas.width = 0;
@@ -455,9 +466,12 @@ export class OffscreenCaches {
   ): void {
     const w = Math.max(1, Math.round(bounds.width));
     const h = Math.max(1, Math.round(bounds.height));
+    const stage = getAquascapeStage(bounds);
     const offsetY = Math.max(
       0,
-      Math.floor(bounds.substrateBaseY - Math.max(48, bounds.height * 0.08))
+      Math.floor(
+        bounds.substrateBaseY - Math.max(48, bounds.height * 0.08, 32 * stage.scale + 20)
+      )
     );
     const subH = Math.max(1, h - offsetY + 6);
     const subColors = getThemeSubstrateColors(theme, palette);
@@ -585,7 +599,15 @@ export class OffscreenCaches {
       if (ctx) {
         ctx.save();
         ctx.scale(cacheScale, cacheScale);
-        builders[i](ctx, bounds, theme, palette);
+        renderProjectedScapeLayer(
+          ctx,
+          bounds,
+          theme,
+          palette,
+          builders[i],
+          cacheScale,
+          this.maxCacheEdge
+        );
         ctx.restore();
       }
     }

@@ -1,5 +1,9 @@
 import { clamp, createSeededRng } from './math';
-import { getSubstrateY } from './layoutSystem';
+import {
+  getSubstrateY,
+  remapCoordinateX,
+  remapWaterCoordinateY,
+} from './layoutSystem';
 import type { FluidSystem } from './fluidSystem';
 import type { PelletFood, WaferFood, WorldBounds } from '../types/aquarium';
 
@@ -158,6 +162,23 @@ export class FoodSystem {
       w.x = clamp(w.x, 26, Math.max(32, bounds.width - 26));
       const groundY = getSubstrateY(w.x, bounds) - 14;
       w.y = clamp(w.y, bounds.waterSurfaceY + 22, Math.max(bounds.waterSurfaceY + 30, groundY));
+    }
+  }
+
+  public rescaleToBounds(prevBounds: WorldBounds, nextBounds: WorldBounds): void {
+    for (const p of this.pellets) {
+      p.x = remapCoordinateX(p.x, prevBounds, nextBounds, 14);
+      const groundY = getSubstrateY(p.x, nextBounds) - p.radius;
+      if (p.settled) {
+        p.y = groundY;
+      } else {
+        p.y = remapWaterCoordinateY(p.y, p.x, prevBounds, nextBounds, 2, p.radius);
+      }
+    }
+
+    for (const w of this.wafers) {
+      w.x = remapCoordinateX(w.x, prevBounds, nextBounds, 26);
+      w.y = remapWaterCoordinateY(w.y, w.x, prevBounds, nextBounds, 22, 14);
     }
   }
 }

@@ -64,9 +64,18 @@ export class AquariumEngine {
     width: number,
     height: number,
     dpr: number,
-    initialSettings: Partial<AquariumSettings> = {}
+    initialSettings: Partial<AquariumSettings> = {},
+    viewportWidth?: number,
+    viewportHeight?: number
   ) {
-    this.bounds = computeWorldBounds(width, height, dpr);
+    this.bounds = computeWorldBounds(
+      width,
+      height,
+      dpr,
+      initialSettings.zoomScale ?? 1,
+      viewportWidth,
+      viewportHeight
+    );
     this.aquascapeTheme = initialSettings.aquascapeTheme ?? 'planted';
     this.nightNeonGlow = initialSettings.nightNeonGlow ?? true;
     this.decor = createDecorForTheme(this.aquascapeTheme, this.bounds);
@@ -131,28 +140,46 @@ export class AquariumEngine {
   }
 
   /**
-   * 화면 회전 및 분할 화면 리사이즈 시 개체를 리셋하지 않고 새 경계 내로 부드럽게 클램프한다.
+   * 화면 회전, 분할 화면 리사이즈 및 확대/축소 시 개체가 구석에 쏠리지 않도록 새 경계 비율에 맞춰 재매핑한다.
    */
-  public resize(width: number, height: number, dpr: number): void {
-    const prevW = this.bounds.width;
-    const prevH = this.bounds.height;
-    this.bounds = computeWorldBounds(width, height, dpr);
+  public resize(
+    width: number,
+    height: number,
+    dpr: number,
+    zoomScale?: number,
+    viewportWidth?: number,
+    viewportHeight?: number
+  ): void {
+    const prevBounds = this.bounds;
+    this.bounds = computeWorldBounds(
+      width,
+      height,
+      dpr,
+      zoomScale ?? prevBounds.zoomScale,
+      viewportWidth,
+      viewportHeight
+    );
     updateDecorLayout(this.decor, this.bounds);
     this.airPump.syncLayout(this.bounds);
-    this.fountain.syncLayout(this.bounds);
-    this.plants.syncLayout(this.bounds);
-    this.fluid.clampToBounds(this.bounds);
-    this.weather.clampToBounds(this.bounds);
-    this.food.clampToBounds(this.bounds);
+    this.fountain.syncLayout(this.bounds, prevBounds);
+    this.plants.syncLayout(this.bounds, prevBounds);
+    this.fluid.rescaleToBounds(prevBounds, this.bounds);
+    this.weather.rescaleToBounds(prevBounds, this.bounds);
+    this.food.rescaleToBounds(prevBounds, this.bounds);
     if (
       this.simTime < 0.8 &&
-      (Math.abs(width - prevW) > 24 || Math.abs(height - prevH) > 24)
+      (Math.abs(width - prevBounds.width) > 24 || Math.abs(height - prevBounds.height) > 24)
     ) {
       this.fish.scatterRandomly(this.bounds);
     } else {
-      this.fish.clampToBounds(this.bounds);
+      this.fish.rescaleToBounds(prevBounds, this.bounds);
     }
-    this.cleaners.clampToBounds(this.bounds, this.decor, this.plants.rootedPlants);
+    this.cleaners.rescaleToBounds(
+      prevBounds,
+      this.bounds,
+      this.decor,
+      this.plants.rootedPlants
+    );
   }
 
   public setAquascapeTheme(theme: AquascapeTheme): void {

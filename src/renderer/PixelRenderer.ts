@@ -1,6 +1,6 @@
 import type { AquariumEngine } from '../engine/AquariumEngine';
 import { rgbString } from '../engine/ambienceSystem';
-import { getSubstrateY } from '../engine/layoutSystem';
+import { getAquascapeStage, getSubstrateY } from '../engine/layoutSystem';
 import { clamp, createSeededRng } from '../engine/math';
 import {
   drawThemeBackdropAtmosphere,
@@ -10,6 +10,7 @@ import {
   getPixelThemePalette,
   getThemeWaterColors,
 } from './aquascapeDraw';
+import { renderProjectedScapeLayer } from './aquascapeStage';
 import type { AquariumRenderer } from './AquariumRenderer';
 import type {
   AquascapeTheme,
@@ -113,6 +114,8 @@ export class PixelRenderer implements AquariumRenderer {
   private cachedWorldH = 0;
   private cachedLowW = 0;
   private cachedLowH = 0;
+  private cachedZoomKey = 0;
+  private cachedStageKey = 0;
   private cachedSeason: ResolvedSeason | null = null;
   private cachedTheme: AquascapeTheme | null = null;
   private cacheRebuildCount = 0;
@@ -154,6 +157,8 @@ export class PixelRenderer implements AquariumRenderer {
     this.cachedWorldH = 0;
     this.cachedLowW = 0;
     this.cachedLowH = 0;
+    this.cachedZoomKey = 0;
+    this.cachedStageKey = 0;
     this.cachedSeason = null;
     this.cachedTheme = null;
     this.lowResCanvas.width = 0;
@@ -285,9 +290,9 @@ export class PixelRenderer implements AquariumRenderer {
       pctx.fillRect(0, surfacePxY, grid.lowResW, grid.lowResH - surfacePxY);
     }
 
-    // 12. 픽셀 청소 생물 & 관상어
-    const cleanerScale = engine.cleaners.creatureScale;
-    const fishScale = engine.fish.creatureScale;
+    // 12. 픽셀 청소 생물 & 관상어 (어항 줌 배율과 함께 균일 스케일링)
+    const cleanerScale = clamp(engine.cleaners.creatureScale * bounds.zoomScale, 0.35, 3.5);
+    const fishScale = clamp(engine.fish.creatureScale * bounds.zoomScale, 0.35, 3.5);
     for (const c of engine.cleaners.cleaners) {
       if (c.zone !== 'glass') this.drawPixelCleaner(pctx, c, px, cleanerScale);
     }
@@ -428,7 +433,7 @@ export class PixelRenderer implements AquariumRenderer {
     const deepNightGlow = clamp((visuals.nightFactor - 0.62) / 0.38, 0, 1);
     const glowStrength = eveningGlow * 0.30 + deepNightGlow * 0.42;
     if (engine.nightNeonGlow && glowStrength > 0.01) {
-      const sc = clamp(fishScale, 0.4, 2.5);
+      const sc = clamp(fishScale, 0.35, 3.5);
       const k = (v: number) => Math.round(v * sc);
       const sz = (v: number) => Math.max(1, Math.round(v * sc));
       pctx.save();
@@ -522,6 +527,9 @@ export class PixelRenderer implements AquariumRenderer {
   ): PixelGridSpec {
     const worldW = Math.round(bounds.width);
     const worldH = Math.round(bounds.height);
+    const zoomKey = Math.round(bounds.zoomScale * 1000);
+    const stage = getAquascapeStage(bounds);
+    const stageKey = Math.round(stage.scale * 1000);
     const physicalW = Math.max(1, Math.round(bounds.width * bounds.dpr));
     const physicalH = Math.max(1, Math.round(bounds.height * bounds.dpr));
     const grid = computePixelGrid(physicalW, physicalH);
@@ -532,6 +540,8 @@ export class PixelRenderer implements AquariumRenderer {
       this.cachedWorldH === worldH &&
       this.cachedLowW === grid.lowResW &&
       this.cachedLowH === grid.lowResH &&
+      this.cachedZoomKey === zoomKey &&
+      this.cachedStageKey === stageKey &&
       this.cachedSeason === palette.id &&
       this.cachedTheme === theme &&
       this.backdropCanvas.width > 0 &&
@@ -544,6 +554,8 @@ export class PixelRenderer implements AquariumRenderer {
     this.cachedWorldH = worldH;
     this.cachedLowW = grid.lowResW;
     this.cachedLowH = grid.lowResH;
+    this.cachedZoomKey = zoomKey;
+    this.cachedStageKey = stageKey;
     this.cachedSeason = palette.id;
     this.cachedTheme = theme;
     this.cacheRebuildCount += 1;
@@ -611,6 +623,7 @@ export class PixelRenderer implements AquariumRenderer {
       const scapeW = grid.lowResW + 4;
       const scapeH = grid.lowResH + 4;
       const builders = [drawThemeScapeBack, drawThemeScapeMid, drawThemeScapeFore];
+      const maxPixEdge = Math.max(grid.lowResW, grid.lowResH) * 2;
       for (let i = 0; i < scapeTargets.length; i++) {
         const c = scapeTargets[i];
         c.width = scapeW;
@@ -620,7 +633,15 @@ export class PixelRenderer implements AquariumRenderer {
           lctx.save();
           lctx.translate(2, 2);
           lctx.scale(toPx, toPx);
-          builders[i](lctx, bounds, theme, palette);
+          renderProjectedScapeLayer(
+            lctx,
+            bounds,
+            theme,
+            palette,
+            builders[i],
+            toPx,
+            maxPixEdge
+          );
           lctx.restore();
           ditherQuantizeCanvas(lctx, scapeW, scapeH, false);
         }
@@ -630,7 +651,7 @@ export class PixelRenderer implements AquariumRenderer {
     // 3. 픽셀 모래 바닥 별도 캐시 생성 (픽셀 시프트 시 틈이 없도록 좌우/하단 여유 확보)
     const minSandPx = Math.max(
       0,
-      Math.floor(getSubstrateY(bounds.width * 0.5, bounds) * toPx - 14)
+      Math.floor((bounds.substrateBaseY - Math.max(36, 30 * stage.scale + 14)) * toPx)
     );
     this.sandOffsetPx = minSandPx;
     this.sandCanvas.width = grid.lowResW + 4;
@@ -711,16 +732,16 @@ export class PixelRenderer implements AquariumRenderer {
   ): void {
     const palette = engine.ambience.palette;
     const [darkC, midC, lightC] = palette.pixelPalette.plantColors;
-    const waterDepth = Math.max(120, engine.bounds.substrateBaseY - engine.bounds.waterSurfaceY);
+    const stage = getAquascapeStage(engine.bounds);
 
     for (const plant of engine.plants.rootedPlants) {
       if (plant.layer !== layer) continue;
-      const maxH = waterDepth * plant.heightRatio;
+      const maxH = stage.depth * plant.heightRatio;
 
       for (const blade of plant.blades) {
         const bladeH = maxH * blade.lengthRatio;
         const segLen = bladeH / blade.segmentCount;
-        let cx = plant.x + blade.offsetX;
+        let cx = plant.x + blade.offsetX * stage.scale;
         let cy = plant.baseY;
         let accumAngle = 0;
 
@@ -845,7 +866,7 @@ export class PixelRenderer implements AquariumRenderer {
     const hx = px(head.x);
     const hy = px(head.y);
     const dir = Math.cos(fish.heading) >= 0 ? 1 : -1;
-    const sc = clamp(creatureScale, 0.4, 2.5);
+    const sc = clamp(creatureScale, 0.35, 3.5);
     const k = (v: number) => Math.round(v * sc);
     const sz = (v: number) => Math.max(1, Math.round(v * sc));
 
@@ -1271,7 +1292,7 @@ export class PixelRenderer implements AquariumRenderer {
   ): void {
     const cx = px(c.x);
     const cy = px(c.y);
-    const sc = clamp(creatureScale, 0.4, 2.5);
+    const sc = clamp(creatureScale, 0.35, 3.5);
     const k = (v: number) => Math.round(v * sc);
     const sz = (v: number) => Math.max(1, Math.round(v * sc));
 

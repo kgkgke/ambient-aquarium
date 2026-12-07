@@ -143,7 +143,7 @@ export function App() {
     const worldW = Math.max(120, Math.round(cssW / initZoom));
     const worldH = Math.max(120, Math.round(cssH / initZoom));
     const renderDpr = Math.max((cssW * deviceDpr) / worldW, (cssH * deviceDpr) / worldH);
-    return new AquariumEngine(worldW, worldH, renderDpr, settings);
+    return new AquariumEngine(worldW, worldH, renderDpr, settings, cssW, cssH);
   });
 
   const realisticRendererRef = useRef<RealisticRenderer | null>(null);
@@ -536,8 +536,15 @@ export function App() {
   );
 
   const handleResize = useCallback(
-    (width: number, height: number, dpr: number) => {
-      engine.resize(width, height, dpr);
+    (
+      width: number,
+      height: number,
+      dpr: number,
+      zoomScale: number,
+      viewportWidth: number,
+      viewportHeight: number
+    ) => {
+      engine.resize(width, height, dpr, zoomScale, viewportWidth, viewportHeight);
       getRendererForStyle(settingsRef.current.artStyle).rebuildCaches(engine);
       syncDomTelemetry();
     },

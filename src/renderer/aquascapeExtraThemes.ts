@@ -1,4 +1,4 @@
-import { getSubstrateY } from '../engine/layoutSystem';
+import { getAquascapeStage, getSubstrateY } from '../engine/layoutSystem';
 import { clamp, createSeededRng } from '../engine/math';
 import type {
   AquascapeTheme,
@@ -153,6 +153,8 @@ export function drawExtraThemeBackdropAtmosphere(
     ctx.fillRect(0, surf, w, h - surf);
   } else if (theme === 'moonStone') {
     // 어두운 배경 가운데 위에서 아래로 꽂히는 드라마틱한 스포트라이트 빔
+    const stage = getAquascapeStage(bounds);
+    const stageW = stage.width;
     const spotX = w * 0.5;
     const beamGrad = ctx.createLinearGradient(spotX, surf, spotX, h);
     beamGrad.addColorStop(0, 'rgba(232, 240, 204, 0.34)');
@@ -161,20 +163,20 @@ export function drawExtraThemeBackdropAtmosphere(
 
     ctx.fillStyle = beamGrad;
     ctx.beginPath();
-    ctx.moveTo(spotX - w * 0.09, surf);
-    ctx.lineTo(spotX + w * 0.09, surf);
-    ctx.lineTo(spotX + w * 0.32, h);
-    ctx.lineTo(spotX - w * 0.32, h);
+    ctx.moveTo(spotX - stageW * 0.09, surf);
+    ctx.lineTo(spotX + stageW * 0.09, surf);
+    ctx.lineTo(spotX + stageW * 0.32, h);
+    ctx.lineTo(spotX - stageW * 0.32, h);
     ctx.closePath();
     ctx.fill();
 
     const radialSpot = ctx.createRadialGradient(
       spotX,
-      surf + depth * 0.45,
+      bounds.substrateBaseY - stage.depth * 0.45,
       10,
       spotX,
-      surf + depth * 0.5,
-      Math.max(w, h) * 0.38
+      bounds.substrateBaseY - stage.depth * 0.45,
+      Math.max(stageW * 0.36, 140)
     );
     radialSpot.addColorStop(0, 'rgba(218, 236, 174, 0.16)');
     radialSpot.addColorStop(1, 'rgba(0, 0, 0, 0)');
@@ -585,7 +587,8 @@ function drawTreeTrunkVertical(
     mossMid: string;
     mossLight: string;
   },
-  withMoss = true
+  withMoss = true,
+  mossTopY?: number
 ): void {
   const rng = createSeededRng(seed);
   const h = Math.max(40, bottomY - topY);
@@ -646,13 +649,15 @@ function drawTreeTrunkVertical(
 
   ctx.restore();
 
-  // 상단·중단 울창한 이끼 뭉치
+  // 상단·중단 울창한 이끼 뭉치 (기둥이 수면 위까지 연장되어도 이끼는 원래 위치/크기 유지)
   if (withMoss) {
-    const mossHeight = h * (0.22 + rng() * 0.16);
+    const mossStartY = mossTopY ?? topY;
+    const mossBaseH = Math.max(40, bottomY - mossStartY);
+    const mossHeight = mossBaseH * (0.22 + rng() * 0.16);
     drawMossBlob(
       ctx,
       cx,
-      topY + mossHeight * 0.45,
+      mossStartY + mossHeight * 0.45,
       topW * 0.68,
       mossHeight * 0.52,
       seed + 19,
@@ -664,7 +669,7 @@ function drawTreeTrunkVertical(
       drawMossBlob(
         ctx,
         cx - botW * 0.15,
-        topY + h * (0.45 + rng() * 0.18),
+        mossStartY + mossBaseH * (0.45 + rng() * 0.18),
         botW * 0.48,
         botW * 0.36,
         seed + 41,
@@ -731,13 +736,14 @@ export function drawExtraThemeScapeBack(
 
     // 2. 원경 얇고 안개에 젖은 직립 나무줄기들 (5그루)
     const distantUs = [0.21, 0.38, 0.57, 0.68, 0.83];
+    const topLimit = Math.min(surf, bounds.canonicalTopY ?? surf);
     for (let i = 0; i < distantUs.length; i++) {
       const tx = w * distantUs[i];
       const trunkW = clamp(w * (0.018 + (i % 2) * 0.008), 6, 16);
       drawTreeTrunkVertical(
         ctx,
         tx,
-        surf - 4,
+        topLimit - 6,
         getSubstrateY(tx, bounds) + 8,
         trunkW * 0.88,
         trunkW * 1.05,
@@ -989,6 +995,7 @@ export function drawExtraThemeScapeMid(
       [0.74, 0.046, true],
       [0.89, 0.052, false],
     ];
+    const topLimit = Math.min(surf, bounds.canonicalTopY ?? surf);
     for (let i = 0; i < heroTrunks.length; i++) {
       const [u, wRatio, moss] = heroTrunks[i];
       const tx = w * u;
@@ -996,7 +1003,7 @@ export function drawExtraThemeScapeMid(
       drawTreeTrunkVertical(
         ctx,
         tx,
-        surf - 4,
+        topLimit - 6,
         getSubstrateY(tx, bounds) + 12,
         bw * 0.82,
         bw * 1.12,
@@ -1009,7 +1016,8 @@ export function drawExtraThemeScapeMid(
           mossMid: '#3c8824',
           mossLight: '#72c83a',
         },
-        moss
+        moss,
+        surf - 4
       );
     }
 

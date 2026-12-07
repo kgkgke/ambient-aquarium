@@ -1,5 +1,5 @@
 import { clamp, createSeededRng } from './math';
-import { getSubstrateY } from './layoutSystem';
+import { getAquascapeStage, getSubstrateY } from './layoutSystem';
 import type { FluidSystem } from './fluidSystem';
 import type { AirPumpState, AirPumpStyle, WorldBounds } from '../types/aquarium';
 
@@ -32,9 +32,11 @@ export class AirPumpSystem {
   }
 
   public syncLayout(bounds: WorldBounds): void {
-    const minDim = Math.min(bounds.width, bounds.height);
-    const scale = clamp(minDim / 780, 0.65, 1.3);
-    this.state.x = Math.round(bounds.width * this.state.u);
+    const stage = getAquascapeStage(bounds);
+    const scale = stage.scale;
+    this.state.x = Math.round(
+      clamp(stage.offsetX + stage.width * this.state.u, 36, Math.max(40, bounds.width - 36))
+    );
     this.state.y = getSubstrateY(this.state.x, bounds) + 5 * scale;
     this.state.width = 74 * scale;
     this.state.height = 54 * scale;
