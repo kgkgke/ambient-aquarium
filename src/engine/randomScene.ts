@@ -29,6 +29,12 @@ const ALL_THEMES: AquascapeTheme[] = [
   'moonStone',
   'forest',
   'meadow',
+  'neonCoral',
+  'deepReef',
+  'neonRock',
+  'iwagumi',
+  'reedStream',
+  'paludarium',
 ];
 
 function randInt(min: number, max: number): number {
@@ -78,16 +84,16 @@ function buildRandomCountsForTheme(
 ): { fishCounts: FishCounts; cleanerCounts: CleanerCounts } {
   const fish = zeroFishCounts();
 
-  if (theme === 'coral') {
-    // 산호초 어항 테마: 해수 리프 어종 + 해파리 + 해마 + 거북이
+  if (theme === 'coral' || theme === 'neonCoral' || theme === 'deepReef') {
+    // 산호초·심해 어항 테마: 해수 리프 어종 + 해파리 + 해마 + 거북이
     fish.clownfish = randInt(2, 6);
     fish.blueTang = randInt(1, 3);
     fish.yellowTang = randInt(1, 4);
     fish.butterflyfish = randInt(1, 4);
     if (Math.random() < 0.35) fish.rainbowfish = randInt(2, 5);
     if (Math.random() < 0.65) fish.miniTurtle = randInt(1, 2);
-    if (Math.random() < 0.75) addRandomJellyfish(fish, 3);
-    if (Math.random() < 0.75) fish.seahorse = randInt(2, 4);
+    if (Math.random() < 0.8) addRandomJellyfish(fish, 3);
+    if (Math.random() < 0.8) fish.seahorse = randInt(2, 4);
 
     return {
       fishCounts: fish,
@@ -104,9 +110,9 @@ function buildRandomCountsForTheme(
   const schoolingPool: FishSpecies[] =
     theme === 'wood' || theme === 'forest'
       ? ['neonTetra', 'rummyNose', 'rasbora', 'hastatus']
-      : theme === 'rock' || theme === 'moonStone'
+      : theme === 'rock' || theme === 'moonStone' || theme === 'neonRock'
         ? ['neonTetra', 'rasbora', 'rummyNose', 'glowTetra']
-        : theme === 'meadow'
+        : theme === 'meadow' || theme === 'iwagumi' || theme === 'reedStream'
           ? ['rasbora', 'rummyNose', 'neonTetra', 'hastatus']
           : theme === 'classic'
             ? ['neonTetra', 'guppy', 'rummyNose']
@@ -117,19 +123,24 @@ function buildRandomCountsForTheme(
     fish[sp] = theme === 'classic' ? randInt(6, 16) : randInt(8, 20);
   }
 
-  if (theme === 'planted' || theme === 'wood' || theme === 'dutch') {
+  if (theme === 'neonRock') {
+    fish.glowTetra = Math.max(fish.glowTetra, randInt(6, 12));
+  }
+
+  if (theme === 'planted' || theme === 'wood' || theme === 'dutch' || theme === 'paludarium') {
     if (Math.random() < 0.65) fish.discus = randInt(2, 4);
-    if (Math.random() < 0.6) fish.angelfish = randInt(2, 6);
+    if (Math.random() < 0.65) fish.angelfish = randInt(2, 6);
     if (Math.random() < 0.7) fish.rainbowfish = randInt(3, 6);
     if (Math.random() < 0.65) fish.guppy = randInt(4, 10);
     if (Math.random() < 0.35) fish.betta = randInt(1, 3);
-  } else if (theme === 'rock' || theme === 'moonStone' || theme === 'forest') {
+  } else if (theme === 'rock' || theme === 'moonStone' || theme === 'forest' || theme === 'neonRock') {
     fish.rainbowfish = randInt(3, 6);
     if (Math.random() < 0.65) fish.guppy = randInt(4, 10);
     if (Math.random() < 0.45) fish.angelfish = randInt(2, 5);
-  } else if (theme === 'meadow') {
+  } else if (theme === 'meadow' || theme === 'iwagumi' || theme === 'reedStream') {
     if (Math.random() < 0.6) fish.guppy = randInt(4, 8);
     if (Math.random() < 0.4) fish.angelfish = randInt(2, 4);
+    if (theme === 'reedStream' && Math.random() < 0.6) fish.discus = randInt(2, 4);
   } else {
     fish.guppy = fish.guppy || randInt(6, 12);
     if (Math.random() < 0.55) fish.angelfish = randInt(2, 5);
@@ -139,7 +150,7 @@ function buildRandomCountsForTheme(
   if (Math.random() < 0.68) {
     fish.miniTurtle = randInt(1, 2);
   }
-  if (Math.random() < (theme === 'moonStone' ? 0.78 : 0.55)) {
+  if (Math.random() < (theme === 'moonStone' || theme === 'neonRock' ? 0.8 : 0.55)) {
     addRandomJellyfish(fish, 2);
   }
   if (Math.random() < (theme === 'moonStone' ? 0.7 : 0.55)) {

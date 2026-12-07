@@ -12,6 +12,18 @@ import {
   getExtraThemeWaterColors,
   isExtraAquascapeTheme,
 } from './aquascapeExtraThemes';
+import {
+  drawGalleryPixelThemeBackdrop,
+  drawGalleryPixelThemeSandOverlay,
+  drawGalleryThemeBackdropAtmosphere,
+  drawGalleryThemeScapeBack,
+  drawGalleryThemeScapeFore,
+  drawGalleryThemeScapeMid,
+  getGalleryPixelThemePalette,
+  getGalleryThemeSubstrateColors,
+  getGalleryThemeWaterColors,
+  isGalleryAquascapeTheme,
+} from './aquascapeGalleryThemes';
 import type {
   AquascapeTheme,
   SeasonPalette,
@@ -49,6 +61,9 @@ export function getThemeWaterColors(
 ): ThemeWaterColors {
   if (isExtraAquascapeTheme(theme)) {
     return getExtraThemeWaterColors(theme);
+  }
+  if (isGalleryAquascapeTheme(theme)) {
+    return getGalleryThemeWaterColors(theme);
   }
   if (theme === 'coral') {
     return {
@@ -104,6 +119,9 @@ export function getThemeSubstrateColors(
 ): ThemeSubstrateColors {
   if (isExtraAquascapeTheme(theme)) {
     return getExtraThemeSubstrateColors(theme);
+  }
+  if (isGalleryAquascapeTheme(theme)) {
+    return getGalleryThemeSubstrateColors(theme);
   }
   if (theme === 'coral') {
     return {
@@ -186,6 +204,10 @@ export function drawThemeBackdropAtmosphere(
   if (theme === 'classic') return;
   if (isExtraAquascapeTheme(theme)) {
     drawExtraThemeBackdropAtmosphere(ctx, bounds, theme);
+    return;
+  }
+  if (isGalleryAquascapeTheme(theme)) {
+    drawGalleryThemeBackdropAtmosphere(ctx, bounds, theme);
     return;
   }
   const w = bounds.width;
@@ -716,6 +738,10 @@ export function drawThemeScapeBack(
     drawExtraThemeScapeBack(ctx, bounds, theme, palette);
     return;
   }
+  if (isGalleryAquascapeTheme(theme)) {
+    drawGalleryThemeScapeBack(ctx, bounds, theme, palette);
+    return;
+  }
   const w = bounds.width;
   const h = bounds.height;
   const surf = bounds.waterSurfaceY;
@@ -962,6 +988,10 @@ export function drawThemeScapeMid(
   if (theme === 'classic') return;
   if (isExtraAquascapeTheme(theme)) {
     drawExtraThemeScapeMid(ctx, bounds, theme, palette);
+    return;
+  }
+  if (isGalleryAquascapeTheme(theme)) {
+    drawGalleryThemeScapeMid(ctx, bounds, theme, palette);
     return;
   }
   const w = bounds.width;
@@ -1382,6 +1412,10 @@ export function drawThemeScapeFore(
     drawExtraThemeScapeFore(ctx, bounds, theme, palette);
     return;
   }
+  if (isGalleryAquascapeTheme(theme)) {
+    drawGalleryThemeScapeFore(ctx, bounds, theme, palette);
+    return;
+  }
   const w = bounds.width;
   const depth = Math.max(120, bounds.substrateBaseY - bounds.waterSurfaceY);
 
@@ -1532,6 +1566,9 @@ export function getPixelThemePalette(
   if (isExtraAquascapeTheme(theme)) {
     return getExtraPixelThemePalette(theme);
   }
+  if (isGalleryAquascapeTheme(theme)) {
+    return getGalleryPixelThemePalette(theme);
+  }
   if (theme === 'coral') {
     return {
       waterBands: ['#081d34', '#051224', '#030a16', '#01050c'],
@@ -1573,6 +1610,10 @@ export function drawPixelThemeBackdrop(
   if (theme === 'classic') return;
   if (isExtraAquascapeTheme(theme)) {
     drawExtraPixelThemeBackdrop(ctx, lowW, lowH, surfacePx, sandPx, theme);
+    return;
+  }
+  if (isGalleryAquascapeTheme(theme)) {
+    drawGalleryPixelThemeBackdrop(ctx, lowW, lowH, surfacePx, sandPx, theme);
     return;
   }
   const depth = Math.max(20, sandPx - surfacePx);
@@ -1651,6 +1692,10 @@ export function drawPixelThemeSandOverlay(
   if (theme === 'classic') return;
   if (isExtraAquascapeTheme(theme)) {
     drawExtraPixelThemeSandOverlay(ctx, lowW, sandH, getSandLocalY, theme);
+    return;
+  }
+  if (isGalleryAquascapeTheme(theme)) {
+    drawGalleryPixelThemeSandOverlay(ctx, lowW, sandH, getSandLocalY, theme);
     return;
   }
   const rng = createSeededRng(7331);

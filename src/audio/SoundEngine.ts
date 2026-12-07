@@ -8,7 +8,11 @@ export interface SoundChannels {
 }
 
 const AUDIO_BASE = `${import.meta.env.BASE_URL}audio/`;
-const FOUNTAIN_AUDIO_URL = `${AUDIO_BASE}fountain.mp3`;
+const FOUNTAIN_AUDIO_URLS = [
+  `${AUDIO_BASE}fountain.mp3`,
+  `${AUDIO_BASE}fountain-2.mp3`,
+  `${AUDIO_BASE}fountain-3.mp3`,
+];
 const BUBBLE_AUDIO_URLS = [
   `${AUDIO_BASE}bubble-1.mp3`,
   `${AUDIO_BASE}bubble-2.mp3`,
@@ -18,8 +22,8 @@ const BUBBLE_AUDIO_URLS = [
 
 /**
  * Web Audio API 기반 수조 사운드 엔진.
- * 분수(기본 물소리)와 기포(수면 도달 시 4종 공기 방울 소리)는 실제 MP3 음원을
- * 무이음 루프 및 랜덤 배분으로 재생하고, 빗소리·유리 두드리기는 절차적으로 합성한다.
+ * 분수(기본 물소리 3종)와 기포(수면 도달 시 4종 공기 방울 소리)는 실제 MP3 음원을
+ * 크로스페이드 랜덤 순환 및 랜덤 배분으로 재생하고, 빗소리·유리 두드리기는 절차적으로 합성한다.
  */
 export class SoundEngine {
   private ctx: AudioContext | null = null;
@@ -29,8 +33,12 @@ export class SoundEngine {
   private rainGain: GainNode | null = null;
 
   private noiseBuffer: AudioBuffer | null = null;
-  private fountainBuffer: AudioBuffer | null = null;
-  private fountainSource: AudioBufferSourceNode | null = null;
+  private fountainBuffers: AudioBuffer[] = [];
+  private activeFountainSources = new Set<AudioBufferSourceNode>();
+  private activeFountainGains = new Set<GainNode>();
+  private fountainRotationTimer: number | null = null;
+  private lastFountainIndex = -1;
+  private fountainLoopRunning = false;
   private bubbleBuffers: AudioBuffer[] = [];
   private lastBubbleIndex = -1;
   private audioAssetsLoading = false;
@@ -108,8 +116,11 @@ export class SoundEngine {
       }
       this.applyGains();
       void this.loadAudioAssets(this.ctx);
-      if (this.fountainBuffer && !this.fountainSource) {
-        this.startFountainLoop(this.ctx);
+      if (
+        this.fountainBuffers.length > 0 &&
+        (!this.fountainLoopRunning || this.activeFountainSources.size === 0)
+      ) {
+        this.startFountainRotation(this.ctx);
       }
       const running = this.ctx.state === 'running';
       this.onStateChange?.(running);
@@ -130,8 +141,11 @@ export class SoundEngine {
         await this.ctx.resume();
       }
       this.applyGains();
-      if (this.fountainBuffer && !this.fountainSource) {
-        this.startFountainLoop(this.ctx);
+      if (
+        this.fountainBuffers.length > 0 &&
+        (!this.fountainLoopRunning || this.activeFountainSources.size === 0)
+      ) {
+        this.startFountainRotation(this.ctx);
       }
       this.onStateChange?.(this.ctx.state === 'running');
     } catch {
@@ -236,21 +250,39 @@ export class SoundEngine {
     src.start(now);
   }
 
+  private clearFountainPlayback(): void {
+    if (this.fountainRotationTimer !== null) {
+      window.clearTimeout(this.fountainRotationTimer);
+      this.fountainRotationTimer = null;
+    }
+    this.fountainLoopRunning = false;
+    for (const src of this.activeFountainSources) {
+      try {
+        src.onended = null;
+        src.stop();
+        src.disconnect();
+      } catch {
+        // 이미 정지된 노드 무시
+      }
+    }
+    this.activeFountainSources.clear();
+    for (const g of this.activeFountainGains) {
+      try {
+        g.disconnect();
+      } catch {
+        // 이미 해제된 노드 무시
+      }
+    }
+    this.activeFountainGains.clear();
+  }
+
   public dispose(): void {
     this.disposed = true;
     this.nextBubblePopTime = 0;
     this.audioAssetsLoading = false;
     this.lastBubbleIndex = -1;
-
-    if (this.fountainSource) {
-      try {
-        this.fountainSource.stop();
-        this.fountainSource.disconnect();
-      } catch {
-        // 이미 정지된 노드 무시
-      }
-      this.fountainSource = null;
-    }
+    this.lastFountainIndex = -1;
+    this.clearFountainPlayback();
 
     for (const src of this.activeSources) {
       try {
@@ -266,7 +298,7 @@ export class SoundEngine {
       this.ctx = null;
     }
     this.noiseBuffer = null;
-    this.fountainBuffer = null;
+    this.fountainBuffers = [];
     this.bubbleBuffers = [];
     this.masterGain = null;
     this.fountainGain = null;
@@ -342,7 +374,7 @@ export class SoundEngine {
   private async loadAudioAssets(ctx: AudioContext): Promise<void> {
     if (this.audioAssetsLoading) return;
     if (
-      this.fountainBuffer &&
+      this.fountainBuffers.length > 0 &&
       this.bubbleBuffers.length === BUBBLE_AUDIO_URLS.length
     ) {
       return;
@@ -362,11 +394,13 @@ export class SoundEngine {
         }
       };
 
-      const needsFountain = !this.fountainBuffer;
+      const needsFountain = this.fountainBuffers.length === 0;
       const needsBubbles = this.bubbleBuffers.length === 0;
 
-      const [fountainDecoded, bubbleDecodedList] = await Promise.all([
-        needsFountain ? fetchAndDecode(FOUNTAIN_AUDIO_URL) : Promise.resolve(null),
+      const [fountainDecodedList, bubbleDecodedList] = await Promise.all([
+        needsFountain
+          ? Promise.all(FOUNTAIN_AUDIO_URLS.map((u) => fetchAndDecode(u)))
+          : Promise.resolve([]),
         needsBubbles
           ? Promise.all(BUBBLE_AUDIO_URLS.map((u) => fetchAndDecode(u)))
           : Promise.resolve([]),
@@ -374,9 +408,22 @@ export class SoundEngine {
 
       if (this.disposed || this.ctx !== ctx) return;
 
-      if (needsFountain && fountainDecoded) {
-        this.fountainBuffer = this.makeSeamlessLoopBuffer(ctx, fountainDecoded);
-        this.startFountainLoop(ctx);
+      if (needsFountain && fountainDecodedList.length > 0) {
+        const validFountains: AudioBuffer[] = [];
+        for (const buf of fountainDecodedList) {
+          if (buf) {
+            validFountains.push(this.trimEdgePadding(ctx, buf, 0.06));
+          }
+        }
+        if (validFountains.length === 1) {
+          this.fountainBuffers = [
+            this.makeSeamlessLoopBuffer(ctx, validFountains[0]),
+          ];
+          this.startFountainRotation(ctx);
+        } else if (validFountains.length >= 2) {
+          this.fountainBuffers = validFountains;
+          this.startFountainRotation(ctx);
+        }
       }
 
       if (needsBubbles && bubbleDecodedList.length > 0) {
@@ -395,22 +442,106 @@ export class SoundEngine {
     }
   }
 
-  private startFountainLoop(ctx: AudioContext): void {
+  private startFountainRotation(ctx: AudioContext): void {
     if (
       this.disposed ||
       this.ctx !== ctx ||
-      !this.fountainBuffer ||
       !this.fountainGain ||
-      this.fountainSource
+      this.fountainBuffers.length === 0
     ) {
       return;
     }
+    this.clearFountainPlayback();
+    this.fountainLoopRunning = true;
+    this.scheduleNextFountainTrack(ctx, true);
+  }
+
+  private scheduleNextFountainTrack(
+    ctx: AudioContext,
+    isFirstTrack: boolean
+  ): void {
+    if (
+      this.disposed ||
+      this.ctx !== ctx ||
+      !this.fountainGain ||
+      this.fountainBuffers.length === 0
+    ) {
+      this.fountainLoopRunning = false;
+      return;
+    }
+    if (ctx.state !== 'running') {
+      this.fountainLoopRunning = false;
+      return;
+    }
+
+    const count = this.fountainBuffers.length;
+    if (count === 1) {
+      const trackGain = ctx.createGain();
+      trackGain.gain.value = 1;
+      trackGain.connect(this.fountainGain);
+      const src = ctx.createBufferSource();
+      src.buffer = this.fountainBuffers[0];
+      src.loop = true;
+      src.connect(trackGain);
+      this.activeFountainSources.add(src);
+      this.activeFountainGains.add(trackGain);
+      src.start();
+      return;
+    }
+
+    let idx = 0;
+    if (this.lastFountainIndex < 0) {
+      idx = Math.floor(Math.random() * count);
+    } else {
+      idx =
+        (this.lastFountainIndex + 1 + Math.floor(Math.random() * (count - 1))) %
+        count;
+    }
+    this.lastFountainIndex = idx;
+
+    const buf = this.fountainBuffers[idx];
+    const now = ctx.currentTime;
+    const fadeSec = Math.min(2.4, Math.max(0.6, buf.duration * 0.12));
+    const fadeInSec = isFirstTrack ? 0.8 : fadeSec;
+    const fadeOutStart = now + Math.max(fadeInSec + 0.5, buf.duration - fadeSec);
+    const stopAt = fadeOutStart + fadeSec + 0.06;
+
+    const trackGain = ctx.createGain();
+    trackGain.gain.setValueAtTime(0.0001, now);
+    trackGain.gain.linearRampToValueAtTime(1.0, now + fadeInSec);
+    trackGain.gain.setValueAtTime(1.0, fadeOutStart);
+    trackGain.gain.linearRampToValueAtTime(0.0001, fadeOutStart + fadeSec);
+    trackGain.connect(this.fountainGain);
+
     const src = ctx.createBufferSource();
-    src.buffer = this.fountainBuffer;
-    src.loop = true;
-    src.connect(this.fountainGain);
-    src.start();
-    this.fountainSource = src;
+    src.buffer = buf;
+    src.loop = false;
+    src.connect(trackGain);
+
+    this.activeFountainSources.add(src);
+    this.activeFountainGains.add(trackGain);
+    src.onended = () => {
+      try {
+        src.disconnect();
+        trackGain.disconnect();
+      } catch {
+        // 무시
+      }
+      this.activeFountainSources.delete(src);
+      this.activeFountainGains.delete(trackGain);
+    };
+
+    src.start(now);
+    src.stop(stopAt);
+
+    const delayMs = Math.max(
+      1000,
+      Math.round((fadeOutStart - now) * 1000)
+    );
+    this.fountainRotationTimer = window.setTimeout(() => {
+      this.fountainRotationTimer = null;
+      this.scheduleNextFountainTrack(ctx, false);
+    }, delayMs);
   }
 
   /**

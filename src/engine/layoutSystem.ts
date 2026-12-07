@@ -101,6 +101,42 @@ export function createDecorForTheme(
       { id: 2, kind: 'stone', u: 0.25, x: 0, y: 0, width: 0, height: 0, rotation: 0, variant: 1, style: 'meadow', hiddenVisual: true },
       { id: 3, kind: 'stone', u: 0.78, x: 0, y: 0, width: 0, height: 0, rotation: 0, variant: 1, style: 'meadow', hiddenVisual: true },
     ];
+  } else if (theme === 'neonCoral') {
+    pieces = [
+      { id: 1, kind: 'stone', u: 0.24, x: 0, y: 0, width: 0, height: 0, rotation: -0.05, variant: 0, style: 'neonCoral', hiddenVisual: true },
+      { id: 2, kind: 'stone', u: 0.52, x: 0, y: 0, width: 0, height: 0, rotation: 0.04, variant: 2, style: 'neonCoral', hiddenVisual: true },
+      { id: 3, kind: 'stone', u: 0.74, x: 0, y: 0, width: 0, height: 0, rotation: 0.06, variant: 3, style: 'neonCoral', hiddenVisual: true },
+    ];
+  } else if (theme === 'deepReef') {
+    pieces = [
+      { id: 1, kind: 'stone', u: 0.28, x: 0, y: 0, width: 0, height: 0, rotation: -0.05, variant: 0, style: 'deepReef', hiddenVisual: true },
+      { id: 2, kind: 'stone', u: 0.52, x: 0, y: 0, width: 0, height: 0, rotation: 0.04, variant: 2, style: 'deepReef', hiddenVisual: true },
+      { id: 3, kind: 'stone', u: 0.78, x: 0, y: 0, width: 0, height: 0, rotation: 0.08, variant: 3, style: 'deepReef', hiddenVisual: true },
+    ];
+  } else if (theme === 'neonRock') {
+    pieces = [
+      { id: 1, kind: 'stone', u: 0.34, x: 0, y: 0, width: 0, height: 0, rotation: -0.04, variant: 0, style: 'neonRock', hiddenVisual: true },
+      { id: 2, kind: 'stone', u: 0.56, x: 0, y: 0, width: 0, height: 0, rotation: 0.04, variant: 2, style: 'neonRock', hiddenVisual: true },
+      { id: 3, kind: 'stone', u: 0.87, x: 0, y: 0, width: 0, height: 0, rotation: 0.06, variant: 1, style: 'neonRock', hiddenVisual: true },
+    ];
+  } else if (theme === 'iwagumi') {
+    pieces = [
+      { id: 1, kind: 'stone', u: 0.22, x: 0, y: 0, width: 0, height: 0, rotation: 0.14, variant: 0, style: 'iwagumi', hiddenVisual: true },
+      { id: 2, kind: 'stone', u: 0.72, x: 0, y: 0, width: 0, height: 0, rotation: 0.2, variant: 2, style: 'iwagumi', hiddenVisual: true },
+      { id: 3, kind: 'stone', u: 0.44, x: 0, y: 0, width: 0, height: 0, rotation: -0.1, variant: 1, style: 'iwagumi', hiddenVisual: true },
+    ];
+  } else if (theme === 'reedStream') {
+    pieces = [
+      { id: 1, kind: 'stone', u: 0.36, x: 0, y: 0, width: 0, height: 0, rotation: -0.06, variant: 2, style: 'reedStream', hiddenVisual: true },
+      { id: 2, kind: 'stone', u: 0.74, x: 0, y: 0, width: 0, height: 0, rotation: 0.08, variant: 1, style: 'reedStream', hiddenVisual: true },
+    ];
+  } else if (theme === 'paludarium') {
+    pieces = [
+      { id: 1, kind: 'driftwood', u: 0.3, x: 0, y: 0, width: 0, height: 0, rotation: -0.16, variant: 0, style: 'paludarium', hiddenVisual: true },
+      { id: 2, kind: 'driftwood', u: 0.68, x: 0, y: 0, width: 0, height: 0, rotation: 0.16, variant: 1, style: 'paludarium', hiddenVisual: true },
+      { id: 3, kind: 'stone', u: 0.14, x: 0, y: 0, width: 0, height: 0, rotation: -0.04, variant: 0, style: 'paludarium', hiddenVisual: true },
+      { id: 4, kind: 'stone', u: 0.66, x: 0, y: 0, width: 0, height: 0, rotation: 0.06, variant: 2, style: 'paludarium', hiddenVisual: true },
+    ];
   } else {
     pieces = [
       { id: 1, kind: 'driftwood', u: 0.24, x: 0, y: 0, width: 0, height: 0, rotation: -0.14, variant: 0, style: 'classic', hiddenVisual: false },

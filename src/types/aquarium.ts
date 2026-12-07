@@ -50,7 +50,13 @@ export type AquascapeTheme =
   | 'dutch'
   | 'moonStone'
   | 'forest'
-  | 'meadow';
+  | 'meadow'
+  | 'neonCoral'
+  | 'deepReef'
+  | 'neonRock'
+  | 'iwagumi'
+  | 'reedStream'
+  | 'paludarium';
 
 export type ArtStyle = 'realistic' | 'pixel';
 

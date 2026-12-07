@@ -33,7 +33,13 @@ function resolveAquascapeTheme(raw: unknown): AquascapeTheme {
     raw === 'dutch' ||
     raw === 'moonStone' ||
     raw === 'forest' ||
-    raw === 'meadow'
+    raw === 'meadow' ||
+    raw === 'neonCoral' ||
+    raw === 'deepReef' ||
+    raw === 'neonRock' ||
+    raw === 'iwagumi' ||
+    raw === 'reedStream' ||
+    raw === 'paludarium'
   ) {
     return raw;
   }

@@ -60,6 +60,12 @@ const AQUASCAPE_LABELS: Record<AquascapeTheme, string> = {
   moonStone: '초승달 바위',
   forest: '수중 나무숲',
   meadow: '구름 초원',
+  neonCoral: '네온 리프',
+  deepReef: '심해 산호',
+  neonRock: '블루 네온석',
+  iwagumi: '이와구미 잔디',
+  reedStream: '물풀 계곡',
+  paludarium: '열대 뿌리굴',
 };
 
 const AQUASCAPE_DESCRIPTIONS: Record<AquascapeTheme, string> = {
@@ -72,6 +78,12 @@ const AQUASCAPE_DESCRIPTIONS: Record<AquascapeTheme, string> = {
   moonStone: '어두운 큐브 수조 속 스포트라이트 아래 초승달 화산석과 풍성한 이끼·수초가 빛나는 감성 어항입니다.',
   forest: '높게 뻗은 이끼 나무 기둥들과 세이류 바위, 중앙 모래길이 깊은 숲속을 연상시키는 아쿠아스케이프입니다.',
   meadow: '파스텔 하늘 아래 두둥실 뜬 흰 구름과 초록 잔디 언덕 위 작은 분재 나무가 있는 힐링 초원 어항입니다.',
+  neonCoral: '칠흑 같은 배경과 흰 산호사 위에 형광빛 산호·조개·말미잘이 화려하게 빛나는 리프 수조입니다.',
+  deepReef: '깊은 밤바다의 코발트빛 조명 아래 튜브 스펀지와 에메랄드 사슴뿔 산호가 우아한 심해 수조입니다.',
+  neonRock: '푸른 LED 조명과 겹겹이 쌓인 판상 바위, 파스텔 자갈과 형광 보라 수초가 돋보이는 아쿠아룸입니다.',
+  iwagumi: '검은 배경을 가르는 선명한 연두빛 잔디 언덕과 웅장한 청회색 세이류석의 정통 이와구미 수조입니다.',
+  reedStream: '맑고 밝은 물빛을 따라 길게 뻗어 흐르는 물풀과 이끼 낀 검은 용암석이 어우러진 맑은 계곡 어항입니다.',
+  paludarium: '에메랄드빛 열대 동굴 창을 감싸며 쏟아지는 거대한 뿌리 유목과 양치류 이끼의 팔루다리움입니다.',
 };
 
 const SEASON_LABELS: Record<ResolvedSeason, string> = {
@@ -195,6 +207,12 @@ export function SettingsPanel({
     { value: 'moonStone', label: '초승달 바위' },
     { value: 'forest', label: '수중 나무숲' },
     { value: 'meadow', label: '구름 초원' },
+    { value: 'neonCoral', label: '네온 리프' },
+    { value: 'deepReef', label: '심해 산호' },
+    { value: 'neonRock', label: '블루 네온석' },
+    { value: 'iwagumi', label: '이와구미 잔디' },
+    { value: 'reedStream', label: '물풀 계곡' },
+    { value: 'paludarium', label: '열대 뿌리굴' },
     { value: 'coral', label: '화려한 산호' },
     { value: 'wood', label: '유목 숲' },
     { value: 'rock', label: '바위 협곡' },
@@ -1086,7 +1104,7 @@ export function SettingsPanel({
 
           <div className="slider-list">
             <label className="slider-row" htmlFor="volume-fountain">
-              <span>분수</span>
+              <span>분수 (3종 랜덤)</span>
               <input
                 id="volume-fountain"
                 type="range"
