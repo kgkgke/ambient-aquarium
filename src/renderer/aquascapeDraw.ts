@@ -1,8 +1,6 @@
 import { getSubstrateY } from '../engine/layoutSystem';
 import { clamp, createSeededRng, lerp } from '../engine/math';
 import {
-  drawExtraPixelThemeBackdrop,
-  drawExtraPixelThemeSandOverlay,
   drawExtraThemeBackdropAtmosphere,
   drawExtraThemeScapeBack,
   drawExtraThemeScapeFore,
@@ -13,8 +11,6 @@ import {
   isExtraAquascapeTheme,
 } from './aquascapeExtraThemes';
 import {
-  drawGalleryPixelThemeBackdrop,
-  drawGalleryPixelThemeSandOverlay,
   drawGalleryThemeBackdropAtmosphere,
   drawGalleryThemeScapeBack,
   drawGalleryThemeScapeFore,
@@ -1597,148 +1593,4 @@ export function getPixelThemePalette(
     waterBands: palette.pixelPalette.waterBands,
     sandBands: palette.pixelPalette.sandBands,
   };
-}
-
-export function drawPixelThemeBackdrop(
-  ctx: CanvasRenderingContext2D,
-  lowW: number,
-  lowH: number,
-  surfacePx: number,
-  sandPx: number,
-  theme: AquascapeTheme
-): void {
-  if (theme === 'classic') return;
-  if (isExtraAquascapeTheme(theme)) {
-    drawExtraPixelThemeBackdrop(ctx, lowW, lowH, surfacePx, sandPx, theme);
-    return;
-  }
-  if (isGalleryAquascapeTheme(theme)) {
-    drawGalleryPixelThemeBackdrop(ctx, lowW, lowH, surfacePx, sandPx, theme);
-    return;
-  }
-  const depth = Math.max(20, sandPx - surfacePx);
-
-  if (theme === 'coral') {
-    // 좌우 암초 및 동굴 실루엣
-    ctx.fillStyle = '#242938';
-    ctx.fillRect(0, sandPx - Math.round(depth * 0.48), Math.round(lowW * 0.26), Math.round(depth * 0.54));
-    ctx.fillRect(Math.round(lowW * 0.72), sandPx - Math.round(depth * 0.56), Math.round(lowW * 0.28), Math.round(depth * 0.62));
-    ctx.fillRect(Math.round(lowW * 0.38), sandPx - Math.round(depth * 0.36), Math.round(lowW * 0.36), Math.round(depth * 0.4));
-    // 동굴 아치 공백
-    ctx.fillStyle = '#02060e';
-    ctx.fillRect(Math.round(lowW * 0.60), sandPx - Math.round(depth * 0.24), Math.round(lowW * 0.09), Math.round(depth * 0.26));
-    // 다채로운 산호 실루엣 포인트
-    ctx.fillStyle = '#d8b668';
-    ctx.fillRect(Math.round(lowW * 0.84), sandPx - Math.round(depth * 0.64), 3, 12);
-    ctx.fillRect(Math.round(lowW * 0.82), sandPx - Math.round(depth * 0.60), 7, 3);
-    ctx.fillStyle = '#58b45c';
-    ctx.fillRect(Math.round(lowW * 0.40), sandPx - Math.round(depth * 0.18), Math.round(lowW * 0.1), 8);
-    ctx.fillStyle = '#eae6de';
-    ctx.fillRect(Math.round(lowW * 0.54), sandPx - Math.round(depth * 0.52), 10, 6);
-    ctx.fillStyle = '#c87038';
-    ctx.fillRect(Math.round(lowW * 0.34), sandPx - Math.round(depth * 0.48), 5, 9);
-    ctx.fillStyle = '#e0609a';
-    ctx.fillRect(Math.round(lowW * 0.69), sandPx - Math.round(depth * 0.54), 5, 5);
-  } else if (theme === 'wood') {
-    // 좌상단 빛 창
-    ctx.fillStyle = 'rgba(130, 184, 170, 0.22)';
-    ctx.fillRect(Math.round(lowW * 0.24), surfacePx + 2, Math.round(lowW * 0.24), Math.round(depth * 0.45));
-    // 유목 아치 & 가지
-    ctx.fillStyle = '#382618';
-    ctx.fillRect(Math.round(lowW * 0.26), sandPx - Math.round(depth * 0.25), Math.round(lowW * 0.36), Math.round(depth * 0.22));
-    ctx.fillRect(Math.round(lowW * 0.44), sandPx - Math.round(depth * 0.52), Math.round(lowW * 0.24), 4);
-    ctx.fillRect(Math.round(lowW * 0.62), sandPx - Math.round(depth * 0.66), Math.round(lowW * 0.16), 3);
-    // 이끼와 좌우 핑크 수초
-    ctx.fillStyle = '#387234';
-    ctx.fillRect(Math.round(lowW * 0.35), sandPx - Math.round(depth * 0.30), 12, 4);
-    ctx.fillStyle = '#9e4458';
-    ctx.fillRect(0, sandPx - Math.round(depth * 0.58), Math.round(lowW * 0.14), Math.round(depth * 0.45));
-    ctx.fillRect(Math.round(lowW * 0.86), sandPx - Math.round(depth * 0.56), Math.round(lowW * 0.14), Math.round(depth * 0.45));
-  } else if (theme === 'rock') {
-    // 좌우 바위 봉우리 & 중앙 협곡 오픈
-    ctx.fillStyle = '#252f29';
-    ctx.fillRect(0, sandPx - Math.round(depth * 0.78), Math.round(lowW * 0.18), Math.round(depth * 0.84));
-    ctx.fillRect(Math.round(lowW * 0.16), sandPx - Math.round(depth * 0.54), Math.round(lowW * 0.18), Math.round(depth * 0.60));
-    ctx.fillRect(Math.round(lowW * 0.54), sandPx - Math.round(depth * 0.56), Math.round(lowW * 0.20), Math.round(depth * 0.62));
-    ctx.fillRect(Math.round(lowW * 0.74), sandPx - Math.round(depth * 0.80), Math.round(lowW * 0.26), Math.round(depth * 0.86));
-    // 능선 이끼
-    ctx.fillStyle = '#4c8e3e';
-    ctx.fillRect(Math.round(lowW * 0.18), sandPx - Math.round(depth * 0.55), 10, 3);
-    ctx.fillRect(Math.round(lowW * 0.72), sandPx - Math.round(depth * 0.62), 12, 3);
-  } else if (theme === 'planted') {
-    // 좌측 붉은-와인 언덕 & 우측 민트 언덕
-    ctx.fillStyle = '#783438';
-    ctx.fillRect(0, sandPx - Math.round(depth * 0.78), Math.round(lowW * 0.38), Math.round(depth * 0.82));
-    ctx.fillStyle = '#589c6a';
-    ctx.fillRect(Math.round(lowW * 0.56), sandPx - Math.round(depth * 0.78), Math.round(lowW * 0.44), Math.round(depth * 0.82));
-    // 마젠타 수초 포인트 & 이끼 기둥
-    ctx.fillStyle = '#c82e6e';
-    ctx.fillRect(Math.round(lowW * 0.12), sandPx - Math.round(depth * 0.44), 14, 14);
-    ctx.fillRect(Math.round(lowW * 0.52), sandPx - Math.round(depth * 0.40), 10, 10);
-    ctx.fillStyle = '#224a1a';
-    ctx.fillRect(Math.round(lowW * 0.47), sandPx - Math.round(depth * 0.42), 12, Math.round(depth * 0.44));
-    ctx.fillRect(Math.round(lowW * 0.85), sandPx - Math.round(depth * 0.46), 12, Math.round(depth * 0.48));
-  }
-  void lowH;
-}
-
-export function drawPixelThemeSandOverlay(
-  ctx: CanvasRenderingContext2D,
-  lowW: number,
-  sandH: number,
-  getSandLocalY: (x: number) => number,
-  theme: AquascapeTheme
-): void {
-  if (theme === 'classic') return;
-  if (isExtraAquascapeTheme(theme)) {
-    drawExtraPixelThemeSandOverlay(ctx, lowW, sandH, getSandLocalY, theme);
-    return;
-  }
-  if (isGalleryAquascapeTheme(theme)) {
-    drawGalleryPixelThemeSandOverlay(ctx, lowW, sandH, getSandLocalY, theme);
-    return;
-  }
-  const rng = createSeededRng(7331);
-  if (theme === 'coral') {
-    // 불가사리 & 전경 초록 산호 픽셀 포인트
-    const sx = Math.round(lowW * 0.20);
-    const sy = getSandLocalY(sx) + 2;
-    ctx.fillStyle = '#d4683a';
-    ctx.fillRect(sx - 1, sy, 3, 1);
-    ctx.fillRect(sx, sy - 1, 1, 3);
-    const gx = Math.round(lowW * 0.56);
-    const gy = getSandLocalY(gx) + 1;
-    ctx.fillStyle = '#4ad468';
-    ctx.fillRect(gx - 3, gy, 6, 2);
-  } else if (theme === 'planted') {
-    for (let x = 0; x < lowW; x++) {
-      const sy = getSandLocalY(x);
-      ctx.fillStyle = rng() < 0.5 ? '#7ac644' : '#4a8e2c';
-      ctx.fillRect(x, Math.max(0, sy - 1), 1, 2);
-      if (sy + 2 < sandH && rng() < 0.45) {
-        ctx.fillStyle = '#366820';
-        ctx.fillRect(x, sy + 1, 1, 1);
-      }
-    }
-  } else if (theme === 'wood') {
-    for (let x = 0; x < lowW; x++) {
-      const u = x / Math.max(1, lowW);
-      if (u > 0.50 && u < 0.62) continue;
-      const sy = getSandLocalY(x);
-      if (rng() < 0.72) {
-        ctx.fillStyle = rng() < 0.4 ? '#5c9c40' : '#2d5822';
-        ctx.fillRect(x, Math.max(0, sy - 1), 1, 2);
-      }
-    }
-  } else if (theme === 'rock') {
-    for (let x = 0; x < lowW; x++) {
-      const u = x / Math.max(1, lowW);
-      if (u > 0.20 && u < 0.58) continue;
-      const sy = getSandLocalY(x);
-      if (rng() < 0.55) {
-        ctx.fillStyle = rng() < 0.5 ? '#3c6e32' : '#48504a';
-        ctx.fillRect(x, Math.max(0, sy - 1), 1, 2);
-      }
-    }
-  }
 }

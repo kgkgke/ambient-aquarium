@@ -3,9 +3,12 @@ import { rgbString } from '../engine/ambienceSystem';
 import { getSubstrateY } from '../engine/layoutSystem';
 import { clamp, createSeededRng } from '../engine/math';
 import {
-  drawPixelThemeBackdrop,
-  drawPixelThemeSandOverlay,
+  drawThemeBackdropAtmosphere,
+  drawThemeScapeBack,
+  drawThemeScapeFore,
+  drawThemeScapeMid,
   getPixelThemePalette,
+  getThemeWaterColors,
 } from './aquascapeDraw';
 import type { AquariumRenderer } from './AquariumRenderer';
 import type {
@@ -31,6 +34,53 @@ const BAYER_4X4 = [
 ];
 
 /**
+ * 저해상도 오프스크린 캔버스를 생성 직후 1회만 Bayer 4×4 순서형 디더링으로 양자화한다.
+ * 안티앨리어싱을 깎아 또렷한 레트로 픽셀 경계와 질감을 만든다. (매 프레임 부하 0건)
+ */
+function ditherQuantizeCanvas(
+  ctx: CanvasRenderingContext2D,
+  w: number,
+  h: number,
+  opaque: boolean
+): void {
+  if (w <= 0 || h <= 0) return;
+  const img = ctx.getImageData(0, 0, w, h);
+  const d = img.data;
+  const levels = 13;
+  const step = 255 / levels;
+
+  for (let y = 0; y < h; y++) {
+    const row = BAYER_4X4[y & 3];
+    for (let x = 0; x < w; x++) {
+      const idx = (y * w + x) * 4;
+      const a = d[idx + 3];
+      if (!opaque) {
+        if (a < 42) {
+          d[idx + 3] = 0;
+          continue;
+        }
+        d[idx + 3] = a >= 124 ? 255 : Math.round(a / 32) * 32;
+      } else {
+        d[idx + 3] = 255;
+      }
+
+      const bayerOffset = (row[x & 3] / 16 - 0.5) * step * 0.9;
+      d[idx] = Math.round(
+        clamp(Math.round((d[idx] + bayerOffset) / step) * step, 0, 255)
+      );
+      d[idx + 1] = Math.round(
+        clamp(Math.round((d[idx + 1] + bayerOffset) / step) * step, 0, 255)
+      );
+      d[idx + 2] = Math.round(
+        clamp(Math.round((d[idx + 2] + bayerOffset) / step) * step, 0, 255)
+      );
+    }
+  }
+
+  ctx.putImageData(img, 0, 0);
+}
+
+/**
  * 짧은 변을 ~240 논리 픽셀 기준으로 정수 배율(scale)을 계산한다.
  */
 export function computePixelGrid(physicalW: number, physicalH: number): PixelGridSpec {
@@ -43,7 +93,7 @@ export function computePixelGrid(physicalW: number, physicalH: number): PixelGri
 
 /**
  * 픽셀화 모드 렌더러:
- * 단일 저해상도 픽셀 격자와 제한된 계절 팔레트 위에 수조 전체를 그린 뒤,
+ * 단일 저해상도 픽셀 격자와 디더링된 3계층 조경·계절 팔레트 위에 수조 전체를 그린 뒤,
  * imageSmoothingEnabled = false로 정수 배 확대(초과분 크롭)하여 출력한다.
  * (shadowBlur 및 ctx.filter는 일절 사용하지 않는다.)
  */
@@ -53,9 +103,14 @@ export class PixelRenderer implements AquariumRenderer {
   private readonly lowResCanvas: HTMLCanvasElement;
   private readonly lowResCtx: CanvasRenderingContext2D;
   private readonly backdropCanvas: HTMLCanvasElement;
+  private readonly scapeBackCanvas: HTMLCanvasElement;
+  private readonly scapeMidCanvas: HTMLCanvasElement;
+  private readonly scapeForeCanvas: HTMLCanvasElement;
   private readonly sandCanvas: HTMLCanvasElement;
 
   private sandOffsetPx = 0;
+  private cachedWorldW = 0;
+  private cachedWorldH = 0;
   private cachedLowW = 0;
   private cachedLowH = 0;
   private cachedSeason: ResolvedSeason | null = null;
@@ -72,6 +127,9 @@ export class PixelRenderer implements AquariumRenderer {
     this.lowResCtx = ctx;
     this.lowResCtx.imageSmoothingEnabled = false;
     this.backdropCanvas = document.createElement('canvas');
+    this.scapeBackCanvas = document.createElement('canvas');
+    this.scapeMidCanvas = document.createElement('canvas');
+    this.scapeForeCanvas = document.createElement('canvas');
     this.sandCanvas = document.createElement('canvas');
   }
 
@@ -92,12 +150,17 @@ export class PixelRenderer implements AquariumRenderer {
   }
 
   public dispose(): void {
+    this.cachedWorldW = 0;
+    this.cachedWorldH = 0;
     this.cachedLowW = 0;
     this.cachedLowH = 0;
     this.cachedSeason = null;
     this.cachedTheme = null;
     this.lowResCanvas.width = 0;
     this.backdropCanvas.width = 0;
+    this.scapeBackCanvas.width = 0;
+    this.scapeMidCanvas.width = 0;
+    this.scapeForeCanvas.width = 0;
     this.sandCanvas.width = 0;
   }
 
@@ -109,7 +172,8 @@ export class PixelRenderer implements AquariumRenderer {
     const bounds = engine.bounds;
     const palette = engine.ambience.palette;
     const visuals = engine.ambience.visuals;
-    const grid = this.ensureBackdrop(bounds, palette, engine.aquascapeTheme);
+    const theme = engine.aquascapeTheme;
+    const grid = this.ensureBackdrop(bounds, palette, theme);
     const rawShift = engine.getPixelShift();
     const psx = rawShift.x === 0 ? 0 : Math.sign(rawShift.x);
     const psy = rawShift.y === 0 ? 0 : Math.sign(rawShift.y);
@@ -141,16 +205,18 @@ export class PixelRenderer implements AquariumRenderer {
       }
     }
 
-    // 3. 야간 무드등 픽셀 달 & 달빛 기둥
+    // 3. 야간 무드등 픽셀 달(둥근 모서리) & 달빛 기둥
     if (visuals.moonAlpha > 0.02) {
       const mx = Math.round(grid.lowResW * 0.56);
       const my = Math.max(5, Math.round(surfacePxY * 0.45));
       pctx.save();
       pctx.globalAlpha = visuals.moonAlpha * 0.9;
       pctx.fillStyle = '#dceeff';
-      pctx.fillRect(mx - 3, my - 3, 6, 6);
+      pctx.fillRect(mx - 2, my - 3, 4, 6);
+      pctx.fillRect(mx - 3, my - 2, 6, 4);
       pctx.fillStyle = '#ffffff';
-      pctx.fillRect(mx - 2, my - 2, 4, 4);
+      pctx.fillRect(mx - 1, my - 2, 2, 4);
+      pctx.fillRect(mx - 2, my - 1, 4, 2);
       pctx.globalAlpha = visuals.moonAlpha * 0.14;
       pctx.fillStyle = '#9ec8ee';
       for (let row = surfacePxY; row < grid.lowResH; row += 2) {
@@ -185,19 +251,32 @@ export class PixelRenderer implements AquariumRenderer {
       pctx.fillRect(px(t.x), px(t.y), 1, 2);
     }
 
-    // 6. 픽셀 유목 & 강돌 (픽셀 시프트)
-    this.drawPixelDecor(pctx, engine, px, psx, psy);
+    // 6. 픽셀 원경 조경 레이어 (픽셀 시프트)
+    if (theme !== 'classic') {
+      pctx.drawImage(this.scapeBackCanvas, -2 + psx, -2 + psy);
+    }
 
     // 7. 픽셀 바닥 수초 (후경, 픽셀 시프트)
     this.drawPixelPlants(pctx, engine, px, 'back', psx, psy);
 
-    // 8. 픽셀 모래 바닥 캐시 (픽셀 시프트)
+    // 8. 픽셀 중경 조경 레이어 및 유목·강돌 (픽셀 시프트)
+    if (theme !== 'classic') {
+      pctx.drawImage(this.scapeMidCanvas, -2 + psx, -2 + psy);
+    }
+    this.drawPixelDecor(pctx, engine, px, psx, psy);
+
+    // 9. 픽셀 모래 바닥 캐시 (픽셀 시프트)
     pctx.drawImage(this.sandCanvas, -2 + psx, this.sandOffsetPx + psy);
 
-    // 9. 픽셀 기포기 장식 (미니어처 조개 / 미니어처 집, 픽셀 시프트)
+    // 10. 픽셀 전경 조경 레이어 (픽셀 시프트)
+    if (theme !== 'classic') {
+      pctx.drawImage(this.scapeForeCanvas, -2 + psx, -2 + psy);
+    }
+
+    // 11. 픽셀 기포기 장식 (미니어처 조개 / 미니어처 집, 픽셀 시프트)
     this.drawPixelAirPump(pctx, engine, px, psx, psy);
 
-    // 10. 픽셀 바닥 수초 (전경, 픽셀 시프트)
+    // 12. 픽셀 바닥 수초 (전경, 픽셀 시프트)
     this.drawPixelPlants(pctx, engine, px, 'front', psx, psy);
 
     // 11. 야간 배경 휘도 저감
@@ -441,12 +520,16 @@ export class PixelRenderer implements AquariumRenderer {
     palette: SeasonPalette,
     theme: AquascapeTheme = 'classic'
   ): PixelGridSpec {
+    const worldW = Math.round(bounds.width);
+    const worldH = Math.round(bounds.height);
     const physicalW = Math.max(1, Math.round(bounds.width * bounds.dpr));
     const physicalH = Math.max(1, Math.round(bounds.height * bounds.dpr));
     const grid = computePixelGrid(physicalW, physicalH);
     this.currentGrid = grid;
 
     if (
+      this.cachedWorldW === worldW &&
+      this.cachedWorldH === worldH &&
       this.cachedLowW === grid.lowResW &&
       this.cachedLowH === grid.lowResH &&
       this.cachedSeason === palette.id &&
@@ -457,6 +540,8 @@ export class PixelRenderer implements AquariumRenderer {
       return grid;
     }
 
+    this.cachedWorldW = worldW;
+    this.cachedWorldH = worldH;
     this.cachedLowW = grid.lowResW;
     this.cachedLowH = grid.lowResH;
     this.cachedSeason = palette.id;
@@ -469,32 +554,80 @@ export class PixelRenderer implements AquariumRenderer {
 
     this.backdropCanvas.width = grid.lowResW;
     this.backdropCanvas.height = grid.lowResH;
-    const bctx = this.backdropCanvas.getContext('2d');
+    const bctx = this.backdropCanvas.getContext('2d', { willReadFrequently: true });
     if (!bctx) return grid;
 
-    const { waterBands, sandBands } = getPixelThemePalette(theme, palette);
     const toPx = bounds.dpr / grid.scale;
-    const surfacePx = Math.round(bounds.waterSurfaceY * toPx);
-    const sandPx = Math.round(bounds.substrateBaseY * toPx);
+    const waterColors = getThemeWaterColors(theme, palette);
+    const { sandBands } = getPixelThemePalette(theme, palette);
 
-    // Bayer 4x4 디더링 수중 배경
-    for (let y = surfacePx; y < grid.lowResH; y++) {
-      const t = clamp((y - surfacePx) / Math.max(1, grid.lowResH - surfacePx), 0, 0.999);
-      const scaled = t * (waterBands.length - 1);
-      const idx = Math.floor(scaled);
-      const frac = scaled - idx;
+    // 1. 테마 물 색상 그라디언트 + 분위기 조명 렌더링 후 4x4 Bayer 디더링 양자화
+    bctx.save();
+    bctx.scale(toPx, toPx);
+    const waterGrad = bctx.createLinearGradient(0, bounds.waterSurfaceY, 0, bounds.height);
+    waterGrad.addColorStop(0, waterColors.waterTop);
+    waterGrad.addColorStop(0.22, waterColors.waterMid);
+    waterGrad.addColorStop(0.6, waterColors.waterDeep);
+    waterGrad.addColorStop(1, waterColors.waterBottom);
+    bctx.fillStyle = waterGrad;
+    bctx.fillRect(0, 0, bounds.width, bounds.height);
 
-      for (let x = 0; x < grid.lowResW; x++) {
-        const threshold = (BAYER_4X4[y & 3][x & 3] + 0.5) / 16;
-        const chosen = frac > threshold ? Math.min(waterBands.length - 1, idx + 1) : idx;
-        bctx.fillStyle = waterBands[chosen];
-        bctx.fillRect(x, y, 1, 1);
+    const [gr, gg, gb] = waterColors.topGlowRgb;
+    const topGlow = bctx.createRadialGradient(
+      bounds.width * 0.5,
+      bounds.waterSurfaceY * 0.85,
+      20,
+      bounds.width * 0.5,
+      bounds.waterSurfaceY + bounds.height * 0.18,
+      Math.max(bounds.width, bounds.height) * 0.68
+    );
+    topGlow.addColorStop(0, `rgba(${gr}, ${gg}, ${gb}, 0.22)`);
+    topGlow.addColorStop(0.45, `rgba(${gr}, ${gg}, ${gb}, 0.08)`);
+    topGlow.addColorStop(1, 'rgba(5, 22, 33, 0)');
+    bctx.fillStyle = topGlow;
+    bctx.fillRect(
+      0,
+      bounds.waterSurfaceY,
+      bounds.width,
+      Math.max(1, bounds.height - bounds.waterSurfaceY)
+    );
+
+    drawThemeBackdropAtmosphere(bctx, bounds, theme);
+    bctx.restore();
+    ditherQuantizeCanvas(bctx, grid.lowResW, grid.lowResH, true);
+
+    // 2. 3계층 조경(원경·중경·전경) 저해상도 픽셀아트 캐시 생성
+    const scapeTargets = [
+      this.scapeBackCanvas,
+      this.scapeMidCanvas,
+      this.scapeForeCanvas,
+    ];
+    if (theme === 'classic') {
+      for (const c of scapeTargets) {
+        c.width = 1;
+        c.height = 1;
+      }
+    } else {
+      const scapeW = grid.lowResW + 4;
+      const scapeH = grid.lowResH + 4;
+      const builders = [drawThemeScapeBack, drawThemeScapeMid, drawThemeScapeFore];
+      for (let i = 0; i < scapeTargets.length; i++) {
+        const c = scapeTargets[i];
+        c.width = scapeW;
+        c.height = scapeH;
+        const lctx = c.getContext('2d', { willReadFrequently: true });
+        if (lctx) {
+          lctx.save();
+          lctx.translate(2, 2);
+          lctx.scale(toPx, toPx);
+          builders[i](lctx, bounds, theme, palette);
+          lctx.restore();
+          ditherQuantizeCanvas(lctx, scapeW, scapeH, false);
+        }
       }
     }
 
-    drawPixelThemeBackdrop(bctx, grid.lowResW, grid.lowResH, surfacePx, sandPx, theme);
-
-    // 픽셀 모래 바닥 별도 캐시 생성 (픽셀 시프트 시 틈이 없도록 좌우/하단 여유 확보)
+    // 3. 픽셀 모래 바닥 별도 캐시 생성 (픽셀 시프트 시 틈이 없도록 좌우/하단 여유 확보)
     const minSandPx = Math.max(
       0,
       Math.floor(getSubstrateY(bounds.width * 0.5, bounds) * toPx - 14)
@@ -517,17 +650,6 @@ export class PixelRenderer implements AquariumRenderer {
           sctx.fillRect(x, y, 1, 1);
         }
       }
-
-      drawPixelThemeSandOverlay(
-        sctx,
-        grid.lowResW + 4,
-        this.sandCanvas.height,
-        (x) => {
-          const worldX = clamp((x - 2) / toPx, 0, bounds.width);
-          return Math.round(getSubstrateY(worldX, bounds) * toPx) - minSandPx;
-        },
-        theme
-      );
     }
 
     return grid;

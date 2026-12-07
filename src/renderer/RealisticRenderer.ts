@@ -208,9 +208,6 @@ export class RealisticRenderer implements AquariumRenderer {
     // 25-1. 야간 네온 테트라 형광 발광 (야간 모드 + 옵션 켜짐 시)
     this.drawNightNeonTetraGlow(ctx, engine, time, visuals.nightFactor);
 
-    // 26. 은은한 수조 유리 가장자리 비네팅
-    this.drawTankFrame(ctx, w, h);
-
     ctx.restore();
   }
 
@@ -1289,21 +1286,5 @@ export class RealisticRenderer implements AquariumRenderer {
       }
       ctx.restore();
     }
-  }
-
-  private drawTankFrame(ctx: CanvasRenderingContext2D, w: number, h: number): void {
-    ctx.save();
-    const leftEdge = ctx.createLinearGradient(0, 0, 14, 0);
-    leftEdge.addColorStop(0, 'rgba(180, 238, 242, 0.08)');
-    leftEdge.addColorStop(1, 'rgba(180, 238, 242, 0)');
-    ctx.fillStyle = leftEdge;
-    ctx.fillRect(0, 0, 14, h);
-
-    const rightEdge = ctx.createLinearGradient(w, 0, w - 14, 0);
-    rightEdge.addColorStop(0, 'rgba(180, 238, 242, 0.08)');
-    rightEdge.addColorStop(1, 'rgba(180, 238, 242, 0)');
-    ctx.fillStyle = rightEdge;
-    ctx.fillRect(w - 14, 0, 14, h);
-    ctx.restore();
   }
 }
