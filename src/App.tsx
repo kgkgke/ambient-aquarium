@@ -455,6 +455,7 @@ export function App() {
     if (!cur.wallpaperShuffleTheme && !cur.wallpaperShuffleCreatures) return;
     const scene = generateRandomAquascapeScene({
       currentTheme: cur.aquascapeTheme,
+      excludedThemes: cur.excludedRandomThemes,
       shuffleTheme: cur.wallpaperShuffleTheme,
       shuffleCreatures: cur.wallpaperShuffleCreatures,
       currentFishCounts: cur.fishCounts,
@@ -483,6 +484,7 @@ export function App() {
     const shuffleBoth = !cur.wallpaperShuffleTheme && !cur.wallpaperShuffleCreatures;
     const scene = generateRandomAquascapeScene({
       currentTheme: cur.aquascapeTheme,
+      excludedThemes: cur.excludedRandomThemes,
       shuffleTheme: shuffleBoth || cur.wallpaperShuffleTheme,
       shuffleCreatures: shuffleBoth || cur.wallpaperShuffleCreatures,
       currentFishCounts: cur.fishCounts,

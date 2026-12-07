@@ -1014,6 +1014,108 @@ export class PixelRenderer implements AquariumRenderer {
       // 눈
       pctx.fillStyle = '#09141b';
       pctx.fillRect(cx + dir * k(1), cy - k(4), sz(1), sz(1));
+    } else if (fish.species === 'goldfish') {
+      const mid = fish.segments[Math.floor(fish.segments.length / 2)];
+      const mx = px(mid.x);
+      const my = px(mid.y);
+      pctx.fillStyle = fish.primaryColor;
+      pctx.fillRect(mx - k(4), my - k(3), sz(8), sz(6));
+      pctx.fillStyle = fish.secondaryColor;
+      pctx.fillRect(mx - k(2), my - k(2), sz(4), sz(3));
+      pctx.fillStyle = fish.finColor;
+      pctx.fillRect(mx - k(1), my - k(5), sz(3), sz(2));
+      const tail = fish.segments[fish.segments.length - 1];
+      const tx = px(tail.x);
+      const ty = px(tail.y);
+      pctx.fillRect(tx - dir * k(4), ty - k(4), sz(4), sz(3));
+      pctx.fillRect(tx - dir * k(4), ty + k(1), sz(4), sz(3));
+      pctx.fillStyle = '#09141b';
+      pctx.fillRect(hx + dir * k(1), hy - k(1), sz(1), sz(1));
+    } else if (fish.species === 'koi') {
+      for (let i = 0; i < fish.segments.length; i++) {
+        const sx = px(fish.segments[i].x);
+        const sy = px(fish.segments[i].y);
+        pctx.fillStyle =
+          fish.variant % 3 !== 2 && (i === 0 || i === 2 || i === 4)
+            ? fish.secondaryColor
+            : fish.primaryColor;
+        pctx.fillRect(sx - k(2), sy - k(2), sz(4), sz(3));
+      }
+      if (fish.variant % 3 === 1) {
+        const m1 = fish.segments[1];
+        const m3 = fish.segments[3];
+        pctx.fillStyle = '#1b222a';
+        pctx.fillRect(px(m1.x), px(m1.y) - k(2), sz(1), sz(2));
+        pctx.fillRect(px(m3.x), px(m3.y) - k(1), sz(1), sz(2));
+      }
+      const f1 = fish.segments[1] ?? head;
+      pctx.fillStyle = fish.finColor;
+      pctx.fillRect(px(f1.x) - k(1), px(f1.y) - k(4), sz(2), sz(2));
+      pctx.fillRect(px(f1.x) - k(1), px(f1.y) + k(2), sz(2), sz(2));
+      const tail = fish.segments[fish.segments.length - 1];
+      pctx.fillRect(px(tail.x) - dir * k(3), px(tail.y) - k(2), sz(3), sz(4));
+      pctx.fillStyle = '#09141b';
+      pctx.fillRect(hx + dir * k(2), hy - k(1), sz(1), sz(1));
+    } else if (fish.species === 'pearlGourami') {
+      const mid = fish.segments[Math.floor(fish.segments.length / 2)];
+      const mx = px(mid.x);
+      const my = px(mid.y);
+      pctx.fillStyle = fish.primaryColor;
+      pctx.fillRect(mx - k(4), my - k(3), sz(8), sz(4));
+      pctx.fillStyle = fish.secondaryColor;
+      pctx.fillRect(mx - k(3), my + k(1), sz(7), sz(2));
+      pctx.fillStyle = '#f2fbff';
+      pctx.fillRect(mx - k(2), my - k(2), sz(1), sz(1));
+      pctx.fillRect(mx, my - k(1), sz(1), sz(1));
+      pctx.fillRect(mx + k(2), my - k(2), sz(1), sz(1));
+      pctx.fillStyle = fish.secondaryColor;
+      pctx.fillRect(mx - k(3), my + k(3), sz(4), sz(1));
+      const tail = fish.segments[fish.segments.length - 1];
+      pctx.fillStyle = fish.finColor;
+      pctx.fillRect(px(tail.x) - dir * k(3), px(tail.y) - k(2), sz(2), sz(4));
+      pctx.fillStyle = '#09141b';
+      pctx.fillRect(hx + dir * k(1), hy - k(1), sz(1), sz(1));
+    } else if (fish.species === 'ramirezi') {
+      const mid = fish.segments[Math.floor(fish.segments.length / 2)];
+      const mx = px(mid.x);
+      const my = px(mid.y);
+      pctx.fillStyle = fish.primaryColor;
+      pctx.fillRect(mx - k(3), my - k(2), sz(7), sz(4));
+      pctx.fillStyle = fish.secondaryColor;
+      pctx.fillRect(mx - k(3), my - k(1), sz(4), sz(3));
+      pctx.fillStyle = '#e84f48';
+      pctx.fillRect(mx - k(1), my - k(4), sz(3), sz(2));
+      pctx.fillStyle = '#181e28';
+      pctx.fillRect(mx, my - k(1), sz(1), sz(2));
+      const tail = fish.segments[fish.segments.length - 1];
+      pctx.fillStyle = fish.finColor;
+      pctx.fillRect(px(tail.x) - dir * k(2), px(tail.y) - k(2), sz(2), sz(4));
+      pctx.fillStyle = '#ff4838';
+      pctx.fillRect(hx + dir * k(1), hy - k(1), sz(1), sz(1));
+    } else if (fish.species === 'moorishIdol') {
+      const mid = fish.segments[Math.floor(fish.segments.length / 2)];
+      const mx = px(mid.x);
+      const my = px(mid.y);
+      pctx.fillStyle = fish.primaryColor;
+      pctx.fillRect(mx - k(4), my - k(5), sz(9), sz(10));
+      pctx.fillStyle = fish.finColor;
+      pctx.fillRect(mx - dir * k(4), my - k(4), sz(3), sz(8));
+      pctx.fillStyle = fish.secondaryColor;
+      pctx.fillRect(mx + dir * k(1), my - k(5), sz(2), sz(10));
+      pctx.fillRect(mx - dir * k(2), my - k(4), sz(2), sz(8));
+      // 깃대 흰 꼬리 등지느러미
+      pctx.fillStyle = fish.primaryColor;
+      pctx.fillRect(mx - dir * k(1), my - k(7), sz(2), sz(2));
+      pctx.fillRect(mx - dir * k(4), my - k(8), sz(3), sz(1));
+      pctx.fillRect(mx - dir * k(7), my - k(7), sz(3), sz(1));
+      // 주황 주둥이 + 검은 낫 꼬리
+      pctx.fillStyle = '#ff7426';
+      pctx.fillRect(hx + dir * k(2), hy, sz(2), sz(1));
+      const tail = fish.segments[fish.segments.length - 1];
+      pctx.fillStyle = fish.secondaryColor;
+      pctx.fillRect(px(tail.x) - dir * k(3), px(tail.y) - k(2), sz(2), sz(4));
+      pctx.fillStyle = '#f6e49e';
+      pctx.fillRect(hx + dir * k(1), hy - k(1), sz(1), sz(1));
     } else {
       // 베타: 긴 몸통과 하프문 부채 꼬리
       for (let i = 0; i < fish.segments.length; i++) {

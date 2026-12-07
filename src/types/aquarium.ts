@@ -11,10 +11,15 @@ export type FishSpecies =
   | 'rasbora'
   | 'rummyNose'
   | 'rainbowfish'
+  | 'goldfish'
+  | 'koi'
+  | 'pearlGourami'
+  | 'ramirezi'
   | 'clownfish'
   | 'blueTang'
   | 'yellowTang'
   | 'butterflyfish'
+  | 'moorishIdol'
   | 'miniTurtle'
   | 'jellyfishLong'
   | 'jellyfishChubby'
@@ -456,6 +461,7 @@ export interface AquariumSettings {
   wallpaperChangeIntervalMin: WallpaperChangeIntervalMin;
   wallpaperShuffleTheme: boolean;
   wallpaperShuffleCreatures: boolean;
+  excludedRandomThemes: AquascapeTheme[];
   nightNeonGlow: boolean;
 }
 

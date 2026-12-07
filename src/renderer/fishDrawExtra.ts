@@ -1,15 +1,16 @@
 import { clamp } from '../engine/math';
 import type { SpineFrame } from './fishDrawRealistic';
+import { drawNewRealisticFish } from './fishDrawNew';
 import type { FishEntity } from '../types/aquarium';
 
-function getUpNormal(frame: SpineFrame, upSign: number): { ux: number; uy: number } {
+export function getUpNormal(frame: SpineFrame, upSign: number): { ux: number; uy: number } {
   return {
     ux: frame.nx * upSign,
     uy: frame.ny * upSign,
   };
 }
 
-function drawDetailedEye(
+export function drawDetailedEye(
   ctx: CanvasRenderingContext2D,
   x: number,
   y: number,
@@ -32,7 +33,7 @@ function drawDetailedEye(
   ctx.fill();
 }
 
-function traceSymBody(
+export function traceSymBody(
   ctx: CanvasRenderingContext2D,
   frames: SpineFrame[],
   dorsalWidths: number[],
@@ -1038,6 +1039,13 @@ export function drawExtraRealisticFish(
       break;
     case 'miniTurtle':
       drawMiniTurtle(ctx, fish);
+      break;
+    case 'goldfish':
+    case 'koi':
+    case 'pearlGourami':
+    case 'ramirezi':
+    case 'moorishIdol':
+      drawNewRealisticFish(ctx, fish, frames);
       break;
     default:
       break;

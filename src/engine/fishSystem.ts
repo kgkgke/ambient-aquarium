@@ -216,6 +216,74 @@ const SPECIES_SPECS: Record<FishSpecies, SpeciesSpec> = {
     cohesionWeight: 0.85,
     separationWeight: 1.75,
   },
+  goldfish: {
+    segmentCount: 6,
+    length: 52,
+    bodyHeight: 24,
+    baseSpeed: 30,
+    minSpeed: 16,
+    maxSpeed: 62,
+    turnSpeed: 2.2,
+    depthMin: 0.18,
+    depthMax: 0.68,
+    curiousChance: 0.85,
+    schoolRadius: 120,
+    separationRadius: 44,
+    alignWeight: 0.55,
+    cohesionWeight: 0.5,
+    separationWeight: 1.75,
+  },
+  koi: {
+    segmentCount: 7,
+    length: 72,
+    bodyHeight: 19,
+    baseSpeed: 28,
+    minSpeed: 14,
+    maxSpeed: 58,
+    turnSpeed: 1.75,
+    depthMin: 0.16,
+    depthMax: 0.66,
+    curiousChance: 0.78,
+    schoolRadius: 145,
+    separationRadius: 56,
+    alignWeight: 0.5,
+    cohesionWeight: 0.45,
+    separationWeight: 1.9,
+  },
+  pearlGourami: {
+    segmentCount: 6,
+    length: 48,
+    bodyHeight: 17,
+    baseSpeed: 34,
+    minSpeed: 18,
+    maxSpeed: 72,
+    turnSpeed: 2.4,
+    depthMin: 0.16,
+    depthMax: 0.58,
+    curiousChance: 0.68,
+    schoolRadius: 125,
+    separationRadius: 42,
+    alignWeight: 0.6,
+    cohesionWeight: 0.55,
+    separationWeight: 1.75,
+  },
+  ramirezi: {
+    segmentCount: 6,
+    length: 36,
+    bodyHeight: 16,
+    baseSpeed: 40,
+    minSpeed: 20,
+    maxSpeed: 82,
+    turnSpeed: 2.9,
+    depthMin: 0.34,
+    depthMax: 0.78,
+    curiousChance: 0.74,
+    schoolRadius: 115,
+    separationRadius: 36,
+    alignWeight: 0.75,
+    cohesionWeight: 0.65,
+    separationWeight: 1.75,
+  },
   clownfish: {
     segmentCount: 6,
     length: 40,
@@ -283,6 +351,23 @@ const SPECIES_SPECS: Record<FishSpecies, SpeciesSpec> = {
     alignWeight: 0.65,
     cohesionWeight: 0.55,
     separationWeight: 1.75,
+  },
+  moorishIdol: {
+    segmentCount: 6,
+    length: 54,
+    bodyHeight: 30,
+    baseSpeed: 36,
+    minSpeed: 18,
+    maxSpeed: 74,
+    turnSpeed: 2.2,
+    depthMin: 0.2,
+    depthMax: 0.7,
+    curiousChance: 0.6,
+    schoolRadius: 135,
+    separationRadius: 50,
+    alignWeight: 0.6,
+    cohesionWeight: 0.5,
+    separationWeight: 1.8,
   },
   miniTurtle: {
     segmentCount: 5,
@@ -372,25 +457,30 @@ const SPECIES_SPECS: Record<FishSpecies, SpeciesSpec> = {
 };
 
 export const DEFAULT_FISH_COUNTS: FishCounts = {
-  neonTetra: 12,
-  guppy: 6,
-  angelfish: 4,
+  neonTetra: 10,
+  guppy: 5,
+  angelfish: 3,
   betta: 2,
-  hastatus: 6,
-  glowTetra: 6,
+  hastatus: 5,
+  glowTetra: 5,
   discus: 2,
-  rasbora: 6,
-  rummyNose: 6,
-  rainbowfish: 4,
-  clownfish: 4,
+  rasbora: 5,
+  rummyNose: 5,
+  rainbowfish: 3,
+  goldfish: 2,
+  koi: 2,
+  pearlGourami: 2,
+  ramirezi: 2,
+  clownfish: 3,
   blueTang: 2,
   yellowTang: 2,
   butterflyfish: 2,
+  moorishIdol: 2,
   miniTurtle: 2,
   jellyfishLong: 2,
   jellyfishChubby: 2,
   jellyfishMoon: 2,
-  seahorse: 3,
+  seahorse: 2,
 };
 
 export const FISH_MAX_COUNTS: FishCounts = {
@@ -404,10 +494,15 @@ export const FISH_MAX_COUNTS: FishCounts = {
   rasbora: 24,
   rummyNose: 24,
   rainbowfish: 12,
+  goldfish: 12,
+  koi: 9,
+  pearlGourami: 12,
+  ramirezi: 15,
   clownfish: 12,
   blueTang: 9,
   yellowTang: 9,
   butterflyfish: 9,
+  moorishIdol: 9,
   miniTurtle: 6,
   jellyfishLong: 10,
   jellyfishChubby: 12,
@@ -417,47 +512,57 @@ export const FISH_MAX_COUNTS: FishCounts = {
 
 export const DENSITY_FISH_PRESETS: Record<FishDensity, FishCounts> = {
   low: {
-    neonTetra: 6,
+    neonTetra: 5,
     guppy: 3,
     angelfish: 2,
     betta: 1,
-    hastatus: 3,
+    hastatus: 2,
     glowTetra: 3,
     discus: 1,
-    rasbora: 3,
-    rummyNose: 3,
+    rasbora: 2,
+    rummyNose: 2,
     rainbowfish: 2,
+    goldfish: 1,
+    koi: 1,
+    pearlGourami: 1,
+    ramirezi: 1,
     clownfish: 2,
     blueTang: 1,
     yellowTang: 1,
     butterflyfish: 1,
+    moorishIdol: 1,
     miniTurtle: 1,
     jellyfishLong: 1,
     jellyfishChubby: 1,
     jellyfishMoon: 1,
-    seahorse: 2,
+    seahorse: 1,
   },
   normal: { ...DEFAULT_FISH_COUNTS },
   high: {
-    neonTetra: 20,
-    guppy: 10,
-    angelfish: 7,
+    neonTetra: 16,
+    guppy: 8,
+    angelfish: 6,
     betta: 4,
-    hastatus: 10,
-    glowTetra: 10,
+    hastatus: 8,
+    glowTetra: 8,
     discus: 4,
-    rasbora: 10,
-    rummyNose: 10,
-    rainbowfish: 7,
-    clownfish: 6,
+    rasbora: 8,
+    rummyNose: 8,
+    rainbowfish: 5,
+    goldfish: 4,
+    koi: 3,
+    pearlGourami: 4,
+    ramirezi: 4,
+    clownfish: 5,
     blueTang: 4,
     yellowTang: 4,
     butterflyfish: 4,
+    moorishIdol: 4,
     miniTurtle: 3,
-    jellyfishLong: 4,
-    jellyfishChubby: 4,
-    jellyfishMoon: 4,
-    seahorse: 5,
+    jellyfishLong: 3,
+    jellyfishChubby: 3,
+    jellyfishMoon: 3,
+    seahorse: 4,
   },
 };
 
@@ -501,6 +606,28 @@ const BUTTERFLY_PALETTES = [
   { primary: '#f5db56', secondary: '#26303c', fin: '#fae678' },
 ];
 
+const GOLDFISH_PALETTES = [
+  { primary: '#f25c24', secondary: '#ffaa3b', fin: '#ffb86c' },
+  { primary: '#f6f2eb', secondary: '#e63928', fin: '#f8d8cc' },
+  { primary: '#f6b828', secondary: '#ffe478', fin: '#ffd978' },
+];
+
+const KOI_PALETTES = [
+  { primary: '#f7f4ec', secondary: '#e33b24', fin: '#eef2f5' },
+  { primary: '#f6f4ee', secondary: '#e33b24', fin: '#dde6ec' },
+  { primary: '#f4bd2a', secondary: '#fff096', fin: '#ffe484' },
+];
+
+const PEARL_GOURAMI_PALETTES = [
+  { primary: '#b8ccd8', secondary: '#ee7838', fin: '#cadde8' },
+  { primary: '#b7b9d6', secondary: '#e86e4c', fin: '#d0d2eb' },
+];
+
+const RAMIREZI_PALETTES = [
+  { primary: '#f2c64b', secondary: '#38c8f2', fin: '#f48f78' },
+  { primary: '#42ccf5', secondary: '#f0c44a', fin: '#78e2ff' },
+];
+
 const JELLY_LONG_PALETTES = [
   { primary: '#f4eee6', secondary: '#b87a38', fin: '#ffe8d6' },
   { primary: '#f7e6f5', secondary: '#d86ca8', fin: '#ffd9f2' },
@@ -530,7 +657,7 @@ const MEAL_WINDOW_SEC = 120;
 const MAX_MEALS_PER_WINDOW = 3;
 
 /**
- * 관상어 14종, 해파리 3종, 해마 및 미니 거북이의 물리·군영·유영 패턴을 담당한다.
+ * 관상어 19종, 해파리 3종, 해마 및 미니 거북이의 물리·군영·유영 패턴을 담당한다.
  */
 export class FishSystem {
   public readonly fishes: FishEntity[] = [];
@@ -1274,21 +1401,30 @@ export class FishSystem {
           ? 0.025
           : fish.species === 'angelfish' || fish.species === 'discus'
             ? 0.055
-            : fish.species === 'yellowTang' || fish.species === 'butterflyfish'
-              ? 0.068
-              : fish.species === 'betta'
-                ? 0.12
-                : fish.species === 'guppy'
-                  ? 0.11
-                  : fish.species === 'rainbowfish'
-                    ? 0.092
-                    : fish.species === 'hastatus'
-                      ? 0.09
-                      : fish.species === 'glowTetra' ||
-                          fish.species === 'blueTang' ||
-                          fish.species === 'clownfish'
-                        ? 0.085
-                        : 0.095;
+            : fish.species === 'moorishIdol'
+              ? 0.062
+              : fish.species === 'yellowTang' || fish.species === 'butterflyfish'
+                ? 0.068
+                : fish.species === 'pearlGourami'
+                  ? 0.08
+                  : fish.species === 'betta'
+                    ? 0.12
+                    : fish.species === 'guppy'
+                      ? 0.11
+                      : fish.species === 'goldfish'
+                        ? 0.105
+                        : fish.species === 'rainbowfish'
+                          ? 0.092
+                          : fish.species === 'hastatus'
+                            ? 0.09
+                            : fish.species === 'koi'
+                              ? 0.088
+                              : fish.species === 'ramirezi' ||
+                                  fish.species === 'glowTetra' ||
+                                  fish.species === 'blueTang' ||
+                                  fish.species === 'clownfish'
+                                ? 0.085
+                                : 0.095;
 
     for (let i = 1; i < fish.segments.length; i++) {
       const prev = fish.segments[i - 1];
@@ -1455,6 +1591,26 @@ export class FishSystem {
       primaryColor = p.primary;
       secondaryColor = p.secondary;
       finColor = p.fin;
+    } else if (species === 'goldfish') {
+      const p = GOLDFISH_PALETTES[variant % GOLDFISH_PALETTES.length];
+      primaryColor = p.primary;
+      secondaryColor = p.secondary;
+      finColor = p.fin;
+    } else if (species === 'koi') {
+      const p = KOI_PALETTES[variant % KOI_PALETTES.length];
+      primaryColor = p.primary;
+      secondaryColor = p.secondary;
+      finColor = p.fin;
+    } else if (species === 'pearlGourami') {
+      const p = PEARL_GOURAMI_PALETTES[variant % PEARL_GOURAMI_PALETTES.length];
+      primaryColor = p.primary;
+      secondaryColor = p.secondary;
+      finColor = p.fin;
+    } else if (species === 'ramirezi') {
+      const p = RAMIREZI_PALETTES[variant % RAMIREZI_PALETTES.length];
+      primaryColor = p.primary;
+      secondaryColor = p.secondary;
+      finColor = p.fin;
     } else if (species === 'clownfish') {
       primaryColor = '#f56e28';
       secondaryColor = '#f8fafc';
@@ -1472,6 +1628,10 @@ export class FishSystem {
       primaryColor = p.primary;
       secondaryColor = p.secondary;
       finColor = p.fin;
+    } else if (species === 'moorishIdol') {
+      primaryColor = '#f8f7f0';
+      secondaryColor = '#141920';
+      finColor = '#f6d64a';
     } else if (species === 'miniTurtle') {
       primaryColor = '#567844';
       secondaryColor = '#c8b878';

@@ -7,6 +7,7 @@ import type {
 
 export interface RandomSceneOptions {
   currentTheme: AquascapeTheme;
+  excludedThemes?: readonly AquascapeTheme[];
   shuffleTheme: boolean;
   shuffleCreatures: boolean;
   currentFishCounts: FishCounts;
@@ -57,10 +58,15 @@ function zeroFishCounts(): FishCounts {
     rasbora: 0,
     rummyNose: 0,
     rainbowfish: 0,
+    goldfish: 0,
+    koi: 0,
+    pearlGourami: 0,
+    ramirezi: 0,
     clownfish: 0,
     blueTang: 0,
     yellowTang: 0,
     butterflyfish: 0,
+    moorishIdol: 0,
     miniTurtle: 0,
     jellyfishLong: 0,
     jellyfishChubby: 0,
@@ -90,6 +96,7 @@ function buildRandomCountsForTheme(
     fish.blueTang = randInt(1, 3);
     fish.yellowTang = randInt(1, 4);
     fish.butterflyfish = randInt(1, 4);
+    if (Math.random() < 0.72) fish.moorishIdol = randInt(1, 3);
     if (Math.random() < 0.35) fish.rainbowfish = randInt(2, 5);
     if (Math.random() < 0.65) fish.miniTurtle = randInt(1, 2);
     if (Math.random() < 0.8) addRandomJellyfish(fish, 3);
@@ -132,17 +139,31 @@ function buildRandomCountsForTheme(
     if (Math.random() < 0.65) fish.angelfish = randInt(2, 6);
     if (Math.random() < 0.7) fish.rainbowfish = randInt(3, 6);
     if (Math.random() < 0.65) fish.guppy = randInt(4, 10);
+    if (Math.random() < 0.65) fish.pearlGourami = randInt(1, 3);
+    if (Math.random() < 0.65) fish.ramirezi = randInt(2, 4);
     if (Math.random() < 0.35) fish.betta = randInt(1, 3);
+    if (Math.random() < 0.35) fish.goldfish = randInt(1, 2);
   } else if (theme === 'rock' || theme === 'moonStone' || theme === 'forest' || theme === 'neonRock') {
     fish.rainbowfish = randInt(3, 6);
     if (Math.random() < 0.65) fish.guppy = randInt(4, 10);
+    if (Math.random() < 0.6) fish.ramirezi = randInt(2, 4);
+    if (Math.random() < 0.45) fish.pearlGourami = randInt(1, 3);
     if (Math.random() < 0.45) fish.angelfish = randInt(2, 5);
+    if (Math.random() < 0.4) fish.koi = randInt(1, 2);
   } else if (theme === 'meadow' || theme === 'iwagumi' || theme === 'reedStream') {
     if (Math.random() < 0.6) fish.guppy = randInt(4, 8);
+    if (Math.random() < 0.6) fish.koi = randInt(1, 3);
+    if (Math.random() < 0.5) fish.goldfish = randInt(2, 3);
+    if (Math.random() < 0.55) fish.ramirezi = randInt(2, 4);
+    if (Math.random() < 0.4) fish.pearlGourami = randInt(1, 2);
     if (Math.random() < 0.4) fish.angelfish = randInt(2, 4);
     if (theme === 'reedStream' && Math.random() < 0.6) fish.discus = randInt(2, 4);
   } else {
     fish.guppy = fish.guppy || randInt(6, 12);
+    fish.goldfish = randInt(2, 4);
+    if (Math.random() < 0.5) fish.koi = randInt(1, 2);
+    if (Math.random() < 0.55) fish.pearlGourami = randInt(1, 2);
+    if (Math.random() < 0.5) fish.ramirezi = randInt(2, 3);
     if (Math.random() < 0.55) fish.angelfish = randInt(2, 5);
     if (Math.random() < 0.35) fish.betta = randInt(1, 2);
   }
@@ -191,8 +212,16 @@ export function generateRandomAquascapeScene(
   let aquascapeTheme = options.currentTheme;
 
   if (options.shuffleTheme) {
-    const candidates = ALL_THEMES.filter((t) => t !== options.currentTheme);
-    aquascapeTheme = pickRandom(candidates.length > 0 ? candidates : ALL_THEMES);
+    const excluded = new Set<AquascapeTheme>(options.excludedThemes ?? []);
+    const enabled = ALL_THEMES.filter((t) => !excluded.has(t));
+    if (enabled.length === 0) {
+      aquascapeTheme = options.currentTheme;
+    } else if (enabled.length === 1) {
+      aquascapeTheme = enabled[0];
+    } else {
+      const candidates = enabled.filter((t) => t !== options.currentTheme);
+      aquascapeTheme = pickRandom(candidates.length > 0 ? candidates : enabled);
+    }
   }
 
   if (options.shuffleCreatures) {

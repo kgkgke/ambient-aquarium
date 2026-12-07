@@ -23,27 +23,46 @@ import type {
 
 const SETTINGS_STORAGE_KEY = 'aquarium_settings_v1';
 
+const ALL_AQUASCAPE_THEMES: readonly AquascapeTheme[] = [
+  'coral',
+  'wood',
+  'rock',
+  'planted',
+  'classic',
+  'dutch',
+  'moonStone',
+  'forest',
+  'meadow',
+  'neonCoral',
+  'deepReef',
+  'neonRock',
+  'iwagumi',
+  'reedStream',
+  'paludarium',
+];
+
+function isAquascapeTheme(raw: unknown): raw is AquascapeTheme {
+  return (
+    typeof raw === 'string' &&
+    (ALL_AQUASCAPE_THEMES as readonly string[]).includes(raw)
+  );
+}
+
 function resolveAquascapeTheme(raw: unknown): AquascapeTheme {
-  if (
-    raw === 'coral' ||
-    raw === 'wood' ||
-    raw === 'rock' ||
-    raw === 'planted' ||
-    raw === 'classic' ||
-    raw === 'dutch' ||
-    raw === 'moonStone' ||
-    raw === 'forest' ||
-    raw === 'meadow' ||
-    raw === 'neonCoral' ||
-    raw === 'deepReef' ||
-    raw === 'neonRock' ||
-    raw === 'iwagumi' ||
-    raw === 'reedStream' ||
-    raw === 'paludarium'
-  ) {
-    return raw;
+  return isAquascapeTheme(raw) ? raw : 'planted';
+}
+
+function resolveExcludedRandomThemes(raw: unknown): AquascapeTheme[] {
+  if (!Array.isArray(raw)) return [];
+  const seen = new Set<AquascapeTheme>();
+  const out: AquascapeTheme[] = [];
+  for (const item of raw) {
+    if (isAquascapeTheme(item) && !seen.has(item)) {
+      seen.add(item);
+      out.push(item);
+    }
   }
-  return 'planted';
+  return out;
 }
 
 function resolveWallpaperChangeMode(raw: unknown): WallpaperChangeMode {
@@ -85,6 +104,7 @@ export const DEFAULT_SETTINGS: AquariumSettings = {
   wallpaperChangeIntervalMin: 15,
   wallpaperShuffleTheme: true,
   wallpaperShuffleCreatures: true,
+  excludedRandomThemes: [],
   nightNeonGlow: true,
 };
 
@@ -136,6 +156,7 @@ export function loadSettings(): AquariumSettings {
         ...DEFAULT_SETTINGS,
         fishCounts: { ...DEFAULT_FISH_COUNTS },
         cleanerCounts: { ...DEFAULT_CLEANER_COUNTS },
+        excludedRandomThemes: [...DEFAULT_SETTINGS.excludedRandomThemes],
       };
     }
 
@@ -216,6 +237,7 @@ export function loadSettings(): AquariumSettings {
         typeof p.wallpaperShuffleCreatures === 'boolean'
           ? p.wallpaperShuffleCreatures
           : DEFAULT_SETTINGS.wallpaperShuffleCreatures,
+      excludedRandomThemes: resolveExcludedRandomThemes(p.excludedRandomThemes),
       nightNeonGlow:
         typeof p.nightNeonGlow === 'boolean'
           ? p.nightNeonGlow
@@ -226,6 +248,7 @@ export function loadSettings(): AquariumSettings {
       ...DEFAULT_SETTINGS,
       fishCounts: { ...DEFAULT_FISH_COUNTS },
       cleanerCounts: { ...DEFAULT_CLEANER_COUNTS },
+      excludedRandomThemes: [...DEFAULT_SETTINGS.excludedRandomThemes],
     };
   }
 }
@@ -255,6 +278,7 @@ export function saveSettings(settings: AquariumSettings): void {
       wallpaperChangeIntervalMin: settings.wallpaperChangeIntervalMin,
       wallpaperShuffleTheme: settings.wallpaperShuffleTheme,
       wallpaperShuffleCreatures: settings.wallpaperShuffleCreatures,
+      excludedRandomThemes: settings.excludedRandomThemes,
       nightNeonGlow: settings.nightNeonGlow,
     };
     window.localStorage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify(persisted));

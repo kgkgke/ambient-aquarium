@@ -125,6 +125,9 @@ export function SettingsPanel({
 }: SettingsPanelProps) {
   const timerRef = useRef<number | null>(null);
   const inputFocusedRef = useRef(false);
+  const longPressTimerRef = useRef<number | null>(null);
+  const longPressStartRef = useRef<{ x: number; y: number } | null>(null);
+  const longPressTriggeredRef = useRef<AquascapeTheme | null>(null);
 
   const [cityQuery, setCityQuery] = useState('');
   const [cityResults, setCityResults] = useState<GeocodingResult[]>([]);
@@ -138,6 +141,14 @@ export function SettingsPanel({
     }
   }, []);
 
+  const clearLongPressTimer = useCallback(() => {
+    if (longPressTimerRef.current !== null) {
+      window.clearTimeout(longPressTimerRef.current);
+      longPressTimerRef.current = null;
+    }
+    longPressStartRef.current = null;
+  }, []);
+
   const resetAutoHideTimer = useCallback(() => {
     clearAutoHideTimer();
     if (inputFocusedRef.current) return;
@@ -146,9 +157,23 @@ export function SettingsPanel({
     }, AUTO_HIDE_MS);
   }, [clearAutoHideTimer, onClose]);
 
+  const toggleRandomExcludedTheme = useCallback(
+    (theme: AquascapeTheme) => {
+      resetAutoHideTimer();
+      const exists = settings.excludedRandomThemes.includes(theme);
+      const nextExcluded = exists
+        ? settings.excludedRandomThemes.filter((t) => t !== theme)
+        : [...settings.excludedRandomThemes, theme];
+      onUpdateSettings({ excludedRandomThemes: nextExcluded });
+    },
+    [onUpdateSettings, resetAutoHideTimer, settings.excludedRandomThemes]
+  );
+
   useEffect(() => {
     if (!isOpen) {
       clearAutoHideTimer();
+      clearLongPressTimer();
+      longPressTriggeredRef.current = null;
       inputFocusedRef.current = false;
       return;
     }
@@ -166,8 +191,9 @@ export function SettingsPanel({
     return () => {
       window.removeEventListener('keydown', handleKey);
       clearAutoHideTimer();
+      clearLongPressTimer();
     };
-  }, [isOpen, onClose, resetAutoHideTimer, clearAutoHideTimer]);
+  }, [isOpen, onClose, resetAutoHideTimer, clearAutoHideTimer, clearLongPressTimer]);
 
   const handleCitySearch = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -295,6 +321,10 @@ export function SettingsPanel({
     { key: 'rasbora', label: '하레퀸 라스보라' },
     { key: 'rummyNose', label: '러미노즈 테트라' },
     { key: 'rainbowfish', label: '보세마니 레인보우' },
+    { key: 'goldfish', label: '금붕어' },
+    { key: 'koi', label: '비단잉어' },
+    { key: 'pearlGourami', label: '펄 구라미' },
+    { key: 'ramirezi', label: '블루 라미레지' },
   ];
 
   const reefFishItems: Array<{ key: FishSpecies; label: string }> = [
@@ -302,6 +332,7 @@ export function SettingsPanel({
     { key: 'blueTang', label: '블루탱' },
     { key: 'yellowTang', label: '옐로우탱' },
     { key: 'butterflyfish', label: '나비고기' },
+    { key: 'moorishIdol', label: '깃대돔' },
   ];
 
   const specialCreatureItems: Array<{ key: FishSpecies; label: string }> = [
@@ -459,22 +490,97 @@ export function SettingsPanel({
             </span>
           </div>
           <div className="segmented-group-wrap" role="group" aria-label="어항 디자인 선택">
-            {aquascapeOptions.map((opt) => (
-              <button
-                key={opt.value}
-                id={`aquascape-${opt.value}`}
-                type="button"
-                className={`segmented-btn ${settings.aquascapeTheme === opt.value ? 'is-selected' : ''}`}
-                onClick={() => {
-                  resetAutoHideTimer();
-                  onUpdateSettings({ aquascapeTheme: opt.value });
-                }}
-              >
-                {opt.label}
-              </button>
-            ))}
+            {aquascapeOptions.map((opt) => {
+              const isSelected = settings.aquascapeTheme === opt.value;
+              const isExcluded = settings.excludedRandomThemes.includes(opt.value);
+              return (
+                <button
+                  key={opt.value}
+                  id={`aquascape-${opt.value}`}
+                  type="button"
+                  title={
+                    isExcluded
+                      ? `${opt.label} (랜덤 재생 제외됨 · 길게 눌러 다시 포함)`
+                      : `${opt.label} (길게 눌러 랜덤 재생에서 제외)`
+                  }
+                  aria-label={isExcluded ? `${opt.label} (랜덤 재생 제외됨)` : opt.label}
+                  className={`segmented-btn ${isSelected ? 'is-selected' : ''} ${
+                    isExcluded ? 'is-random-excluded' : ''
+                  }`}
+                  onPointerDown={(e) => {
+                    if (e.pointerType === 'mouse' && e.button !== 0) return;
+                    resetAutoHideTimer();
+                    clearLongPressTimer();
+                    longPressTriggeredRef.current = null;
+                    longPressStartRef.current = { x: e.clientX, y: e.clientY };
+                    longPressTimerRef.current = window.setTimeout(() => {
+                      longPressTimerRef.current = null;
+                      longPressStartRef.current = null;
+                      longPressTriggeredRef.current = opt.value;
+                      try {
+                        navigator.vibrate?.(20);
+                      } catch {
+                        // 진동 API 미지원 환경 무시
+                      }
+                      toggleRandomExcludedTheme(opt.value);
+                    }, 450);
+                  }}
+                  onPointerMove={(e) => {
+                    const start = longPressStartRef.current;
+                    if (!start) return;
+                    const dx = e.clientX - start.x;
+                    const dy = e.clientY - start.y;
+                    if (dx * dx + dy * dy > 100) {
+                      clearLongPressTimer();
+                    }
+                  }}
+                  onPointerUp={clearLongPressTimer}
+                  onPointerCancel={clearLongPressTimer}
+                  onPointerLeave={clearLongPressTimer}
+                  onContextMenu={(e) => e.preventDefault()}
+                  onClick={() => {
+                    resetAutoHideTimer();
+                    if (longPressTriggeredRef.current === opt.value) {
+                      longPressTriggeredRef.current = null;
+                      return;
+                    }
+                    longPressTriggeredRef.current = null;
+                    onUpdateSettings({ aquascapeTheme: opt.value });
+                  }}
+                >
+                  {opt.label}
+                  {isExcluded && (
+                    <span className="theme-excluded-icon" aria-hidden="true">
+                      ✕
+                    </span>
+                  )}
+                </button>
+              );
+            })}
           </div>
           <p className="settings-hint">{AQUASCAPE_DESCRIPTIONS[settings.aquascapeTheme]}</p>
+          <div className="theme-random-summary-row">
+            <p className="settings-hint">
+              {settings.excludedRandomThemes.length > 0
+                ? `랜덤 제외 ${settings.excludedRandomThemes.length}개 · 랜덤 대상 ${
+                    aquascapeOptions.length - settings.excludedRandomThemes.length
+                  }개 (길게 눌러 토글)`
+                : '배경을 길게 누르면 랜덤 재생에서 제외하거나 다시 포함할 수 있습니다.'}
+            </p>
+            {settings.excludedRandomThemes.length > 0 && (
+              <button
+                id="reset-excluded-themes"
+                type="button"
+                className="action-chip-btn"
+                onClick={() => {
+                  resetAutoHideTimer();
+                  onUpdateSettings({ excludedRandomThemes: [] });
+                }}
+              >
+                모두 포함
+              </button>
+            )}
+          </div>
         </section>
 
         <section className="settings-section">
@@ -620,6 +726,9 @@ export function SettingsPanel({
 
           <p className="settings-hint">
             라이브 배경화면에서 화면을 껐다 켜거나 지정한 시간마다 저장 설정을 덮어쓰지 않고 테마와 생물 조합이 자동으로 바뀝니다.
+            {settings.excludedRandomThemes.length > 0
+              ? ` (현재 랜덤 테마 ${aquascapeOptions.length - settings.excludedRandomThemes.length}/${aquascapeOptions.length}종 활성)`
+              : ''}
           </p>
         </section>
 
