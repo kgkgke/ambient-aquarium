@@ -147,7 +147,7 @@ public class AquariumWallpaperService extends WallpaperService {
             ws.setJavaScriptEnabled(true);
             ws.setDomStorageEnabled(true);
             ws.setDatabaseEnabled(true);
-            ws.setMediaPlaybackRequiresUserGesture(false);
+            ws.setMediaPlaybackRequiresUserGesture(true);
             ws.setUseWideViewPort(true);
             ws.setLoadWithOverviewMode(true);
             ws.setAllowFileAccess(false);
@@ -157,7 +157,7 @@ public class AquariumWallpaperService extends WallpaperService {
                 pageReady = true;
                 syncVisibilityState();
                 reloadSettingsIfReady();
-            }));
+            }, true));
 
             this.webView = wv;
             this.presentation = new WallpaperPresentation(

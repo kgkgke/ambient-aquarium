@@ -7,6 +7,11 @@ package com.kgkgke.ambientaquarium;
 public class WallpaperSettingsActivity extends MainActivity {
     @Override
     protected String getInitialUrl() {
-        return LocalAssetsWebViewClient.BASE_ORIGIN + "/index.html?openSettings=1";
+        return LocalAssetsWebViewClient.BASE_ORIGIN + "/index.html?openSettings=1&silent=1";
+    }
+
+    @Override
+    protected boolean isSilentActivity() {
+        return true;
     }
 }

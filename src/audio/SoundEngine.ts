@@ -48,6 +48,7 @@ export class SoundEngine {
   private nextBubblePopTime = 0;
 
   private unlocked = false;
+  private backgroundSuspended = false;
   private muted = false;
   private rainActive = false;
   private channels: SoundChannels = {
@@ -64,7 +65,7 @@ export class SoundEngine {
   }
 
   public isRunning(): boolean {
-    return this.ctx?.state === 'running';
+    return !this.backgroundSuspended && this.ctx?.state === 'running';
   }
 
   public isUnlocked(): boolean {
@@ -92,9 +93,34 @@ export class SoundEngine {
   }
 
   /**
+   * 앱이 백그라운드(홈화면/라이브 배경화면/다른 앱)로 이동할 때 즉시 무음화하고 AudioContext를 일시중지한다.
+   */
+  public suspendForBackground(): void {
+    this.backgroundSuspended = true;
+    this.clearFountainPlayback();
+    if (this.ctx) {
+      const now = this.ctx.currentTime;
+      if (this.masterGain) {
+        this.masterGain.gain.cancelScheduledValues(now);
+        this.masterGain.gain.setValueAtTime(0, now);
+      }
+      if (this.ctx.state === 'running') {
+        void this.ctx.suspend().catch(() => {});
+      }
+    }
+    this.onStateChange?.(false);
+  }
+
+  /**
    * 첫 사용자 제스처에서 AudioContext를 생성·해제하고 MP3 음원 및 오디오 그래프를 초기화한다.
    */
   public async unlockAndResume(): Promise<boolean> {
+    if (
+      this.backgroundSuspended ||
+      (typeof document !== 'undefined' && document.visibilityState === 'hidden')
+    ) {
+      return false;
+    }
     this.unlocked = true;
     this.disposed = false;
     try {
@@ -114,6 +140,13 @@ export class SoundEngine {
       if (this.ctx.state !== 'running') {
         await this.ctx.resume();
       }
+      if (
+        this.backgroundSuspended ||
+        (typeof document !== 'undefined' && document.visibilityState === 'hidden')
+      ) {
+        this.suspendForBackground();
+        return false;
+      }
       this.applyGains();
       void this.loadAudioAssets(this.ctx);
       if (
@@ -122,7 +155,7 @@ export class SoundEngine {
       ) {
         this.startFountainRotation(this.ctx);
       }
-      const running = this.ctx.state === 'running';
+      const running = !this.backgroundSuspended && this.ctx.state === 'running';
       this.onStateChange?.(running);
       return running;
     } catch {
@@ -132,13 +165,28 @@ export class SoundEngine {
   }
 
   /**
-   * 화면 복귀(visibilitychange -> visible) 시 중단된 AudioContext를 재개한다.
+   * 화면 복귀(visibilitychange -> visible 또는 앱 포그라운드 복귀) 시 중단된 AudioContext를 재개한다.
    */
   public async handleVisibilityResume(): Promise<void> {
-    if (!this.unlocked || !this.ctx) return;
+    this.backgroundSuspended = false;
+    if (
+      this.disposed ||
+      !this.unlocked ||
+      !this.ctx ||
+      (typeof document !== 'undefined' && document.visibilityState === 'hidden')
+    ) {
+      return;
+    }
     try {
       if (this.ctx.state !== 'running') {
         await this.ctx.resume();
+      }
+      if (
+        this.disposed ||
+        this.backgroundSuspended ||
+        (typeof document !== 'undefined' && document.visibilityState === 'hidden')
+      ) {
+        return;
       }
       this.applyGains();
       if (
@@ -147,7 +195,7 @@ export class SoundEngine {
       ) {
         this.startFountainRotation(this.ctx);
       }
-      this.onStateChange?.(this.ctx.state === 'running');
+      this.onStateChange?.(!this.backgroundSuspended && this.ctx.state === 'running');
     } catch {
       // 자동재생 제한 등 일시적 실패는 무시
     }
@@ -158,6 +206,7 @@ export class SoundEngine {
    */
   public playGlassTap(): void {
     if (
+      this.backgroundSuspended ||
       !this.ctx ||
       this.ctx.state !== 'running' ||
       this.muted ||
@@ -209,6 +258,7 @@ export class SoundEngine {
    */
   public playSurfaceBubblePop(_radius = 2.5): void {
     if (
+      this.backgroundSuspended ||
       !this.ctx ||
       this.ctx.state !== 'running' ||
       !this.bubbleGain ||
@@ -310,7 +360,7 @@ export class SoundEngine {
     this.noiseBuffer = this.createPinkNoiseBuffer(ctx, 3);
 
     this.masterGain = ctx.createGain();
-    this.masterGain.gain.value = this.muted ? 0 : 1;
+    this.masterGain.gain.value = this.muted || this.backgroundSuspended ? 0 : 1;
     this.masterGain.connect(ctx.destination);
 
     // 1. 분수(기본 물소리) 채널
@@ -367,7 +417,7 @@ export class SoundEngine {
     this.activeSources.push(rainSrc);
 
     ctx.onstatechange = () => {
-      this.onStateChange?.(ctx.state === 'running');
+      this.onStateChange?.(!this.backgroundSuspended && ctx.state === 'running');
     };
   }
 
@@ -419,10 +469,14 @@ export class SoundEngine {
           this.fountainBuffers = [
             this.makeSeamlessLoopBuffer(ctx, validFountains[0]),
           ];
-          this.startFountainRotation(ctx);
+          if (!this.backgroundSuspended && ctx.state === 'running') {
+            this.startFountainRotation(ctx);
+          }
         } else if (validFountains.length >= 2) {
           this.fountainBuffers = validFountains;
-          this.startFountainRotation(ctx);
+          if (!this.backgroundSuspended && ctx.state === 'running') {
+            this.startFountainRotation(ctx);
+          }
         }
       }
 
@@ -445,6 +499,7 @@ export class SoundEngine {
   private startFountainRotation(ctx: AudioContext): void {
     if (
       this.disposed ||
+      this.backgroundSuspended ||
       this.ctx !== ctx ||
       !this.fountainGain ||
       this.fountainBuffers.length === 0
@@ -462,6 +517,7 @@ export class SoundEngine {
   ): void {
     if (
       this.disposed ||
+      this.backgroundSuspended ||
       this.ctx !== ctx ||
       !this.fountainGain ||
       this.fountainBuffers.length === 0
@@ -638,7 +694,11 @@ export class SoundEngine {
     const now = this.ctx.currentTime;
 
     if (this.masterGain) {
-      this.masterGain.gain.setTargetAtTime(this.muted ? 0 : 1, now, 0.06);
+      this.masterGain.gain.setTargetAtTime(
+        this.muted || this.backgroundSuspended ? 0 : 1,
+        now,
+        0.06
+      );
     }
     if (this.fountainGain) {
       this.fountainGain.gain.setTargetAtTime(

@@ -8,6 +8,7 @@ import android.webkit.WebResourceResponse;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 
+import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.util.HashMap;
@@ -24,10 +25,20 @@ public class LocalAssetsWebViewClient extends WebViewClient {
 
     private final AssetManager assetManager;
     private final Runnable onPageFinishedCallback;
+    private final boolean blockAudio;
 
     public LocalAssetsWebViewClient(AssetManager assetManager, Runnable onPageFinishedCallback) {
+        this(assetManager, onPageFinishedCallback, false);
+    }
+
+    public LocalAssetsWebViewClient(
+            AssetManager assetManager,
+            Runnable onPageFinishedCallback,
+            boolean blockAudio
+    ) {
         this.assetManager = assetManager;
         this.onPageFinishedCallback = onPageFinishedCallback;
+        this.blockAudio = blockAudio;
     }
 
     @Override
@@ -47,6 +58,20 @@ public class LocalAssetsWebViewClient extends WebViewClient {
         }
         if (cleanPath.contains("..")) {
             return null;
+        }
+
+        if (blockAudio && (cleanPath.startsWith("audio/") || cleanPath.toLowerCase(Locale.US).endsWith(".mp3"))) {
+            Map<String, String> headers = new HashMap<>();
+            headers.put("Access-Control-Allow-Origin", "*");
+            headers.put("Cache-Control", "no-store");
+            return new WebResourceResponse(
+                    "audio/mpeg",
+                    null,
+                    403,
+                    "Forbidden",
+                    headers,
+                    new ByteArrayInputStream(new byte[0])
+            );
         }
 
         String assetPath = "www/" + cleanPath;

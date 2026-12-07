@@ -24,9 +24,15 @@ import android.webkit.WebView;
  */
 public class MainActivity extends Activity {
     private WebView webView;
+    private boolean activityResumed = false;
+    private boolean webViewPaused = false;
 
     protected String getInitialUrl() {
         return LocalAssetsWebViewClient.BASE_ORIGIN + "/index.html";
+    }
+
+    protected boolean isSilentActivity() {
+        return false;
     }
 
     @SuppressLint({"SetJavaScriptEnabled", "AddJavascriptInterface"})
@@ -49,14 +55,14 @@ public class MainActivity extends Activity {
         ws.setJavaScriptEnabled(true);
         ws.setDomStorageEnabled(true);
         ws.setDatabaseEnabled(true);
-        ws.setMediaPlaybackRequiresUserGesture(false);
+        ws.setMediaPlaybackRequiresUserGesture(isSilentActivity());
         ws.setUseWideViewPort(true);
         ws.setLoadWithOverviewMode(true);
         ws.setAllowFileAccess(false);
         ws.setAllowContentAccess(false);
 
         webView.addJavascriptInterface(new AndroidBridge(), "AndroidAquarium");
-        webView.setWebViewClient(new LocalAssetsWebViewClient(getAssets(), null));
+        webView.setWebViewClient(new LocalAssetsWebViewClient(getAssets(), null, isSilentActivity()));
         webView.setWebChromeClient(new WebChromeClient() {
             @Override
             public void onGeolocationPermissionsShowPrompt(
@@ -75,18 +81,40 @@ public class MainActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
+        activityResumed = true;
         applyImmersiveFullscreen();
         if (webView != null) {
-            webView.onResume();
+            if (webViewPaused) {
+                webView.onResume();
+                webViewPaused = false;
+            }
+            webView.evaluateJavascript("window.__AQUARIUM__?.setAppForeground?.(true);", null);
         }
     }
 
     @Override
     protected void onPause() {
+        activityResumed = false;
         if (webView != null) {
-            webView.onPause();
+            webView.evaluateJavascript("window.__AQUARIUM__?.setAppForeground?.(false);", value -> {
+                if (!activityResumed && webView != null && !webViewPaused) {
+                    webView.onPause();
+                    webViewPaused = true;
+                }
+            });
         }
         super.onPause();
+    }
+
+    @Override
+    protected void onStop() {
+        activityResumed = false;
+        if (webView != null && !webViewPaused) {
+            webView.evaluateJavascript("window.__AQUARIUM__?.setAppForeground?.(false);", null);
+            webView.onPause();
+            webViewPaused = true;
+        }
+        super.onStop();
     }
 
     @Override
@@ -143,6 +171,9 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public void openLiveWallpaperPicker() {
             runOnUiThread(() -> {
+                if (webView != null) {
+                    webView.evaluateJavascript("window.__AQUARIUM__?.setAppForeground?.(false);", null);
+                }
                 try {
                     Intent intent = new Intent(WallpaperManager.ACTION_CHANGE_LIVE_WALLPAPER);
                     intent.putExtra(

@@ -62,6 +62,7 @@ interface AquariumDebugHandle {
   setWallpaperPaused: (paused: boolean) => void;
   reloadSettingsFromStorage: () => void;
   onWallpaperWake: () => void;
+  setAppForeground: (foreground: boolean) => void;
 }
 
 declare global {
@@ -76,6 +77,12 @@ export function App() {
     () =>
       typeof window !== 'undefined' &&
       new URLSearchParams(window.location.search).get('wallpaper') === '1'
+  );
+  const [isSilentMode] = useState(
+    () =>
+      typeof window !== 'undefined' &&
+      (new URLSearchParams(window.location.search).get('wallpaper') === '1' ||
+        new URLSearchParams(window.location.search).get('silent') === '1')
   );
   const [canSetLiveWallpaper] = useState(
     () =>
@@ -100,6 +107,9 @@ export function App() {
   const contextMenuCountRef = useRef(0);
   const lastWeatherDateRef = useRef<string>(getLocalDateString());
   const firstGestureHandledRef = useRef(false);
+  const appForegroundRef = useRef(
+    typeof document === 'undefined' ? true : document.visibilityState !== 'hidden'
+  );
   const wallpaperPausedRef = useRef(false);
   const lastAutoChangeAtRef = useRef<number>(0);
   const lastStorageRawRef = useRef<string | null>(
@@ -372,12 +382,17 @@ export function App() {
   );
 
   const handleFirstOrAnyGesture = useCallback(() => {
-    void soundRef.current?.unlockAndResume();
-    if (!firstGestureHandledRef.current || !wakeLockRef.current?.isActive()) {
+    if (!isSilentMode && appForegroundRef.current) {
+      void soundRef.current?.unlockAndResume();
+    }
+    if (
+      !isWallpaperMode &&
+      (!firstGestureHandledRef.current || !wakeLockRef.current?.isActive())
+    ) {
       firstGestureHandledRef.current = true;
       void wakeLockRef.current?.request();
     }
-  }, []);
+  }, [isSilentMode, isWallpaperMode]);
 
   const handleToggleFullscreen = useCallback(() => {
     handleFirstOrAnyGesture();
@@ -536,7 +551,7 @@ export function App() {
     let sound: SoundEngine | null = null;
     let wakeLock: WakeLockManager | null = null;
 
-    if (!isWallpaperMode) {
+    if (!isSilentMode) {
       sound = new SoundEngine((running) => {
         setSoundRunning(running);
         syncDomTelemetry();
@@ -544,7 +559,12 @@ export function App() {
       soundRef.current = sound;
       engine.setOnBubbleSurfacePop((radius) => sound?.playSurfaceBubblePop(radius));
       syncAudioWithSettings(settingsRef.current);
+    } else {
+      soundRef.current = null;
+      engine.setOnBubbleSurfacePop(null);
+    }
 
+    if (!isWallpaperMode) {
       wakeLock = new WakeLockManager((active) => {
         setWakeLockActive(active);
         syncDomTelemetry();
@@ -552,10 +572,30 @@ export function App() {
       wakeLockRef.current = wakeLock;
       void wakeLock.request();
     } else {
-      soundRef.current = null;
       wakeLockRef.current = null;
-      engine.setOnBubbleSurfacePop(null);
     }
+
+    const setAppForeground = (foreground: boolean) => {
+      appForegroundRef.current = foreground;
+      if (!foreground) {
+        sound?.suspendForBackground();
+        if (!isWallpaperMode) {
+          loopRef.current?.stop();
+          if (wakeLock) {
+            void wakeLock.release();
+          }
+        }
+      } else {
+        if (!isWallpaperMode) {
+          loopRef.current?.start();
+          void wakeLock?.request();
+        }
+        if (!isSilentMode) {
+          void sound?.handleVisibilityResume();
+        }
+      }
+      syncDomTelemetry();
+    };
 
     const unsubscribeFullscreen = subscribeFullscreenChange((active) => {
       setIsFullscreen(active);
@@ -576,15 +616,25 @@ export function App() {
 
     const rolloverInterval = window.setInterval(checkDateRollover, 60000);
     const handleVisibility = () => {
-      if (document.visibilityState === 'visible') {
+      if (document.visibilityState === 'hidden') {
+        setAppForeground(false);
+      } else if (document.visibilityState === 'visible') {
+        appForegroundRef.current = true;
         if (!isWallpaperMode) {
+          loopRef.current?.start();
           void wakeLock?.request();
+        }
+        if (!isSilentMode) {
           void sound?.handleVisibilityResume();
         }
         checkDateRollover();
       }
     };
+    const handlePageHide = () => {
+      setAppForeground(false);
+    };
     document.addEventListener('visibilitychange', handleVisibility);
+    window.addEventListener('pagehide', handlePageHide);
 
     const handleKeyDown = (e: KeyboardEvent) => {
       if (isWallpaperMode) return;
@@ -716,6 +766,7 @@ export function App() {
         void syncForecast();
         syncDomTelemetry();
       },
+      setAppForeground,
     };
 
     const telemetryTimer = isWallpaperMode
@@ -743,6 +794,7 @@ export function App() {
       }
       window.clearInterval(rolloverInterval);
       document.removeEventListener('visibilitychange', handleVisibility);
+      window.removeEventListener('pagehide', handlePageHide);
       window.removeEventListener('keydown', handleKeyDown);
       unsubscribeFullscreen();
       engine.setOnBubbleSurfacePop(null);
@@ -766,6 +818,7 @@ export function App() {
     getRendererForStyle,
     handleFirstOrAnyGesture,
     handleToggleFullscreen,
+    isSilentMode,
     isWallpaperMode,
     syncAudioWithSettings,
     syncDomTelemetry,
@@ -795,7 +848,7 @@ export function App() {
         }}
       />
 
-      {!isWallpaperMode && !soundRunning && (
+      {!isSilentMode && !soundRunning && (
         <SoundUnlockBadge
           onEnableSound={() => {
             handleFirstOrAnyGesture();
@@ -839,7 +892,8 @@ export function App() {
           fullscreenSupported={fullscreenSupported}
           canSetLiveWallpaper={canSetLiveWallpaper}
           onOpenLiveWallpaperPicker={() => {
-            handleFirstOrAnyGesture();
+            appForegroundRef.current = false;
+            soundRef.current?.suspendForBackground();
             window.AndroidAquarium?.openLiveWallpaperPicker?.();
           }}
           onPreviewRandomScene={handlePreviewRandomScene}
