@@ -45,6 +45,7 @@ export class OffscreenCaches {
   private cachedDprKey = 0;
   private cachedZoomKey = 0;
   private cachedStageKey = 0;
+  private cachedPortraitKey = 0;
   private cachedSeason: ResolvedSeason | null = null;
   private cachedTheme: AquascapeTheme | null = null;
 
@@ -78,13 +79,16 @@ export class OffscreenCaches {
     const h = Math.round(bounds.height);
     const dprKey = Math.round(bounds.dpr * 100);
     const zoomKey = Math.round(bounds.zoomScale * 1000);
-    const stageKey = Math.round(getAquascapeStage(bounds).scale * 1000);
+    const stage = getAquascapeStage(bounds);
+    const stageKey = Math.round(stage.scale * 1000);
+    const portraitKey = stage.portraitFrame ? Math.round(stage.portraitFrame.extraHeight) : 0;
     if (
       w === this.cachedWidth &&
       h === this.cachedHeight &&
       dprKey === this.cachedDprKey &&
       zoomKey === this.cachedZoomKey &&
       stageKey === this.cachedStageKey &&
+      portraitKey === this.cachedPortraitKey &&
       palette.id === this.cachedSeason &&
       theme === this.cachedTheme &&
       this.backdropCanvas.width > 0 &&
@@ -108,6 +112,7 @@ export class OffscreenCaches {
     this.cachedDprKey = dprKey;
     this.cachedZoomKey = zoomKey;
     this.cachedStageKey = stageKey;
+    this.cachedPortraitKey = portraitKey;
     this.cachedSeason = palette.id;
     this.cachedTheme = theme;
     this.rebuildCount += 1;
@@ -125,6 +130,7 @@ export class OffscreenCaches {
     this.cachedDprKey = 0;
     this.cachedZoomKey = 0;
     this.cachedStageKey = 0;
+    this.cachedPortraitKey = 0;
     this.cachedSeason = null;
     this.cachedTheme = null;
     this.backdropCanvas.width = 0;
@@ -578,7 +584,7 @@ export class OffscreenCaches {
       this.scapeMidCanvas,
       this.scapeForeCanvas,
     ];
-    if (theme === 'classic') {
+    if (theme === 'classic' && !getAquascapeStage(bounds).portraitFrame) {
       for (const canvas of targets) {
         canvas.width = 1;
         canvas.height = 1;

@@ -1,6 +1,10 @@
 import type { AquariumEngine } from '../engine/AquariumEngine';
 import { rgbString } from '../engine/ambienceSystem';
-import { getAquascapeStage, getSubstrateY } from '../engine/layoutSystem';
+import {
+  getAquascapeStage,
+  getRootedPlantMaxHeight,
+  getSubstrateY,
+} from '../engine/layoutSystem';
 import { clamp, createSeededRng } from '../engine/math';
 import {
   drawThemeBackdropAtmosphere,
@@ -116,6 +120,7 @@ export class PixelRenderer implements AquariumRenderer {
   private cachedLowH = 0;
   private cachedZoomKey = 0;
   private cachedStageKey = 0;
+  private cachedPortraitKey = 0;
   private cachedSeason: ResolvedSeason | null = null;
   private cachedTheme: AquascapeTheme | null = null;
   private cacheRebuildCount = 0;
@@ -159,6 +164,7 @@ export class PixelRenderer implements AquariumRenderer {
     this.cachedLowH = 0;
     this.cachedZoomKey = 0;
     this.cachedStageKey = 0;
+    this.cachedPortraitKey = 0;
     this.cachedSeason = null;
     this.cachedTheme = null;
     this.lowResCanvas.width = 0;
@@ -187,6 +193,8 @@ export class PixelRenderer implements AquariumRenderer {
     const toPx = bounds.dpr / grid.scale;
     const px = (v: number) => Math.round(v * toPx);
     const surfacePxY = px(bounds.waterSurfaceY);
+    const hasScape =
+      theme !== 'classic' || Boolean(getAquascapeStage(bounds).portraitFrame);
 
     pctx.imageSmoothingEnabled = false;
 
@@ -257,7 +265,7 @@ export class PixelRenderer implements AquariumRenderer {
     }
 
     // 6. 픽셀 원경 조경 레이어 (픽셀 시프트)
-    if (theme !== 'classic') {
+    if (hasScape) {
       pctx.drawImage(this.scapeBackCanvas, -2 + psx, -2 + psy);
     }
 
@@ -265,7 +273,7 @@ export class PixelRenderer implements AquariumRenderer {
     this.drawPixelPlants(pctx, engine, px, 'back', psx, psy);
 
     // 8. 픽셀 중경 조경 레이어 및 유목·강돌 (픽셀 시프트)
-    if (theme !== 'classic') {
+    if (hasScape) {
       pctx.drawImage(this.scapeMidCanvas, -2 + psx, -2 + psy);
     }
     this.drawPixelDecor(pctx, engine, px, psx, psy);
@@ -274,7 +282,7 @@ export class PixelRenderer implements AquariumRenderer {
     pctx.drawImage(this.sandCanvas, -2 + psx, this.sandOffsetPx + psy);
 
     // 10. 픽셀 전경 조경 레이어 (픽셀 시프트)
-    if (theme !== 'classic') {
+    if (hasScape) {
       pctx.drawImage(this.scapeForeCanvas, -2 + psx, -2 + psy);
     }
 
@@ -530,6 +538,7 @@ export class PixelRenderer implements AquariumRenderer {
     const zoomKey = Math.round(bounds.zoomScale * 1000);
     const stage = getAquascapeStage(bounds);
     const stageKey = Math.round(stage.scale * 1000);
+    const portraitKey = stage.portraitFrame ? Math.round(stage.portraitFrame.extraHeight) : 0;
     const physicalW = Math.max(1, Math.round(bounds.width * bounds.dpr));
     const physicalH = Math.max(1, Math.round(bounds.height * bounds.dpr));
     const grid = computePixelGrid(physicalW, physicalH);
@@ -542,6 +551,7 @@ export class PixelRenderer implements AquariumRenderer {
       this.cachedLowH === grid.lowResH &&
       this.cachedZoomKey === zoomKey &&
       this.cachedStageKey === stageKey &&
+      this.cachedPortraitKey === portraitKey &&
       this.cachedSeason === palette.id &&
       this.cachedTheme === theme &&
       this.backdropCanvas.width > 0 &&
@@ -556,6 +566,7 @@ export class PixelRenderer implements AquariumRenderer {
     this.cachedLowH = grid.lowResH;
     this.cachedZoomKey = zoomKey;
     this.cachedStageKey = stageKey;
+    this.cachedPortraitKey = portraitKey;
     this.cachedSeason = palette.id;
     this.cachedTheme = theme;
     this.cacheRebuildCount += 1;
@@ -614,7 +625,7 @@ export class PixelRenderer implements AquariumRenderer {
       this.scapeMidCanvas,
       this.scapeForeCanvas,
     ];
-    if (theme === 'classic') {
+    if (theme === 'classic' && !stage.portraitFrame) {
       for (const c of scapeTargets) {
         c.width = 1;
         c.height = 1;
@@ -736,7 +747,7 @@ export class PixelRenderer implements AquariumRenderer {
 
     for (const plant of engine.plants.rootedPlants) {
       if (plant.layer !== layer) continue;
-      const maxH = stage.depth * plant.heightRatio;
+      const maxH = getRootedPlantMaxHeight(plant, engine.bounds);
 
       for (const blade of plant.blades) {
         const bladeH = maxH * blade.lengthRatio;

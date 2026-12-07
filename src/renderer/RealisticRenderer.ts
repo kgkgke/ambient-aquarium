@@ -1,7 +1,7 @@
 import type { AquariumEngine } from '../engine/AquariumEngine';
 import { rgbString } from '../engine/ambienceSystem';
 import { isJellyfishSpecies } from '../engine/fishSystem';
-import { getAquascapeStage } from '../engine/layoutSystem';
+import { getAquascapeStage, getRootedPlantMaxHeight } from '../engine/layoutSystem';
 import { clamp } from '../engine/math';
 import type { AquariumRenderer } from './AquariumRenderer';
 import { drawRealisticJellyfishNightGlow } from './creatureDrawAquatic';
@@ -62,6 +62,8 @@ export class RealisticRenderer implements AquariumRenderer {
 
     const w = bounds.width;
     const h = bounds.height;
+    const hasScape =
+      theme !== 'classic' || Boolean(getAquascapeStage(bounds).portraitFrame);
 
     ctx.save();
     ctx.setTransform(bounds.dpr, 0, 0, bounds.dpr, 0, 0);
@@ -96,7 +98,7 @@ export class RealisticRenderer implements AquariumRenderer {
     this.drawRainTrails(ctx, engine);
 
     // 7. 원경 테마 레이어 (픽셀 시프트)
-    if (theme !== 'classic') {
+    if (hasScape) {
       ctx.drawImage(this.caches.scapeBackCanvas, shift.x, shift.y, w, h);
     }
 
@@ -108,7 +110,7 @@ export class RealisticRenderer implements AquariumRenderer {
     }
 
     // 9. 중경 테마 하드스케이프·산호·수초 언덕 레이어
-    if (theme !== 'classic') {
+    if (hasScape) {
       ctx.drawImage(this.caches.scapeMidCanvas, shift.x, shift.y, w, h);
     }
 
@@ -129,7 +131,7 @@ export class RealisticRenderer implements AquariumRenderer {
     );
 
     // 12. 전경 테마 레이어 (카펫 수초, 불가사리, 소라 등)
-    if (theme !== 'classic') {
+    if (hasScape) {
       ctx.drawImage(this.caches.scapeForeCanvas, shift.x, shift.y, w, h);
     }
 
@@ -627,7 +629,7 @@ export class RealisticRenderer implements AquariumRenderer {
     shiftY: number
   ): void {
     const stage = getAquascapeStage(engine.bounds);
-    const maxHeight = stage.depth * plant.heightRatio;
+    const maxHeight = getRootedPlantMaxHeight(plant, engine.bounds);
     const isBack = plant.layer === 'back';
 
     ctx.save();

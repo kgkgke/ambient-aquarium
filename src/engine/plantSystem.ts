@@ -1,5 +1,10 @@
 import { clamp, createSeededRng, lerp } from './math';
-import { getAquascapeStage, getSubstrateY, remapCoordinateX } from './layoutSystem';
+import {
+  getAquascapeStage,
+  getRootedPlantMaxHeight,
+  getSubstrateY,
+  remapCoordinateX,
+} from './layoutSystem';
 import type { FluidSystem } from './fluidSystem';
 import type {
   AquascapeTheme,
@@ -401,7 +406,7 @@ export class PlantSystem {
 
     // 바닥 수초 세그먼트 흔들림 계산
     for (const plant of this.rootedPlants) {
-      const plantMaxHeight = stage.depth * plant.heightRatio;
+      const plantMaxHeight = getRootedPlantMaxHeight(plant, bounds);
 
       for (const blade of plant.blades) {
         const bladeHeight = plantMaxHeight * blade.lengthRatio;

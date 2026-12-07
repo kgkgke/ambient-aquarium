@@ -1,6 +1,6 @@
 import { clamp, createSeededRng } from './math';
 import {
-  getAquascapeStage,
+  getRootedPlantMaxHeight,
   getSubstrateY,
   remapCoordinateX,
   remapWaterCoordinateY,
@@ -246,10 +246,9 @@ export class WeatherSystem {
 
       // 수초 잎 상단 부근에 가끔 잠시 걸렸다가 녹아 사라짐
       if (inWater && s.y > bounds.substrateBaseY - waterDepth * 0.5) {
-        const plantDepth = getAquascapeStage(bounds).depth;
         for (const p of plants) {
           if (Math.abs(s.x - p.x) < 16) {
-            const topY = p.baseY - plantDepth * p.heightRatio * 0.78;
+            const topY = p.baseY - getRootedPlantMaxHeight(p, bounds) * 0.78;
             if (Math.abs(s.y - topY) < 4 && this.rng() < 0.14) {
               s.resting = true;
               break;

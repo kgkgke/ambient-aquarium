@@ -1,5 +1,11 @@
 import { clamp } from './math';
-import type { AquascapeTheme, DecorPiece, WorldBounds } from '../types/aquarium';
+import type {
+  AquascapeTheme,
+  DecorPiece,
+  PortraitFrame,
+  RootedPlant,
+  WorldBounds,
+} from '../types/aquarium';
 
 export const AQUASCAPE_REF_WIDTH = 1280;
 export const AQUASCAPE_REF_HEIGHT = 800;
@@ -15,6 +21,7 @@ export interface AquascapeStage {
   width: number;
   depth: number;
   canonicalTopY: number;
+  portraitFrame?: PortraitFrame;
 }
 
 /**
@@ -76,6 +83,25 @@ export function getAquascapeStage(bounds: WorldBounds): AquascapeStage {
     (bounds.waterSurfaceY - offsetY) / Math.max(0.001, scale)
   );
 
+  const baseTopY = AQUASCAPE_REF_SUBSTRATE_Y - cssDepth / Math.max(0.001, scale);
+  const extraHeight = AQUASCAPE_REF_SURFACE_Y - baseTopY;
+  const isPortrait = cssW <= cssH * 1.02 && extraHeight >= 90;
+  let portraitFrame: PortraitFrame | undefined;
+  if (isPortrait) {
+    const visW = Math.min(AQUASCAPE_REF_WIDTH, cssW / Math.max(0.001, scale));
+    const centerX = AQUASCAPE_REF_WIDTH * 0.5;
+    portraitFrame = {
+      leftX: centerX - visW * 0.5,
+      rightX: centerX + visW * 0.5,
+      width: visW,
+      centerX,
+      topY: baseTopY,
+      ceilingY: Math.min(baseTopY, canonicalTopY),
+      extraHeight,
+      seamY: AQUASCAPE_REF_SURFACE_Y,
+    };
+  }
+
   return {
     scale,
     offsetX,
@@ -83,7 +109,29 @@ export function getAquascapeStage(bounds: WorldBounds): AquascapeStage {
     width,
     depth,
     canonicalTopY,
+    portraitFrame,
   };
+}
+
+/**
+ * 세로 화면일 때 배경 상층부와 어울리도록 키 큰 줄기·리본 수초 높이를 자연스럽게 상향한다.
+ */
+export function getRootedPlantMaxHeight(
+  plant: Pick<RootedPlant, 'kind' | 'heightRatio'>,
+  bounds: WorldBounds
+): number {
+  const stage = getAquascapeStage(bounds);
+  const baseHeight = stage.depth * plant.heightRatio;
+  if (!stage.portraitFrame) {
+    return baseHeight;
+  }
+  const isTallStem =
+    plant.kind === 'vallisneria' ||
+    plant.kind === 'rotala' ||
+    plant.kind === 'redRotala';
+  const boost = isTallStem ? 1.32 : 1.1;
+  const maxWaterSpan = Math.max(120, (bounds.substrateBaseY - bounds.waterSurfaceY) * 0.88);
+  return Math.min(baseHeight * boost, maxWaterSpan);
 }
 
 /**
@@ -101,6 +149,7 @@ export function createCanonicalScapeBounds(stage: AquascapeStage): WorldBounds {
     viewportWidth: AQUASCAPE_REF_WIDTH,
     viewportHeight: AQUASCAPE_REF_HEIGHT,
     canonicalTopY: stage.canonicalTopY,
+    portraitFrame: stage.portraitFrame,
   };
 }
 

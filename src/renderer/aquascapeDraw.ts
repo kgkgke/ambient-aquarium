@@ -20,6 +20,11 @@ import {
   getGalleryThemeWaterColors,
   isGalleryAquascapeTheme,
 } from './aquascapeGalleryThemes';
+import {
+  drawPortraitScapeBack,
+  drawPortraitScapeFore,
+  drawPortraitScapeMid,
+} from './aquascapePortrait';
 import type {
   AquascapeTheme,
   SeasonPalette,
@@ -729,6 +734,9 @@ export function drawThemeScapeBack(
   theme: AquascapeTheme,
   palette: SeasonPalette
 ): void {
+  if (bounds.portraitFrame) {
+    drawPortraitScapeBack(ctx, bounds, theme, palette);
+  }
   if (theme === 'classic') return;
   if (isExtraAquascapeTheme(theme)) {
     drawExtraThemeScapeBack(ctx, bounds, theme, palette);
@@ -981,6 +989,9 @@ export function drawThemeScapeMid(
   theme: AquascapeTheme,
   palette: SeasonPalette
 ): void {
+  if (bounds.portraitFrame) {
+    drawPortraitScapeMid(ctx, bounds, theme, palette);
+  }
   if (theme === 'classic') return;
   if (isExtraAquascapeTheme(theme)) {
     drawExtraThemeScapeMid(ctx, bounds, theme, palette);
@@ -1403,6 +1414,9 @@ export function drawThemeScapeFore(
   theme: AquascapeTheme,
   palette: SeasonPalette
 ): void {
+  if (bounds.portraitFrame) {
+    drawPortraitScapeFore(ctx, bounds, theme, palette);
+  }
   if (theme === 'classic') return;
   if (isExtraAquascapeTheme(theme)) {
     drawExtraThemeScapeFore(ctx, bounds, theme, palette);

@@ -1,6 +1,6 @@
 import { clamp, createSeededRng, distance, lerp } from './math';
 import {
-  getAquascapeStage,
+  getRootedPlantMaxHeight,
   getSubstrateY,
   remapCoordinateX,
   remapWaterCoordinateY,
@@ -337,7 +337,7 @@ export class CleanerSystem {
     let y = groundY;
     if (onPlant && plants[plantIdx]) {
       const plant = plants[plantIdx];
-      const climbHeight = getAquascapeStage(bounds).depth * plant.heightRatio * anchorRatio;
+      const climbHeight = getRootedPlantMaxHeight(plant, bounds) * anchorRatio;
       y = clamp(plant.baseY - climbHeight, bounds.waterSurfaceY + 28, groundY);
     }
 
@@ -438,7 +438,6 @@ export class CleanerSystem {
     decor: DecorPiece[] = [],
     plants: RootedPlant[] = []
   ): void {
-    const stage = getAquascapeStage(nextBounds);
     const allStones = decor.filter((d) => d.kind === 'stone');
     const inStones = allStones.filter((d) => d.x >= 24 && d.x <= nextBounds.width - 24);
     const allWood = decor.filter((d) => d.kind === 'driftwood');
@@ -511,7 +510,7 @@ export class CleanerSystem {
         plants[c.anchorIndex].x <= nextBounds.width - 20
       ) {
         const plant = plants[c.anchorIndex];
-        const climbHeight = stage.depth * plant.heightRatio * c.anchorRatio;
+        const climbHeight = getRootedPlantMaxHeight(plant, nextBounds) * c.anchorRatio;
         c.x = clamp(plant.x, 20, Math.max(26, nextBounds.width - 20));
         c.y = clamp(
           plant.baseY - climbHeight,
@@ -975,7 +974,7 @@ export class CleanerSystem {
 
     if (c.zone === 'plant' && plants[c.anchorIndex]) {
       const plant = plants[c.anchorIndex];
-      const climbHeight = getAquascapeStage(bounds).depth * plant.heightRatio * c.anchorRatio;
+      const climbHeight = getRootedPlantMaxHeight(plant, bounds) * c.anchorRatio;
       const blade = plant.blades[0];
       const swayX = blade ? Math.sin(blade.angles[0] || 0) * climbHeight * 0.7 : 0;
       const targetX = clamp(

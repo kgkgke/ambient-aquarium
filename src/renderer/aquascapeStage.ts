@@ -57,7 +57,9 @@ export function renderProjectedScapeLayer(
     return;
   }
 
-  const canonMinY = Math.floor(Math.min(0, stage.canonicalTopY - 10));
+  const canonMinY = Math.floor(
+    Math.min(0, stage.canonicalTopY - 10, stage.portraitFrame ? stage.portraitFrame.topY - 10 : 0)
+  );
   const canonMaxY = AQUASCAPE_REF_HEIGHT + 16;
   const canonH = canonMaxY - canonMinY;
   const maxByEdge = maxCanonEdge / Math.max(AQUASCAPE_REF_WIDTH, canonH);
