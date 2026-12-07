@@ -46,7 +46,21 @@ function zeroFishCounts(): FishCounts {
     yellowTang: 0,
     butterflyfish: 0,
     miniTurtle: 0,
+    jellyfishLong: 0,
+    jellyfishChubby: 0,
+    jellyfishMoon: 0,
+    seahorse: 0,
   };
+}
+
+const JELLY_POOL: FishSpecies[] = ['jellyfishLong', 'jellyfishChubby', 'jellyfishMoon'];
+
+function addRandomJellyfish(fish: FishCounts, maxPerType: number): void {
+  const countTypes = randInt(1, 2);
+  const picked = [...JELLY_POOL].sort(() => Math.random() - 0.5).slice(0, countTypes);
+  for (const sp of picked) {
+    fish[sp] = randInt(1, maxPerType);
+  }
 }
 
 function buildRandomCountsForTheme(
@@ -55,13 +69,15 @@ function buildRandomCountsForTheme(
   const fish = zeroFishCounts();
 
   if (theme === 'coral') {
-    // 산호초 어항 테마: 해수 리프 어종 + 거북이(선택)
+    // 산호초 어항 테마: 해수 리프 어종 + 해파리 + 해마 + 거북이
     fish.clownfish = randInt(2, 6);
     fish.blueTang = randInt(1, 3);
     fish.yellowTang = randInt(1, 4);
     fish.butterflyfish = randInt(1, 4);
     if (Math.random() < 0.35) fish.rainbowfish = randInt(2, 5);
     if (Math.random() < 0.65) fish.miniTurtle = randInt(1, 2);
+    if (Math.random() < 0.75) addRandomJellyfish(fish, 3);
+    if (Math.random() < 0.75) fish.seahorse = randInt(2, 4);
 
     return {
       fishCounts: fish,
@@ -107,6 +123,12 @@ function buildRandomCountsForTheme(
 
   if (Math.random() < 0.68) {
     fish.miniTurtle = randInt(1, 2);
+  }
+  if (Math.random() < 0.55) {
+    addRandomJellyfish(fish, 2);
+  }
+  if (Math.random() < 0.55) {
+    fish.seahorse = randInt(1, 3);
   }
 
   const cleanerCounts: CleanerCounts =

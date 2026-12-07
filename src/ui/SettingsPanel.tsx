@@ -275,6 +275,10 @@ export function SettingsPanel({
   ];
 
   const specialCreatureItems: Array<{ key: FishSpecies; label: string }> = [
+    { key: 'jellyfishLong', label: '긴촉수 해파리' },
+    { key: 'jellyfishChubby', label: '통통 점박이 해파리' },
+    { key: 'jellyfishMoon', label: '보름달 해파리 (촉수 없음)' },
+    { key: 'seahorse', label: '해마' },
     { key: 'miniTurtle', label: '미니 거북이' },
   ];
 
@@ -713,7 +717,7 @@ export function SettingsPanel({
               );
             })}
 
-            <div className="slider-sublabel">특수 생물</div>
+            <div className="slider-sublabel">해파리 · 해마 · 특수 생물</div>
             {specialCreatureItems.map((item) => {
               const count = settings.fishCounts[item.key];
               return (
@@ -866,7 +870,7 @@ export function SettingsPanel({
             </button>
           </div>
           <p className="settings-hint">
-            저녁에는 살짝, 밤(무드등)에는 더 선명하게 형광테트라와 네온테트라가 몸통 윤곽을 따라 빛납니다.
+            저녁에는 살짝, 밤(무드등)에는 더 선명하게 형광테트라, 네온테트라와 해파리가 은은하게 빛납니다.
           </p>
         </section>
 

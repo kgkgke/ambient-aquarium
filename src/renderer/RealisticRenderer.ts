@@ -1,7 +1,9 @@
 import type { AquariumEngine } from '../engine/AquariumEngine';
 import { rgbString } from '../engine/ambienceSystem';
+import { isJellyfishSpecies } from '../engine/fishSystem';
 import { clamp } from '../engine/math';
 import type { AquariumRenderer } from './AquariumRenderer';
+import { drawRealisticJellyfishNightGlow } from './creatureDrawAquatic';
 import {
   drawRealisticCleaner,
   drawRealisticFish,
@@ -228,6 +230,10 @@ export class RealisticRenderer implements AquariumRenderer {
     ctx.globalCompositeOperation = 'lighter';
 
     for (const fish of engine.fish.fishes) {
+      if (isJellyfishSpecies(fish.species)) {
+        drawRealisticJellyfishNightGlow(ctx, fish, time, glowStrength);
+        continue;
+      }
       if (fish.species !== 'neonTetra' && fish.species !== 'glowTetra') {
         continue;
       }

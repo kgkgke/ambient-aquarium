@@ -15,7 +15,11 @@ export type FishSpecies =
   | 'blueTang'
   | 'yellowTang'
   | 'butterflyfish'
-  | 'miniTurtle';
+  | 'miniTurtle'
+  | 'jellyfishLong'
+  | 'jellyfishChubby'
+  | 'jellyfishMoon'
+  | 'seahorse';
 
 export type FishPersonality = 'curious' | 'shy';
 

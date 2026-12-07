@@ -116,8 +116,10 @@ export function App() {
   }, [settings, isWallpaperMode]);
 
   const [engine] = useState(() => {
-    const cssW = typeof window !== 'undefined' ? window.innerWidth : 1280;
-    const cssH = typeof window !== 'undefined' ? window.innerHeight : 800;
+    const cssW =
+      typeof window !== 'undefined' && window.innerWidth > 0 ? window.innerWidth : 1280;
+    const cssH =
+      typeof window !== 'undefined' && window.innerHeight > 0 ? window.innerHeight : 800;
     const rawDpr =
       typeof window !== 'undefined' ? clamp(window.devicePixelRatio || 1, 1, 3) : 1;
     let deviceDpr = isWallpaperMode ? Math.min(rawDpr, 1.35) : rawDpr;

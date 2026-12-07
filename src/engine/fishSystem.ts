@@ -19,6 +19,14 @@ import type {
   WorldBounds,
 } from '../types/aquarium';
 
+export function isJellyfishSpecies(species: FishSpecies): boolean {
+  return (
+    species === 'jellyfishLong' ||
+    species === 'jellyfishChubby' ||
+    species === 'jellyfishMoon'
+  );
+}
+
 interface SpeciesSpec {
   segmentCount: number;
   length: number;
@@ -293,6 +301,74 @@ const SPECIES_SPECS: Record<FishSpecies, SpeciesSpec> = {
     cohesionWeight: 0.15,
     separationWeight: 2.0,
   },
+  jellyfishLong: {
+    segmentCount: 8,
+    length: 34,
+    bodyHeight: 28,
+    baseSpeed: 18,
+    minSpeed: 6,
+    maxSpeed: 34,
+    turnSpeed: 1.05,
+    depthMin: 0.14,
+    depthMax: 0.64,
+    curiousChance: 0.15,
+    schoolRadius: 0,
+    separationRadius: 68,
+    alignWeight: 0,
+    cohesionWeight: 0,
+    separationWeight: 1.5,
+  },
+  jellyfishChubby: {
+    segmentCount: 5,
+    length: 30,
+    bodyHeight: 26,
+    baseSpeed: 21,
+    minSpeed: 7,
+    maxSpeed: 38,
+    turnSpeed: 1.35,
+    depthMin: 0.16,
+    depthMax: 0.7,
+    curiousChance: 0.2,
+    schoolRadius: 0,
+    separationRadius: 56,
+    alignWeight: 0,
+    cohesionWeight: 0,
+    separationWeight: 1.45,
+  },
+  jellyfishMoon: {
+    segmentCount: 5,
+    length: 36,
+    bodyHeight: 24,
+    baseSpeed: 16,
+    minSpeed: 5,
+    maxSpeed: 30,
+    turnSpeed: 1.15,
+    depthMin: 0.12,
+    depthMax: 0.68,
+    curiousChance: 0.15,
+    schoolRadius: 0,
+    separationRadius: 62,
+    alignWeight: 0,
+    cohesionWeight: 0,
+    separationWeight: 1.45,
+  },
+  seahorse: {
+    segmentCount: 5,
+    length: 34,
+    bodyHeight: 15,
+    baseSpeed: 19,
+    minSpeed: 8,
+    maxSpeed: 36,
+    turnSpeed: 1.7,
+    depthMin: 0.3,
+    depthMax: 0.8,
+    curiousChance: 0.72,
+    schoolRadius: 110,
+    separationRadius: 42,
+    alignWeight: 0.2,
+    cohesionWeight: 0.35,
+    separationWeight: 1.7,
+  },
 };
 
 export const DEFAULT_FISH_COUNTS: FishCounts = {
@@ -311,6 +387,10 @@ export const DEFAULT_FISH_COUNTS: FishCounts = {
   yellowTang: 0,
   butterflyfish: 0,
   miniTurtle: 1,
+  jellyfishLong: 2,
+  jellyfishChubby: 2,
+  jellyfishMoon: 2,
+  seahorse: 3,
 };
 
 export const FISH_MAX_COUNTS: FishCounts = {
@@ -329,6 +409,10 @@ export const FISH_MAX_COUNTS: FishCounts = {
   yellowTang: 9,
   butterflyfish: 9,
   miniTurtle: 6,
+  jellyfishLong: 10,
+  jellyfishChubby: 12,
+  jellyfishMoon: 12,
+  seahorse: 12,
 };
 
 export const DENSITY_FISH_PRESETS: Record<FishDensity, FishCounts> = {
@@ -348,6 +432,10 @@ export const DENSITY_FISH_PRESETS: Record<FishDensity, FishCounts> = {
     yellowTang: 0,
     butterflyfish: 0,
     miniTurtle: 1,
+    jellyfishLong: 1,
+    jellyfishChubby: 1,
+    jellyfishMoon: 1,
+    seahorse: 2,
   },
   normal: { ...DEFAULT_FISH_COUNTS },
   high: {
@@ -366,6 +454,10 @@ export const DENSITY_FISH_PRESETS: Record<FishDensity, FishCounts> = {
     yellowTang: 0,
     butterflyfish: 0,
     miniTurtle: 2,
+    jellyfishLong: 3,
+    jellyfishChubby: 4,
+    jellyfishMoon: 4,
+    seahorse: 5,
   },
 };
 
@@ -409,12 +501,36 @@ const BUTTERFLY_PALETTES = [
   { primary: '#f5db56', secondary: '#26303c', fin: '#fae678' },
 ];
 
+const JELLY_LONG_PALETTES = [
+  { primary: '#f4eee6', secondary: '#b87a38', fin: '#ffe8d6' },
+  { primary: '#f7e6f5', secondary: '#d86ca8', fin: '#ffd9f2' },
+  { primary: '#e4f7ff', secondary: '#5aa8e8', fin: '#c9f0ff' },
+];
+
+const JELLY_CHUBBY_PALETTES = [
+  { primary: '#1e8cff', secondary: '#a8f0ff', fin: '#5ec8ff' },
+  { primary: '#22cbbd', secondary: '#d2fff8', fin: '#6cebe0' },
+  { primary: '#8a7aff', secondary: '#f0dcff', fin: '#b6a8ff' },
+];
+
+const JELLY_MOON_PALETTES = [
+  { primary: '#c8e4ff', secondary: '#e288f5', fin: '#f2d9ff' },
+  { primary: '#dceeff', secondary: '#ff94c4', fin: '#ffe0f0' },
+  { primary: '#ccf6ff', secondary: '#96ccff', fin: '#e6f9ff' },
+];
+
+const SEAHORSE_PALETTES = [
+  { primary: '#efae3c', secondary: '#ffe69e', fin: '#ffd166' },
+  { primary: '#ee7868', secondary: '#ffd5c9', fin: '#ffa593' },
+  { primary: '#66c0b2', secondary: '#d8faf2', fin: '#9be4d7' },
+];
+
 const SPATIAL_CELL_SIZE = 155;
 const MEAL_WINDOW_SEC = 120;
 const MAX_MEALS_PER_WINDOW = 3;
 
 /**
- * 관상어 14종 및 미니 거북이의 척추 물리, 공간 격자 기반 군영(Boids), 먹이 포만감 및 부상 호흡을 담당한다.
+ * 관상어 14종, 해파리 3종, 해마 및 미니 거북이의 물리·군영·유영 패턴을 담당한다.
  */
 export class FishSystem {
   public readonly fishes: FishEntity[] = [];
@@ -422,8 +538,11 @@ export class FishSystem {
 
   private nextId = 1;
   private glowColorCursor = 0;
+  private variantCursor = 0;
   private readonly spatialCells: FishEntity[][] = [];
-  private readonly rng = createSeededRng(73319);
+  private readonly rng = createSeededRng(
+    (((Date.now() & 0x7fffffff) ^ Math.floor(Math.random() * 0x7fffffff)) >>> 0) || 73319
+  );
 
   public init(
     bounds: WorldBounds,
@@ -485,9 +604,13 @@ export class FishSystem {
   }
 
   /**
-   * 어종별 목표 개체 수 변경 시 기존 물고기를 유지한 채 가장자리에서 자연스럽게 추가/퇴장시킨다.
+   * 어종별 목표 개체 수 변경 시 기존 물고기를 유지한 채 자연스럽게 추가/퇴장시킨다.
    */
-  public applyCounts(counts: FishCounts, bounds: WorldBounds): void {
+  public applyCounts(
+    counts: FishCounts,
+    bounds: WorldBounds,
+    spawnAtEdge = false
+  ): void {
     (Object.keys(DEFAULT_FISH_COUNTS) as FishSpecies[]).forEach((species) => {
       const targetCount = clamp(
         Math.round(counts[species] ?? 0),
@@ -506,7 +629,7 @@ export class FishSystem {
           needed--;
         }
         for (let i = 0; i < needed; i++) {
-          this.fishes.push(this.createFish(species, bounds, true));
+          this.fishes.push(this.createFish(species, bounds, spawnAtEdge, true));
         }
       } else if (active.length > targetCount) {
         const excess = active.length - targetCount;
@@ -519,6 +642,47 @@ export class FishSystem {
         }
       }
     });
+  }
+
+  /**
+   * 초기 WebView 콜드 스타트 리사이즈 직후 생물들이 화면 중앙 전역에 고르게 흩어지도록 재배치한다.
+   */
+  public scatterRandomly(bounds: WorldBounds): void {
+    const marginX = Math.min(28, bounds.width * 0.08);
+    const minX = Math.min(marginX, bounds.width * 0.35);
+    const maxX = Math.max(minX + 8, bounds.width - minX);
+    const waterTop = bounds.waterSurfaceY + 24;
+    const waterDepth = Math.max(100, bounds.substrateBaseY - bounds.waterSurfaceY);
+
+    for (const fish of this.fishes) {
+      if (fish.leaving) continue;
+      const spec = SPECIES_SPECS[fish.species];
+      const x = lerp(minX, maxX, this.rng());
+      const bottomPad = fish.species === 'jellyfishLong' ? 56 : 26;
+      const minY = waterTop + waterDepth * spec.depthMin;
+      const maxY = Math.min(
+        getSubstrateY(x, bounds) - bottomPad,
+        waterTop + waterDepth * spec.depthMax
+      );
+      const y = lerp(minY, Math.max(minY + 10, maxY), this.rng());
+
+      const heading = isJellyfishSpecies(fish.species)
+        ? -Math.PI / 2 + (this.rng() - 0.5) * 0.72
+        : this.rng() < 0.5
+          ? (this.rng() - 0.5) * 0.7
+          : Math.PI + (this.rng() - 0.5) * 0.7;
+
+      fish.x = x;
+      fish.y = y;
+      fish.heading = normalizeAngle(heading);
+      fish.vx = Math.cos(fish.heading) * fish.speed * (isJellyfishSpecies(fish.species) ? 0.5 : 1);
+      fish.vy = Math.sin(fish.heading) * fish.speed * (isJellyfishSpecies(fish.species) ? 0.5 : 1);
+      for (let i = 0; i < fish.segments.length; i++) {
+        fish.segments[i].x = x - Math.cos(fish.heading) * fish.segmentSpacing * i;
+        fish.segments[i].y = y - Math.sin(fish.heading) * fish.segmentSpacing * i;
+        fish.segments[i].angle = fish.heading;
+      }
+    }
   }
 
   public reactToGlassTap(x: number, y: number, bounds: WorldBounds): void {
@@ -719,6 +883,11 @@ export class FishSystem {
         sepY *= scale;
       }
 
+      if (isJellyfishSpecies(fish.species)) {
+        this.updateJellyfish(fish, spec, dt, time, bounds, fluid, sepX, sepY);
+        continue;
+      }
+
       steerX += sepX * spec.separationWeight;
       steerY += sepY * spec.separationWeight;
 
@@ -879,6 +1048,9 @@ export class FishSystem {
       const current = fluid.getCurrentAt(fish.x, fish.y, time, bounds);
       fish.vx = Math.cos(fish.heading) * fish.speed + current.vx * 0.18;
       fish.vy = Math.sin(fish.heading) * fish.speed + current.vy * 0.14;
+      if (fish.species === 'seahorse') {
+        fish.vy += Math.sin(time * 1.55 + fish.id * 1.9) * 7.5;
+      }
 
       fish.x += fish.vx * dt;
       fish.y += fish.vy * dt;
@@ -898,6 +1070,163 @@ export class FishSystem {
 
       // 7. 척추 체인 추적 및 유영 파동 업데이트
       this.updateSpine(fish, dt);
+    }
+  }
+
+  private updateJellyfish(
+    fish: FishEntity,
+    spec: SpeciesSpec,
+    dt: number,
+    time: number,
+    bounds: WorldBounds,
+    fluid: FluidSystem,
+    sepX: number,
+    sepY: number
+  ): void {
+    const pulseFreq =
+      fish.species === 'jellyfishLong'
+        ? 1.45
+        : fish.species === 'jellyfishChubby'
+          ? 2.15
+          : 1.65;
+    fish.swimPhase += dt * pulseFreq;
+    const pulse = Math.pow(Math.max(0, Math.sin(fish.swimPhase)), 2.2);
+
+    fish.wanderTimer -= dt;
+    if (fish.wanderTimer <= 0) {
+      fish.wanderTimer = 2.6 + this.rng() * 2.6;
+      fish.wanderAngle = clamp(
+        fish.wanderAngle + (this.rng() - 0.5) * 0.9,
+        -0.82,
+        0.82
+      );
+    }
+
+    const waterTop = bounds.waterSurfaceY + 20;
+    const waterHeight = Math.max(
+      120,
+      bounds.substrateBaseY - bounds.waterSurfaceY
+    );
+    const minPrefY = waterTop + waterHeight * fish.preferredDepthMin;
+    const bottomMargin = fish.species === 'jellyfishLong' ? 58 : 34;
+    const maxPrefY = Math.min(
+      getSubstrateY(fish.x, bounds) - bottomMargin,
+      waterTop + waterHeight * fish.preferredDepthMax
+    );
+    const marginX = clamp(
+      bounds.width * 0.1,
+      Math.min(40, bounds.width * 0.18),
+      84
+    );
+
+    let tilt = fish.wanderAngle;
+    if (!fish.leaving) {
+      if (fish.x < marginX) {
+        tilt += ((marginX - fish.x) / marginX) * 0.65;
+      } else if (fish.x > bounds.width - marginX) {
+        tilt -= ((fish.x - (bounds.width - marginX)) / marginX) * 0.65;
+      }
+    }
+
+    let desiredHeading = clamp(
+      -Math.PI / 2 + tilt,
+      -Math.PI * 0.88,
+      -Math.PI * 0.12
+    );
+    let fleeMult = 1;
+    if (fish.leaving) {
+      const dirSign = Math.sign(fish.leaveTargetX - fish.x) || 1;
+      desiredHeading = Math.atan2(-0.15, dirSign);
+    } else if (fish.reactionMode === 'shyFlee') {
+      fish.reactionTimer -= dt;
+      const awayAngle = Math.atan2(
+        fish.y - fish.reactionTargetY - 24,
+        fish.x - fish.reactionTargetX
+      );
+      desiredHeading = clamp(awayAngle, -Math.PI * 0.9, -Math.PI * 0.1);
+      fleeMult = 1.35;
+      if (fish.reactionTimer <= 0) {
+        fish.reactionMode = 'none';
+      }
+    } else if (fish.reactionMode !== 'none') {
+      fish.reactionMode = 'none';
+    }
+
+    const diff = angleDiff(fish.heading, desiredHeading);
+    const maxTurn = spec.turnSpeed * dt;
+    const appliedTurn = clamp(diff, -maxTurn, maxTurn);
+    fish.turnRate = appliedTurn / Math.max(dt, 0.001);
+    fish.heading = normalizeAngle(fish.heading + appliedTurn);
+
+    const nearTopDamp =
+      fish.y < minPrefY ? clamp(1 - (minPrefY - fish.y) / 36, 0.15, 1) : 1;
+    const nearBottomLift =
+      fish.y > maxPrefY ? clamp((fish.y - maxPrefY) / 36, 0, 1) * 18 : 0;
+    const thrustSpeed =
+      fish.baseSpeed *
+      (0.28 + pulse * 1.42) *
+      nearTopDamp *
+      (fish.leaving ? 1.5 : fleeMult);
+    const settleY = fish.leaving ? 0 : (1 - pulse) * 7.8 - nearBottomLift;
+    const current = fluid.getCurrentAt(fish.x, fish.y, time, bounds);
+    const targetVx =
+      Math.cos(fish.heading) * thrustSpeed + sepX * 0.18 + current.vx * 0.28;
+    const targetVy =
+      Math.sin(fish.heading) * thrustSpeed +
+      settleY +
+      sepY * 0.14 +
+      current.vy * 0.22;
+    const blend = clamp(dt * 3.0, 0, 1);
+
+    fish.vx = lerp(fish.vx, targetVx, blend);
+    fish.vy = lerp(fish.vy, targetVy, blend);
+    fish.speed = Math.hypot(fish.vx, fish.vy);
+    fish.x += fish.vx * dt;
+    fish.y += fish.vy * dt;
+
+    if (!fish.leaving) {
+      fish.x = clamp(fish.x, 16, Math.max(24, bounds.width - 16));
+    }
+    const minBoundY = bounds.waterSurfaceY + 20;
+    const maxBoundY = Math.max(
+      minBoundY + 12,
+      getSubstrateY(clamp(fish.x, 0, bounds.width), bounds) -
+        (fish.species === 'jellyfishLong' ? 38 : 24)
+    );
+    fish.y = clamp(fish.y, minBoundY, maxBoundY);
+
+    this.updateJellyfishSpine(fish, dt, time);
+  }
+
+  private updateJellyfishSpine(
+    fish: FishEntity,
+    dt: number,
+    time: number
+  ): void {
+    const head = fish.segments[0];
+    head.x = fish.x;
+    head.y = fish.y;
+    head.angle = fish.heading;
+
+    const waveAmp = fish.species === 'jellyfishLong' ? 0.22 : 0.12;
+    for (let i = 1; i < fish.segments.length; i++) {
+      const prev = fish.segments[i - 1];
+      const seg = fish.segments[i];
+      let linkAngle = Math.atan2(seg.y - prev.y, seg.x - prev.x);
+
+      const wave =
+        Math.sin(time * 1.35 - i * 0.62 + fish.id * 1.1) * waveAmp;
+      const trailAngle = prev.angle + Math.PI;
+      const gravityPull = angleDiff(trailAngle, Math.PI / 2) * 0.35;
+      const desiredLinkAngle = normalizeAngle(trailAngle + gravityPull + wave);
+      const diff = angleDiff(linkAngle, desiredLinkAngle);
+      linkAngle = normalizeAngle(
+        linkAngle + diff * clamp(dt * 9, 0.12, 0.55)
+      );
+
+      seg.x = prev.x + Math.cos(linkAngle) * fish.segmentSpacing;
+      seg.y = prev.y + Math.sin(linkAngle) * fish.segmentSpacing;
+      seg.angle = normalizeAngle(linkAngle + Math.PI);
     }
   }
 
@@ -928,7 +1257,10 @@ export class FishSystem {
   private updateSpine(fish: FishEntity, dt: number): void {
     const speedRatio = clamp(fish.speed / Math.max(1, fish.baseSpeed), 0.35, 2.2);
     const turnEffort = clamp(Math.abs(fish.turnRate) * 0.35, 0, 1.4);
-    fish.swimPhase += dt * (2.6 + speedRatio * 3.8 + turnEffort * 2.2);
+    fish.swimPhase +=
+      fish.species === 'seahorse'
+        ? dt * (2.2 + speedRatio * 1.6)
+        : dt * (2.6 + speedRatio * 3.8 + turnEffort * 2.2);
 
     const head = fish.segments[0];
     head.x = fish.x;
@@ -938,23 +1270,25 @@ export class FishSystem {
     const baseAmp =
       fish.species === 'miniTurtle'
         ? 0.018
-        : fish.species === 'angelfish' || fish.species === 'discus'
-          ? 0.055
-          : fish.species === 'yellowTang' || fish.species === 'butterflyfish'
-            ? 0.068
-            : fish.species === 'betta'
-              ? 0.12
-              : fish.species === 'guppy'
-                ? 0.11
-                : fish.species === 'rainbowfish'
-                  ? 0.092
-                  : fish.species === 'hastatus'
-                    ? 0.09
-                    : fish.species === 'glowTetra' ||
-                        fish.species === 'blueTang' ||
-                        fish.species === 'clownfish'
-                      ? 0.085
-                      : 0.095;
+        : fish.species === 'seahorse'
+          ? 0.025
+          : fish.species === 'angelfish' || fish.species === 'discus'
+            ? 0.055
+            : fish.species === 'yellowTang' || fish.species === 'butterflyfish'
+              ? 0.068
+              : fish.species === 'betta'
+                ? 0.12
+                : fish.species === 'guppy'
+                  ? 0.11
+                  : fish.species === 'rainbowfish'
+                    ? 0.092
+                    : fish.species === 'hastatus'
+                      ? 0.09
+                      : fish.species === 'glowTetra' ||
+                          fish.species === 'blueTang' ||
+                          fish.species === 'clownfish'
+                        ? 0.085
+                        : 0.095;
 
     for (let i = 1; i < fish.segments.length; i++) {
       const prev = fish.segments[i - 1];
@@ -1019,35 +1353,43 @@ export class FishSystem {
   private createFish(
     species: FishSpecies,
     bounds: WorldBounds,
-    spawnAtEdge: boolean
+    spawnAtEdge: boolean,
+    fadeIn = spawnAtEdge
   ): FishEntity {
     const spec = SPECIES_SPECS[species];
     const fromLeft = this.rng() < 0.5;
+    const marginX = Math.min(28, bounds.width * 0.08);
+    const minX = Math.min(marginX, bounds.width * 0.35);
+    const maxX = Math.max(minX + 8, bounds.width - minX);
     const x = spawnAtEdge
       ? fromLeft
         ? 18
         : bounds.width - 18
-      : (0.14 + this.rng() * 0.72) * bounds.width;
+      : lerp(minX, maxX, this.rng());
 
-    const waterTop = bounds.waterSurfaceY + 22;
+    const waterTop = bounds.waterSurfaceY + 24;
     const waterDepth = Math.max(
       100,
       bounds.substrateBaseY - bounds.waterSurfaceY
     );
+    const bottomPad = species === 'jellyfishLong' ? 56 : 26;
     const minY = waterTop + waterDepth * spec.depthMin;
     const maxY = Math.min(
-      getSubstrateY(x, bounds) - 24,
+      getSubstrateY(x, bounds) - bottomPad,
       waterTop + waterDepth * spec.depthMax
     );
-    const y = lerp(minY, Math.max(minY + 12, maxY), this.rng());
+    const y = lerp(minY, Math.max(minY + 10, maxY), this.rng());
 
-    const heading = spawnAtEdge
-      ? fromLeft
-        ? (this.rng() - 0.5) * 0.35
-        : Math.PI + (this.rng() - 0.5) * 0.35
-      : fromLeft
-        ? (this.rng() - 0.5) * 0.7
-        : Math.PI + (this.rng() - 0.5) * 0.7;
+    const isJelly = isJellyfishSpecies(species);
+    const heading = isJelly
+      ? -Math.PI / 2 + (this.rng() - 0.5) * 0.72
+      : spawnAtEdge
+        ? fromLeft
+          ? (this.rng() - 0.5) * 0.35
+          : Math.PI + (this.rng() - 0.5) * 0.35
+        : fromLeft
+          ? (this.rng() - 0.5) * 0.7
+          : Math.PI + (this.rng() - 0.5) * 0.7;
 
     const sizeScale = 0.92 + this.rng() * 0.16;
     const baseSegmentSpacing =
@@ -1134,19 +1476,44 @@ export class FishSystem {
       primaryColor = '#567844';
       secondaryColor = '#c8b878';
       finColor = '#6f9256';
+    } else if (species === 'jellyfishLong') {
+      variant = this.variantCursor++ % JELLY_LONG_PALETTES.length;
+      const p = JELLY_LONG_PALETTES[variant];
+      primaryColor = p.primary;
+      secondaryColor = p.secondary;
+      finColor = p.fin;
+    } else if (species === 'jellyfishChubby') {
+      variant = this.variantCursor++ % JELLY_CHUBBY_PALETTES.length;
+      const p = JELLY_CHUBBY_PALETTES[variant];
+      primaryColor = p.primary;
+      secondaryColor = p.secondary;
+      finColor = p.fin;
+    } else if (species === 'jellyfishMoon') {
+      variant = this.variantCursor++ % JELLY_MOON_PALETTES.length;
+      const p = JELLY_MOON_PALETTES[variant];
+      primaryColor = p.primary;
+      secondaryColor = p.secondary;
+      finColor = p.fin;
+    } else if (species === 'seahorse') {
+      variant = this.variantCursor++ % SEAHORSE_PALETTES.length;
+      const p = SEAHORSE_PALETTES[variant];
+      primaryColor = p.primary;
+      secondaryColor = p.secondary;
+      finColor = p.fin;
     }
 
     const personality: FishPersonality =
       this.rng() < spec.curiousChance ? 'curious' : 'shy';
 
+    const initSpeed = spec.baseSpeed * (isJelly ? 0.5 : 1);
     return {
       id: this.nextId++,
       species,
       personality,
       x,
       y,
-      vx: Math.cos(heading) * spec.baseSpeed,
-      vy: Math.sin(heading) * spec.baseSpeed,
+      vx: Math.cos(heading) * initSpeed,
+      vy: Math.sin(heading) * initSpeed,
       heading: normalizeAngle(heading),
       speed: spec.baseSpeed * (0.85 + this.rng() * 0.25),
       baseSpeed: spec.baseSpeed * (0.92 + this.rng() * 0.16),
@@ -1172,7 +1539,7 @@ export class FishSystem {
       reactionTimer: 0,
       reactionTargetX: x,
       reactionTargetY: y,
-      opacity: spawnAtEdge ? 0.05 : 1.0,
+      opacity: fadeIn ? 0.05 : 1.0,
       leaving: false,
       leaveTargetX: x,
       mealTimes: [],

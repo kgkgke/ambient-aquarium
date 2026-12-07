@@ -134,6 +134,8 @@ export class AquariumEngine {
    * 화면 회전 및 분할 화면 리사이즈 시 개체를 리셋하지 않고 새 경계 내로 부드럽게 클램프한다.
    */
   public resize(width: number, height: number, dpr: number): void {
+    const prevW = this.bounds.width;
+    const prevH = this.bounds.height;
     this.bounds = computeWorldBounds(width, height, dpr);
     updateDecorLayout(this.decor, this.bounds);
     this.airPump.syncLayout(this.bounds);
@@ -142,7 +144,14 @@ export class AquariumEngine {
     this.fluid.clampToBounds(this.bounds);
     this.weather.clampToBounds(this.bounds);
     this.food.clampToBounds(this.bounds);
-    this.fish.clampToBounds(this.bounds);
+    if (
+      this.simTime < 0.8 &&
+      (Math.abs(width - prevW) > 24 || Math.abs(height - prevH) > 24)
+    ) {
+      this.fish.scatterRandomly(this.bounds);
+    } else {
+      this.fish.clampToBounds(this.bounds);
+    }
     this.cleaners.clampToBounds(this.bounds, this.decor, this.plants.rootedPlants);
   }
 

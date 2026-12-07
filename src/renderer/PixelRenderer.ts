@@ -344,7 +344,7 @@ export class PixelRenderer implements AquariumRenderer {
       pctx.fillRect(0, 0, grid.lowResW, grid.lowResH);
     }
 
-    // 20-1. 저녁·야간 형광테트라 및 네온테트라 형광 발광 효과 (옵션 켜짐 시)
+    // 20-1. 저녁·야간 형광테트라, 네온테트라 및 해파리 발광 효과 (옵션 켜짐 시)
     const eveningGlow = clamp((visuals.nightFactor - 0.32) / 0.30, 0, 1);
     const deepNightGlow = clamp((visuals.nightFactor - 0.62) / 0.38, 0, 1);
     const glowStrength = eveningGlow * 0.30 + deepNightGlow * 0.42;
@@ -383,6 +383,36 @@ export class PixelRenderer implements AquariumRenderer {
             const sy = px(fish.segments[i].y);
             pctx.fillRect(sx - k(1), sy, sz(2), sz(2));
           }
+        } else if (fish.species === 'jellyfishMoon') {
+          const jx = px(fish.x);
+          const jy = px(fish.y);
+          pctx.globalAlpha = a * 0.26;
+          pctx.fillStyle = fish.primaryColor;
+          pctx.fillRect(jx - k(4), jy - k(2), sz(8), sz(2));
+          pctx.globalAlpha = a * 0.56;
+          pctx.fillStyle = fish.secondaryColor;
+          pctx.fillRect(jx - k(2), jy - k(2), sz(1), sz(1));
+          pctx.fillRect(jx + k(1), jy - k(2), sz(1), sz(1));
+        } else if (fish.species === 'jellyfishChubby') {
+          const jx = px(fish.x);
+          const jy = px(fish.y);
+          pctx.globalAlpha = a * 0.3;
+          pctx.fillStyle = fish.primaryColor;
+          pctx.fillRect(jx - k(3), jy - k(3), sz(6), sz(3));
+          pctx.globalAlpha = a * 0.54;
+          pctx.fillStyle = fish.secondaryColor;
+          pctx.fillRect(jx - k(2), jy - k(1), sz(1), sz(1));
+          pctx.fillRect(jx, jy - k(2), sz(1), sz(1));
+          pctx.fillRect(jx + k(2), jy - k(1), sz(1), sz(1));
+        } else if (fish.species === 'jellyfishLong') {
+          const jx = px(fish.x);
+          const jy = px(fish.y);
+          pctx.globalAlpha = a * 0.28;
+          pctx.fillStyle = fish.finColor;
+          pctx.fillRect(jx - k(3), jy - k(3), sz(6), sz(2));
+          pctx.globalAlpha = a * 0.42;
+          pctx.fillStyle = '#ffffff';
+          pctx.fillRect(jx - k(1), jy - k(3), sz(2), sz(1));
         }
       }
       pctx.restore();
@@ -905,6 +935,85 @@ export class PixelRenderer implements AquariumRenderer {
       pctx.fillRect(cx - dir * k(3), cy + k(2 + (1 - paddle)), sz(2), sz(2));
       pctx.fillStyle = '#09141b';
       pctx.fillRect(cx + dir * k(6), cy - k(2), sz(1), sz(1));
+    } else if (fish.species === 'jellyfishLong') {
+      const cx = px(fish.x);
+      const cy = px(fish.y);
+      const pulseW = Math.sin(fish.swimPhase) > 0.25 ? 1 : 0;
+      pctx.fillStyle = fish.primaryColor;
+      pctx.fillRect(cx - k(4 - pulseW), cy - k(3), sz(8 - pulseW * 2), sz(3));
+      pctx.fillRect(cx - k(3 - pulseW), cy - k(4), sz(6 - pulseW * 2), sz(1));
+      pctx.fillStyle = fish.secondaryColor;
+      pctx.fillRect(cx - k(2), cy - k(4), sz(1), sz(3));
+      pctx.fillRect(cx + k(1), cy - k(4), sz(1), sz(3));
+      pctx.fillStyle = fish.finColor;
+      for (let t = 0; t < 8; t++) {
+        const sway = Math.round(Math.sin(fish.swimPhase * 0.8 + t * 0.8) * 1.4);
+        pctx.fillRect(cx - k(2) + k(sway), cy + k(t + 1), sz(1), sz(1));
+        pctx.fillRect(cx + k(1) - k(sway), cy + k(t + 1), sz(1), sz(1));
+        if (t < 6) {
+          pctx.fillRect(cx + k(sway), cy + k(t), sz(1), sz(1));
+        }
+      }
+    } else if (fish.species === 'jellyfishChubby') {
+      const cx = px(fish.x);
+      const cy = px(fish.y);
+      const pulse = Math.sin(fish.swimPhase) > 0.2 ? 1 : 0;
+      pctx.fillStyle = fish.primaryColor;
+      pctx.fillRect(cx - k(4 - pulse), cy - k(3), sz(8 - pulse * 2), sz(3));
+      pctx.fillRect(cx - k(3 - pulse), cy - k(4), sz(6 - pulse * 2), sz(1));
+      pctx.fillStyle = fish.secondaryColor;
+      pctx.fillRect(cx - k(2), cy - k(1), sz(1), sz(1));
+      pctx.fillRect(cx, cy - k(2), sz(1), sz(1));
+      pctx.fillRect(cx + k(2), cy - k(1), sz(1), sz(1));
+      pctx.fillStyle = fish.finColor;
+      pctx.fillRect(cx - k(2), cy + k(1), sz(1), sz(3));
+      pctx.fillRect(cx, cy + k(1), sz(1), sz(4));
+      pctx.fillRect(cx + k(2), cy + k(1), sz(1), sz(3));
+      pctx.fillStyle = fish.secondaryColor;
+      pctx.fillRect(cx - k(2), cy + k(3), sz(1), sz(1));
+      pctx.fillRect(cx, cy + k(4), sz(1), sz(1));
+      pctx.fillRect(cx + k(2), cy + k(3), sz(1), sz(1));
+    } else if (fish.species === 'jellyfishMoon') {
+      const cx = px(fish.x);
+      const cy = px(fish.y);
+      pctx.fillStyle = fish.primaryColor;
+      pctx.fillRect(cx - k(5), cy - k(2), sz(10), sz(2));
+      pctx.fillRect(cx - k(3), cy - k(3), sz(6), sz(1));
+      pctx.fillStyle = fish.secondaryColor;
+      pctx.fillRect(cx - k(2), cy - k(2), sz(1), sz(1));
+      pctx.fillRect(cx + k(1), cy - k(2), sz(1), sz(1));
+      pctx.fillRect(cx - k(1), cy - k(1), sz(2), sz(1));
+      pctx.fillStyle = fish.finColor;
+      pctx.fillRect(cx - k(4), cy, sz(1), sz(1));
+      pctx.fillRect(cx - k(2), cy, sz(1), sz(1));
+      pctx.fillRect(cx + k(1), cy, sz(1), sz(1));
+      pctx.fillRect(cx + k(3), cy, sz(1), sz(1));
+    } else if (fish.species === 'seahorse') {
+      const cx = px(fish.x);
+      const cy = px(fish.y);
+      const finFlip = Math.sin(fish.swimPhase * 3.5) > 0 ? 1 : 0;
+      // 왕관 + 머리 + 주둥이
+      pctx.fillStyle = fish.finColor;
+      pctx.fillRect(cx - dir * k(1), cy - k(6), sz(2), sz(1));
+      pctx.fillStyle = fish.primaryColor;
+      pctx.fillRect(cx - k(1), cy - k(5), sz(3), sz(2));
+      pctx.fillRect(cx + dir * k(2), cy - k(4), sz(2), sz(1));
+      // 볼록 배 + 아치 목
+      pctx.fillStyle = fish.secondaryColor;
+      pctx.fillRect(cx - k(1), cy - k(3), sz(3), sz(4));
+      pctx.fillStyle = fish.primaryColor;
+      pctx.fillRect(cx - dir * k(1), cy - k(3), sz(1), sz(4));
+      // 팔랑이는 등지느러미
+      pctx.fillStyle = fish.finColor;
+      pctx.fillRect(cx - dir * k(2 + finFlip), cy - k(2), sz(2), sz(2));
+      // 말린 꼬리
+      pctx.fillStyle = fish.primaryColor;
+      pctx.fillRect(cx - k(1), cy + k(1), sz(2), sz(2));
+      pctx.fillRect(cx, cy + k(3), sz(2), sz(1));
+      pctx.fillRect(cx + dir * k(1), cy + k(2), sz(1), sz(1));
+      // 눈
+      pctx.fillStyle = '#09141b';
+      pctx.fillRect(cx + dir * k(1), cy - k(4), sz(1), sz(1));
     } else {
       // 베타: 긴 몸통과 하프문 부채 꼬리
       for (let i = 0; i < fish.segments.length; i++) {

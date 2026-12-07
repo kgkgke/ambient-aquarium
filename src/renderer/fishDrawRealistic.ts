@@ -1,4 +1,9 @@
 import { clamp, lerp } from '../engine/math';
+import { isJellyfishSpecies } from '../engine/fishSystem';
+import {
+  drawRealisticJellyfish,
+  drawRealisticSeahorse,
+} from './creatureDrawAquatic';
 import { drawExtraRealisticFish } from './fishDrawExtra';
 import type { CleanerEntity, FishEntity, SpineSegment } from '../types/aquarium';
 
@@ -136,6 +141,10 @@ export function drawRealisticFish(
     drawGlowTetra(ctx, fish, frames, dorsalSign);
   } else if (fish.species === 'betta') {
     drawBetta(ctx, fish, frames, dorsalSign, time);
+  } else if (isJellyfishSpecies(fish.species)) {
+    drawRealisticJellyfish(ctx, fish, frames, time);
+  } else if (fish.species === 'seahorse') {
+    drawRealisticSeahorse(ctx, fish, time);
   } else {
     drawExtraRealisticFish(ctx, fish, frames);
   }
