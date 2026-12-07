@@ -76,6 +76,31 @@ export function createDecorForTheme(
       { id: 2, kind: 'stone', u: 0.56, x: 0, y: 0, width: 0, height: 0, rotation: 0.04, variant: 2, style: 'coral', hiddenVisual: false },
       { id: 3, kind: 'stone', u: 0.84, x: 0, y: 0, width: 0, height: 0, rotation: 0.08, variant: 3, style: 'coral', hiddenVisual: false },
     ];
+  } else if (theme === 'dutch') {
+    pieces = [
+      { id: 1, kind: 'stone', u: 0.14, x: 0, y: 0, width: 0, height: 0, rotation: -0.04, variant: 0, style: 'dutch', hiddenVisual: true },
+      { id: 2, kind: 'stone', u: 0.52, x: 0, y: 0, width: 0, height: 0, rotation: 0.04, variant: 1, style: 'dutch', hiddenVisual: true },
+      { id: 3, kind: 'stone', u: 0.78, x: 0, y: 0, width: 0, height: 0, rotation: 0.06, variant: 2, style: 'dutch', hiddenVisual: true },
+    ];
+  } else if (theme === 'moonStone') {
+    pieces = [
+      { id: 1, kind: 'driftwood', u: 0.44, x: 0, y: 0, width: 0, height: 0, rotation: -0.1, variant: 0, style: 'moonStone', hiddenVisual: true },
+      { id: 2, kind: 'stone', u: 0.5, x: 0, y: 0, width: 0, height: 0, rotation: 0, variant: 2, style: 'moonStone', hiddenVisual: true },
+      { id: 3, kind: 'stone', u: 0.34, x: 0, y: 0, width: 0, height: 0, rotation: -0.05, variant: 1, style: 'moonStone', hiddenVisual: true },
+    ];
+  } else if (theme === 'forest') {
+    pieces = [
+      { id: 1, kind: 'driftwood', u: 0.28, x: 0, y: 0, width: 0, height: 0, rotation: 0, variant: 0, style: 'forest', hiddenVisual: true },
+      { id: 2, kind: 'driftwood', u: 0.74, x: 0, y: 0, width: 0, height: 0, rotation: 0, variant: 1, style: 'forest', hiddenVisual: true },
+      { id: 3, kind: 'stone', u: 0.35, x: 0, y: 0, width: 0, height: 0, rotation: -0.06, variant: 2, style: 'forest', hiddenVisual: true },
+      { id: 4, kind: 'stone', u: 0.58, x: 0, y: 0, width: 0, height: 0, rotation: 0.14, variant: 3, style: 'forest', hiddenVisual: true },
+    ];
+  } else if (theme === 'meadow') {
+    pieces = [
+      { id: 1, kind: 'driftwood', u: 0.61, x: 0, y: 0, width: 0, height: 0, rotation: 0, variant: 1, style: 'meadow', hiddenVisual: true },
+      { id: 2, kind: 'stone', u: 0.25, x: 0, y: 0, width: 0, height: 0, rotation: 0, variant: 1, style: 'meadow', hiddenVisual: true },
+      { id: 3, kind: 'stone', u: 0.78, x: 0, y: 0, width: 0, height: 0, rotation: 0, variant: 1, style: 'meadow', hiddenVisual: true },
+    ];
   } else {
     pieces = [
       { id: 1, kind: 'driftwood', u: 0.24, x: 0, y: 0, width: 0, height: 0, rotation: -0.14, variant: 0, style: 'classic', hiddenVisual: false },

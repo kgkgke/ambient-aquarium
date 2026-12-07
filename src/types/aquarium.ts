@@ -41,7 +41,16 @@ export type PlantKind =
   | 'hairgrass'
   | 'anemone';
 
-export type AquascapeTheme = 'coral' | 'wood' | 'rock' | 'planted' | 'classic';
+export type AquascapeTheme =
+  | 'coral'
+  | 'wood'
+  | 'rock'
+  | 'planted'
+  | 'classic'
+  | 'dutch'
+  | 'moonStone'
+  | 'forest'
+  | 'meadow';
 
 export type ArtStyle = 'realistic' | 'pixel';
 

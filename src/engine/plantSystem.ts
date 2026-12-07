@@ -109,6 +109,57 @@ export class PlantSystem {
         { u: 0.83, kind: 'anemone', layer: 'front', height: 0.16, blades: 7, elevationRatio: 0.26, tintColor: '#1f6e78', accentColor: '#6cf0eb' },
         { u: 0.91, kind: 'anemone', layer: 'front', height: 0.14, blades: 6, elevationRatio: 0.10, tintColor: '#8e5c1f', accentColor: '#ffd166' },
       ];
+    } else if (theme === 'dutch') {
+      floatingCount = 4;
+      specList = [
+        { u: 0.09, kind: 'rotala', layer: 'back', height: 0.58, blades: 6, tintColor: '#529818', accentColor: '#b8ee48' },
+        { u: 0.21, kind: 'rotala', layer: 'back', height: 0.52, blades: 6, tintColor: '#628a1c', accentColor: '#d0e24e' },
+        { u: 0.32, kind: 'redRotala', layer: 'back', height: 0.56, blades: 7, tintColor: '#8c1222', accentColor: '#f64256' },
+        { u: 0.43, kind: 'redRotala', layer: 'back', height: 0.5, blades: 6, tintColor: '#9c1628', accentColor: '#ff6474' },
+        { u: 0.57, kind: 'redRotala', layer: 'back', height: 0.48, blades: 6, tintColor: '#a84c14', accentColor: '#f4a234' },
+        { u: 0.69, kind: 'redRotala', layer: 'back', height: 0.52, blades: 6, tintColor: '#b65c1a', accentColor: '#ffd058' },
+        { u: 0.82, kind: 'redRotala', layer: 'back', height: 0.5, blades: 6, tintColor: '#8e2038', accentColor: '#ee6a84' },
+        { u: 0.91, kind: 'rotala', layer: 'back', height: 0.46, blades: 5, tintColor: '#4c9418', accentColor: '#a8e442' },
+        { u: 0.28, kind: 'lotus', layer: 'front', height: 0.26, blades: 5, tintColor: '#6c1420', accentColor: '#c43444' },
+        { u: 0.52, kind: 'sword', layer: 'front', height: 0.25, blades: 5, tintColor: '#287822', accentColor: '#6cd448' },
+        { u: 0.67, kind: 'lotus', layer: 'front', height: 0.19, blades: 4, tintColor: '#7a1624', accentColor: '#d8384a' },
+        { u: 0.16, kind: 'hairgrass', layer: 'front', height: 0.15, blades: 6 },
+        { u: 0.41, kind: 'hairgrass', layer: 'front', height: 0.14, blades: 6 },
+      ];
+    } else if (theme === 'moonStone') {
+      floatingCount = 0;
+      specList = [
+        { u: 0.24, kind: 'rotala', layer: 'back', height: 0.54, blades: 6, tintColor: '#204e18', accentColor: '#468a28' },
+        { u: 0.34, kind: 'rotala', layer: 'back', height: 0.64, blades: 6, tintColor: '#2e6c1c', accentColor: '#76c436' },
+        { u: 0.46, kind: 'rotala', layer: 'back', height: 0.7, blades: 7, tintColor: '#3a841c', accentColor: '#a2e046' },
+        { u: 0.57, kind: 'rotala', layer: 'back', height: 0.62, blades: 6, tintColor: '#32721a', accentColor: '#8cd43e' },
+        { u: 0.68, kind: 'rotala', layer: 'back', height: 0.52, blades: 6, tintColor: '#225418', accentColor: '#529a2c' },
+        { u: 0.48, kind: 'javaFern', layer: 'front', height: 0.18, blades: 5, elevationRatio: 0.08, tintColor: '#2d7e20', accentColor: '#7ce242' },
+        { u: 0.54, kind: 'javaFern', layer: 'front', height: 0.16, blades: 5, elevationRatio: 0.08, tintColor: '#2d7e20', accentColor: '#8ae84e' },
+      ];
+    } else if (theme === 'forest') {
+      floatingCount = 6;
+      specList = [
+        { u: 0.09, kind: 'vallisneria', layer: 'back', height: 0.56, blades: 6 },
+        { u: 0.2, kind: 'vallisneria', layer: 'back', height: 0.5, blades: 5 },
+        { u: 0.37, kind: 'vallisneria', layer: 'back', height: 0.48, blades: 5 },
+        { u: 0.62, kind: 'vallisneria', layer: 'back', height: 0.5, blades: 5 },
+        { u: 0.8, kind: 'vallisneria', layer: 'back', height: 0.56, blades: 6 },
+        { u: 0.15, kind: 'javaFern', layer: 'front', height: 0.2, blades: 5 },
+        { u: 0.48, kind: 'javaFern', layer: 'front', height: 0.18, blades: 5, elevationRatio: 0.06 },
+        { u: 0.72, kind: 'sword', layer: 'front', height: 0.2, blades: 5 },
+        { u: 0.87, kind: 'javaFern', layer: 'front', height: 0.19, blades: 5 },
+      ];
+    } else if (theme === 'meadow') {
+      floatingCount = 0;
+      specList = [
+        { u: 0.12, kind: 'hairgrass', layer: 'front', height: 0.13, blades: 6, tintColor: '#3a901c', accentColor: '#78da38' },
+        { u: 0.27, kind: 'hairgrass', layer: 'front', height: 0.14, blades: 6, tintColor: '#3e961e', accentColor: '#84e242' },
+        { u: 0.43, kind: 'hairgrass', layer: 'front', height: 0.15, blades: 6, tintColor: '#44a020', accentColor: '#8ce646' },
+        { u: 0.55, kind: 'hairgrass', layer: 'front', height: 0.14, blades: 5, elevationRatio: 0.08, tintColor: '#48a422', accentColor: '#92ea4c' },
+        { u: 0.74, kind: 'hairgrass', layer: 'front', height: 0.14, blades: 6, elevationRatio: 0.04, tintColor: '#40981e', accentColor: '#86e242' },
+        { u: 0.89, kind: 'hairgrass', layer: 'front', height: 0.13, blades: 6, tintColor: '#3a901c', accentColor: '#7ae038' },
+      ];
     } else {
       floatingCount = 18;
       specList = [

@@ -19,7 +19,17 @@ export interface GeneratedRandomScene {
   cleanerCounts: CleanerCounts;
 }
 
-const ALL_THEMES: AquascapeTheme[] = ['coral', 'wood', 'rock', 'planted', 'classic'];
+const ALL_THEMES: AquascapeTheme[] = [
+  'coral',
+  'wood',
+  'rock',
+  'planted',
+  'classic',
+  'dutch',
+  'moonStone',
+  'forest',
+  'meadow',
+];
 
 function randInt(min: number, max: number): number {
   return Math.floor(Math.random() * (max - min + 1)) + min;
@@ -90,31 +100,36 @@ function buildRandomCountsForTheme(
     };
   }
 
-  // 담수 테마별 어울리는 군영/포인트 조합
+  // 담수·신규 조경 테마별 어울리는 군영/포인트 조합
   const schoolingPool: FishSpecies[] =
-    theme === 'wood'
+    theme === 'wood' || theme === 'forest'
       ? ['neonTetra', 'rummyNose', 'rasbora', 'hastatus']
-      : theme === 'rock'
+      : theme === 'rock' || theme === 'moonStone'
         ? ['neonTetra', 'rasbora', 'rummyNose', 'glowTetra']
-        : theme === 'classic'
-          ? ['neonTetra', 'guppy', 'rummyNose']
-          : ['neonTetra', 'rummyNose', 'rasbora', 'hastatus', 'glowTetra'];
+        : theme === 'meadow'
+          ? ['rasbora', 'rummyNose', 'neonTetra', 'hastatus']
+          : theme === 'classic'
+            ? ['neonTetra', 'guppy', 'rummyNose']
+            : ['neonTetra', 'rummyNose', 'rasbora', 'hastatus', 'glowTetra'];
 
   const pickedSchoolers = [...schoolingPool].sort(() => Math.random() - 0.5).slice(0, randInt(2, 3));
   for (const sp of pickedSchoolers) {
-    fish[sp] = theme === 'classic' ? randInt(6, 16) : randInt(8, 22);
+    fish[sp] = theme === 'classic' ? randInt(6, 16) : randInt(8, 20);
   }
 
-  if (theme === 'planted' || theme === 'wood') {
+  if (theme === 'planted' || theme === 'wood' || theme === 'dutch') {
     if (Math.random() < 0.65) fish.discus = randInt(2, 4);
     if (Math.random() < 0.6) fish.angelfish = randInt(2, 6);
     if (Math.random() < 0.7) fish.rainbowfish = randInt(3, 6);
     if (Math.random() < 0.65) fish.guppy = randInt(4, 10);
     if (Math.random() < 0.35) fish.betta = randInt(1, 3);
-  } else if (theme === 'rock') {
+  } else if (theme === 'rock' || theme === 'moonStone' || theme === 'forest') {
     fish.rainbowfish = randInt(3, 6);
     if (Math.random() < 0.65) fish.guppy = randInt(4, 10);
     if (Math.random() < 0.45) fish.angelfish = randInt(2, 5);
+  } else if (theme === 'meadow') {
+    if (Math.random() < 0.6) fish.guppy = randInt(4, 8);
+    if (Math.random() < 0.4) fish.angelfish = randInt(2, 4);
   } else {
     fish.guppy = fish.guppy || randInt(6, 12);
     if (Math.random() < 0.55) fish.angelfish = randInt(2, 5);
@@ -124,10 +139,10 @@ function buildRandomCountsForTheme(
   if (Math.random() < 0.68) {
     fish.miniTurtle = randInt(1, 2);
   }
-  if (Math.random() < 0.55) {
+  if (Math.random() < (theme === 'moonStone' ? 0.78 : 0.55)) {
     addRandomJellyfish(fish, 2);
   }
-  if (Math.random() < 0.55) {
+  if (Math.random() < (theme === 'moonStone' ? 0.7 : 0.55)) {
     fish.seahorse = randInt(1, 3);
   }
 
@@ -139,12 +154,19 @@ function buildRandomCountsForTheme(
           shrimp: randInt(3, 6),
           snail: randInt(1, 3),
         }
-      : {
-          pleco: randInt(2, 4),
-          corydoras: randInt(2, 5),
-          shrimp: randInt(4, 10),
-          snail: randInt(2, 4),
-        };
+      : theme === 'meadow'
+        ? {
+            pleco: randInt(1, 3),
+            corydoras: randInt(3, 6),
+            shrimp: randInt(8, 16),
+            snail: randInt(2, 4),
+          }
+        : {
+            pleco: randInt(2, 4),
+            corydoras: randInt(2, 5),
+            shrimp: randInt(4, 10),
+            snail: randInt(2, 4),
+          };
 
   return { fishCounts: fish, cleanerCounts };
 }

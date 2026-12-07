@@ -29,7 +29,11 @@ function resolveAquascapeTheme(raw: unknown): AquascapeTheme {
     raw === 'wood' ||
     raw === 'rock' ||
     raw === 'planted' ||
-    raw === 'classic'
+    raw === 'classic' ||
+    raw === 'dutch' ||
+    raw === 'moonStone' ||
+    raw === 'forest' ||
+    raw === 'meadow'
   ) {
     return raw;
   }

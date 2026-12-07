@@ -56,6 +56,10 @@ const AQUASCAPE_LABELS: Record<AquascapeTheme, string> = {
   rock: '바위 협곡',
   planted: '수초 정원',
   classic: '일반 어항',
+  dutch: '단풍 수초',
+  moonStone: '초승달 바위',
+  forest: '수중 나무숲',
+  meadow: '구름 초원',
 };
 
 const AQUASCAPE_DESCRIPTIONS: Record<AquascapeTheme, string> = {
@@ -64,6 +68,10 @@ const AQUASCAPE_DESCRIPTIONS: Record<AquascapeTheme, string> = {
   rock: '중앙 협곡을 여는 웅장한 화산석 봉우리와 밝은 모래길이 돋보이는 암석 어항입니다.',
   planted: '풍성한 녹색·마젠타 수초 언덕과 연두빛 전경 카펫이 조화로운 더치 수초 정원입니다.',
   classic: '여백이 넓고 잔잔해 물고기 움직임이 또렷이 보이는 깔끔한 기본 어항입니다.',
+  dutch: '루비 레드·골드 오렌지·라임 그린 수초가 층층이 어우러진 화려한 네덜란드식 수초 수조입니다.',
+  moonStone: '어두운 큐브 수조 속 스포트라이트 아래 초승달 화산석과 풍성한 이끼·수초가 빛나는 감성 어항입니다.',
+  forest: '높게 뻗은 이끼 나무 기둥들과 세이류 바위, 중앙 모래길이 깊은 숲속을 연상시키는 아쿠아스케이프입니다.',
+  meadow: '파스텔 하늘 아래 두둥실 뜬 흰 구름과 초록 잔디 언덕 위 작은 분재 나무가 있는 힐링 초원 어항입니다.',
 };
 
 const SEASON_LABELS: Record<ResolvedSeason, string> = {
@@ -183,6 +191,10 @@ export function SettingsPanel({
 
   const aquascapeOptions: Array<{ value: AquascapeTheme; label: string }> = [
     { value: 'planted', label: '수초 정원' },
+    { value: 'dutch', label: '단풍 수초' },
+    { value: 'moonStone', label: '초승달 바위' },
+    { value: 'forest', label: '수중 나무숲' },
+    { value: 'meadow', label: '구름 초원' },
     { value: 'coral', label: '화려한 산호' },
     { value: 'wood', label: '유목 숲' },
     { value: 'rock', label: '바위 협곡' },

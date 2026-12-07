@@ -1,5 +1,17 @@
 import { getSubstrateY } from '../engine/layoutSystem';
 import { clamp, createSeededRng, lerp } from '../engine/math';
+import {
+  drawExtraPixelThemeBackdrop,
+  drawExtraPixelThemeSandOverlay,
+  drawExtraThemeBackdropAtmosphere,
+  drawExtraThemeScapeBack,
+  drawExtraThemeScapeFore,
+  drawExtraThemeScapeMid,
+  getExtraPixelThemePalette,
+  getExtraThemeSubstrateColors,
+  getExtraThemeWaterColors,
+  isExtraAquascapeTheme,
+} from './aquascapeExtraThemes';
 import type {
   AquascapeTheme,
   SeasonPalette,
@@ -35,6 +47,9 @@ export function getThemeWaterColors(
   theme: AquascapeTheme,
   palette: SeasonPalette
 ): ThemeWaterColors {
+  if (isExtraAquascapeTheme(theme)) {
+    return getExtraThemeWaterColors(theme);
+  }
   if (theme === 'coral') {
     return {
       waterTop: '#081d34',
@@ -87,6 +102,9 @@ export function getThemeSubstrateColors(
   theme: AquascapeTheme,
   palette: SeasonPalette
 ): ThemeSubstrateColors {
+  if (isExtraAquascapeTheme(theme)) {
+    return getExtraThemeSubstrateColors(theme);
+  }
   if (theme === 'coral') {
     return {
       sandBack: '#7b786c',
@@ -166,6 +184,10 @@ export function drawThemeBackdropAtmosphere(
   theme: AquascapeTheme
 ): void {
   if (theme === 'classic') return;
+  if (isExtraAquascapeTheme(theme)) {
+    drawExtraThemeBackdropAtmosphere(ctx, bounds, theme);
+    return;
+  }
   const w = bounds.width;
   const h = bounds.height;
   const surf = bounds.waterSurfaceY;
@@ -690,6 +712,10 @@ export function drawThemeScapeBack(
   palette: SeasonPalette
 ): void {
   if (theme === 'classic') return;
+  if (isExtraAquascapeTheme(theme)) {
+    drawExtraThemeScapeBack(ctx, bounds, theme, palette);
+    return;
+  }
   const w = bounds.width;
   const h = bounds.height;
   const surf = bounds.waterSurfaceY;
@@ -934,6 +960,10 @@ export function drawThemeScapeMid(
   palette: SeasonPalette
 ): void {
   if (theme === 'classic') return;
+  if (isExtraAquascapeTheme(theme)) {
+    drawExtraThemeScapeMid(ctx, bounds, theme, palette);
+    return;
+  }
   const w = bounds.width;
   const sub = bounds.substrateBaseY;
   const depth = Math.max(120, sub - bounds.waterSurfaceY);
@@ -1348,6 +1378,10 @@ export function drawThemeScapeFore(
   palette: SeasonPalette
 ): void {
   if (theme === 'classic') return;
+  if (isExtraAquascapeTheme(theme)) {
+    drawExtraThemeScapeFore(ctx, bounds, theme, palette);
+    return;
+  }
   const w = bounds.width;
   const depth = Math.max(120, bounds.substrateBaseY - bounds.waterSurfaceY);
 
@@ -1495,6 +1529,9 @@ export function getPixelThemePalette(
   waterBands: [string, string, string, string];
   sandBands: [string, string, string];
 } {
+  if (isExtraAquascapeTheme(theme)) {
+    return getExtraPixelThemePalette(theme);
+  }
   if (theme === 'coral') {
     return {
       waterBands: ['#081d34', '#051224', '#030a16', '#01050c'],
@@ -1534,6 +1571,10 @@ export function drawPixelThemeBackdrop(
   theme: AquascapeTheme
 ): void {
   if (theme === 'classic') return;
+  if (isExtraAquascapeTheme(theme)) {
+    drawExtraPixelThemeBackdrop(ctx, lowW, lowH, surfacePx, sandPx, theme);
+    return;
+  }
   const depth = Math.max(20, sandPx - surfacePx);
 
   if (theme === 'coral') {
@@ -1608,6 +1649,10 @@ export function drawPixelThemeSandOverlay(
   theme: AquascapeTheme
 ): void {
   if (theme === 'classic') return;
+  if (isExtraAquascapeTheme(theme)) {
+    drawExtraPixelThemeSandOverlay(ctx, lowW, sandH, getSandLocalY, theme);
+    return;
+  }
   const rng = createSeededRng(7331);
   if (theme === 'coral') {
     // 불가사리 & 전경 초록 산호 픽셀 포인트
