@@ -459,7 +459,7 @@ export class FishSystem {
    * 생물 크기 배율 슬라이더 변경 시 기존 개체 크기를 즉시 비례 조정한다.
    */
   public setCreatureScale(scale: number): void {
-    const clamped = clamp(scale, 0.5, 2.0);
+    const clamped = clamp(scale, 0.4, 2.5);
     this.creatureScale = clamped;
     for (const fish of this.fishes) {
       fish.length = fish.baseLength * clamped;
@@ -834,7 +834,11 @@ export class FishSystem {
       }
 
       // 5. 수조 유리벽 및 수면/바닥 부드러운 회피
-      const marginX = clamp(bounds.width * 0.075, 36, 76);
+      const marginX = clamp(
+        bounds.width * 0.075,
+        Math.min(36, bounds.width * 0.16),
+        76
+      );
       const localBottom = getSubstrateY(fish.x, bounds) - 24;
       const surfaceGuardY = turtleSurfacing
         ? bounds.waterSurfaceY + 11

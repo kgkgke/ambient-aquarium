@@ -60,7 +60,7 @@ export class CleanerSystem {
     decor: DecorPiece[] = [],
     plants: RootedPlant[] = []
   ): void {
-    const clamped = clamp(scale, 0.5, 2.0);
+    const clamped = clamp(scale, 0.4, 2.5);
     this.creatureScale = clamped;
     for (const c of this.cleaners) {
       c.size = c.baseSize * clamped;

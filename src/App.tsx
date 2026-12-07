@@ -118,12 +118,19 @@ export function App() {
   const [engine] = useState(() => {
     const cssW = typeof window !== 'undefined' ? window.innerWidth : 1280;
     const cssH = typeof window !== 'undefined' ? window.innerHeight : 800;
-    const deviceDpr =
+    const rawDpr =
       typeof window !== 'undefined' ? clamp(window.devicePixelRatio || 1, 1, 3) : 1;
-    const initZoom = clamp(settings.zoomScale || 1, 0.7, 1.5);
-    const worldW = Math.max(240, Math.round(cssW / initZoom));
-    const worldH = Math.max(240, Math.round(cssH / initZoom));
-    const renderDpr = (cssW * deviceDpr) / worldW;
+    let deviceDpr = isWallpaperMode ? Math.min(rawDpr, 1.35) : rawDpr;
+    if (isWallpaperMode) {
+      const pixels = cssW * cssH * deviceDpr * deviceDpr;
+      if (pixels > 850_000) {
+        deviceDpr = Math.sqrt(850_000 / Math.max(1, cssW * cssH));
+      }
+    }
+    const initZoom = clamp(settings.zoomScale || 1, 0.4, 2.5);
+    const worldW = Math.max(120, Math.round(cssW / initZoom));
+    const worldH = Math.max(120, Math.round(cssH / initZoom));
+    const renderDpr = Math.max((cssW * deviceDpr) / worldW, (cssH * deviceDpr) / worldH);
     return new AquariumEngine(worldW, worldH, renderDpr, settings);
   });
 
@@ -142,14 +149,15 @@ export function App() {
         return pixelRendererRef.current;
       }
       if (!realisticRendererRef.current) {
-        realisticRendererRef.current = new RealisticRenderer();
+        realisticRendererRef.current = new RealisticRenderer(isWallpaperMode);
       }
       return realisticRendererRef.current;
     },
-    []
+    [isWallpaperMode]
   );
 
   const syncDomTelemetry = useCallback(() => {
+    if (isWallpaperMode) return;
     const stage = stageRef.current;
     if (!stage) return;
 
@@ -256,7 +264,7 @@ export function App() {
       'data-contextmenu-prevented',
       String(contextMenuCountRef.current)
     );
-  }, [engine, getRendererForStyle]);
+  }, [engine, getRendererForStyle, isWallpaperMode]);
 
   const syncAudioWithSettings = useCallback(
     (s: AquariumSettings) => {
@@ -399,6 +407,9 @@ export function App() {
         if (typeof patch.creatureScale === 'number' && patch.creatureScale !== prev.creatureScale) {
           engine.setCreatureScale(patch.creatureScale);
         }
+        if (typeof patch.nightNeonGlow === 'boolean' && patch.nightNeonGlow !== prev.nightNeonGlow) {
+          engine.setNightNeonGlow(patch.nightNeonGlow);
+        }
         if (patch.aquascapeTheme && patch.aquascapeTheme !== prev.aquascapeTheme) {
           engine.setAquascapeTheme(patch.aquascapeTheme);
           getRendererForStyle(next.artStyle).rebuildCaches(engine);
@@ -424,7 +435,7 @@ export function App() {
           loop.setRenderer(nextRenderer);
         }
         if (patch.fpsMode && patch.fpsMode !== prev.fpsMode && loop) {
-          loop.setFpsMode(patch.fpsMode);
+          loop.setFpsMode(isWallpaperMode ? 30 : patch.fpsMode);
         }
 
         syncAudioWithSettings(next);
@@ -432,7 +443,7 @@ export function App() {
       });
       window.setTimeout(syncDomTelemetry, 0);
     },
-    [engine, getRendererForStyle, handleFirstOrAnyGesture, syncAudioWithSettings, syncDomTelemetry]
+    [engine, getRendererForStyle, handleFirstOrAnyGesture, isWallpaperMode, syncAudioWithSettings, syncDomTelemetry]
   );
 
   const applyRandomWallpaperScene = useCallback(() => {
@@ -487,11 +498,12 @@ export function App() {
         loopRef.current.stop();
       }
       const renderer = getRendererForStyle(settingsRef.current.artStyle);
+      const effectiveFps = isWallpaperMode ? 30 : settingsRef.current.fpsMode;
       const loop = new FrameLoop(
         engine,
         renderer,
         ctx,
-        settingsRef.current.fpsMode
+        effectiveFps
       );
       loopRef.current = loop;
       if (!wallpaperPausedRef.current) {
@@ -499,7 +511,7 @@ export function App() {
       }
       syncDomTelemetry();
     },
-    [engine, getRendererForStyle, syncDomTelemetry]
+    [engine, getRendererForStyle, isWallpaperMode, syncDomTelemetry]
   );
 
   const handleResize = useCallback(
@@ -601,6 +613,7 @@ export function App() {
         return toggleFullscreen(document.documentElement);
       },
       tapGlass: (x, y) => {
+        if (isWallpaperMode) return;
         const wx = (x / Math.max(1, window.innerWidth)) * engine.bounds.width;
         const wy = (y / Math.max(1, window.innerHeight)) * engine.bounds.height;
         engine.handleGlassTap(wx, wy);
@@ -672,6 +685,7 @@ export function App() {
         engine.setFishCounts(reloaded.fishCounts);
         engine.setCleanerCounts(reloaded.cleanerCounts);
         engine.setCreatureScale(reloaded.creatureScale);
+        engine.setNightNeonGlow(reloaded.nightNeonGlow);
         engine.setAirPumpStyle(reloaded.airPumpStyle);
         engine.setSeasonMode(reloaded.seasonMode);
         engine.setLightingMode(reloaded.lightingMode);
@@ -685,7 +699,7 @@ export function App() {
           } else {
             targetRenderer.rebuildCaches(engine);
           }
-          loop.setFpsMode(reloaded.fpsMode);
+          loop.setFpsMode(isWallpaperMode ? 30 : reloaded.fpsMode);
         } else {
           targetRenderer.rebuildCaches(engine);
         }
@@ -698,7 +712,9 @@ export function App() {
       },
     };
 
-    const telemetryTimer = window.setInterval(syncDomTelemetry, 120);
+    const telemetryTimer = isWallpaperMode
+      ? null
+      : window.setInterval(syncDomTelemetry, 120);
     const wallpaperAutoTimer = isWallpaperMode
       ? window.setInterval(() => {
           if (wallpaperPausedRef.current) return;
@@ -713,7 +729,9 @@ export function App() {
       : null;
 
     return () => {
-      window.clearInterval(telemetryTimer);
+      if (telemetryTimer !== null) {
+        window.clearInterval(telemetryTimer);
+      }
       if (wallpaperAutoTimer !== null) {
         window.clearInterval(wallpaperAutoTimer);
       }
@@ -754,6 +772,7 @@ export function App() {
       <AquariumCanvas
         engine={engine}
         settings={settings}
+        isWallpaperMode={isWallpaperMode}
         disableLongPress={isWallpaperMode}
         onCanvasReady={handleCanvasReady}
         onResize={handleResize}

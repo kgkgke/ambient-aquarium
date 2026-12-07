@@ -437,6 +437,7 @@ export interface AquariumSettings {
   wallpaperChangeIntervalMin: WallpaperChangeIntervalMin;
   wallpaperShuffleTheme: boolean;
   wallpaperShuffleCreatures: boolean;
+  nightNeonGlow: boolean;
 }
 
 export interface EngineMetrics {

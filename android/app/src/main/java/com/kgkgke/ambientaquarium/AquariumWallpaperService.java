@@ -8,14 +8,12 @@ import android.hardware.display.VirtualDisplay;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
-import android.os.SystemClock;
 import android.service.wallpaper.WallpaperService;
 import android.util.DisplayMetrics;
 import android.view.Display;
-import android.view.MotionEvent;
 import android.view.Surface;
 import android.view.SurfaceHolder;
-import android.view.ViewConfiguration;
+import android.view.View;
 import android.view.ViewGroup;
 import android.view.Window;
 import android.view.WindowManager;
@@ -23,13 +21,12 @@ import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.widget.FrameLayout;
 
-import java.util.Locale;
 import java.util.concurrent.CopyOnWriteArraySet;
 
 /**
  * Chromium 공식 권장 VirtualDisplay + Presentation + 하드웨어 가속 WebView 아키텍처 기반
  * 안드로이드 라이브 배경화면 서비스.
- * 화면이 가려질 때 렌더링을 자동 일시정지해 배터리를 절약하고, 홈화면 빈 공간 짧은 탭만 유리 두드리기로 전달한다.
+ * 화면이 가려질 때 렌더링을 자동 일시정지해 배터리를 절약하고, 홈화면/잠금화면 터치 간섭 없이 동작한다.
  */
 public class AquariumWallpaperService extends WallpaperService {
     private static final CopyOnWriteArraySet<AquariumWallpaperEngine> ENGINES =
@@ -80,13 +77,7 @@ public class AquariumWallpaperService extends WallpaperService {
 
     private final class AquariumWallpaperEngine extends Engine {
         private final Handler mainHandler = new Handler(Looper.getMainLooper());
-        private int touchSlop;
-        private float touchDownX;
-        private float touchDownY;
-        private long touchDownTime;
-        private boolean touchMoved;
 
-        private float currentDensity = 1.0f;
         private boolean isVisible = false;
         private boolean pageReady = false;
         private long lastHiddenAtMs = 0L;
@@ -98,8 +89,7 @@ public class AquariumWallpaperService extends WallpaperService {
         @Override
         public void onCreate(SurfaceHolder surfaceHolder) {
             super.onCreate(surfaceHolder);
-            setTouchEventsEnabled(true);
-            touchSlop = ViewConfiguration.get(AquariumWallpaperService.this).getScaledTouchSlop();
+            setTouchEventsEnabled(false);
             ENGINES.add(this);
         }
 
@@ -110,7 +100,6 @@ public class AquariumWallpaperService extends WallpaperService {
 
             DisplayMetrics dm = getResources().getDisplayMetrics();
             int densityDpi = Math.max(120, dm.densityDpi);
-            currentDensity = Math.max(0.5f, dm.density);
             Surface surface = holder.getSurface();
             if (surface == null || !surface.isValid()) return;
 
@@ -152,6 +141,7 @@ public class AquariumWallpaperService extends WallpaperService {
             );
             WebView wv = new WebView(displayContext);
             wv.setBackgroundColor(0xFF071923);
+            wv.setLayerType(View.LAYER_TYPE_HARDWARE, null);
 
             WebSettings ws = wv.getSettings();
             ws.setJavaScriptEnabled(true);
@@ -228,42 +218,6 @@ public class AquariumWallpaperService extends WallpaperService {
                         "window.__AQUARIUM__?.reloadSettingsFromStorage?.();",
                         null
                 );
-            }
-        }
-
-        @Override
-        public void onTouchEvent(MotionEvent event) {
-            super.onTouchEvent(event);
-            if (event == null || webView == null || !pageReady || !isVisible) return;
-
-            switch (event.getActionMasked()) {
-                case MotionEvent.ACTION_DOWN:
-                    touchDownX = event.getX();
-                    touchDownY = event.getY();
-                    touchDownTime = SystemClock.uptimeMillis();
-                    touchMoved = false;
-                    break;
-                case MotionEvent.ACTION_MOVE:
-                    if (Math.hypot(event.getX() - touchDownX, event.getY() - touchDownY) > touchSlop) {
-                        touchMoved = true;
-                    }
-                    break;
-                case MotionEvent.ACTION_UP:
-                    long elapsed = SystemClock.uptimeMillis() - touchDownTime;
-                    if (!touchMoved && elapsed < 300L) {
-                        float cssX = event.getX() / currentDensity;
-                        float cssY = event.getY() / currentDensity;
-                        String js = String.format(
-                                Locale.US,
-                                "window.__AQUARIUM__?.tapGlass?.(%.2f, %.2f);",
-                                cssX,
-                                cssY
-                        );
-                        webView.evaluateJavascript(js, null);
-                    }
-                    break;
-                default:
-                    break;
             }
         }
 

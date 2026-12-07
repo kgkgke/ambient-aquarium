@@ -6,6 +6,7 @@ import type { AquariumSettings } from '../types/aquarium';
 interface AquariumCanvasProps {
   engine: AquariumEngine;
   settings: AquariumSettings;
+  isWallpaperMode?: boolean;
   disableLongPress?: boolean;
   onCanvasReady: (canvas: HTMLCanvasElement, ctx: CanvasRenderingContext2D) => void;
   onResize: (width: number, height: number, dpr: number) => void;
@@ -19,6 +20,7 @@ const LONG_PRESS_MS = 2000;
 const MOVE_CANCEL_PX = 18;
 const RING_SHOW_DELAY_MS = 320;
 const RING_CIRCUMFERENCE = 2 * Math.PI * 22;
+const WALLPAPER_MAX_PIXELS = 850_000;
 
 /**
  * ResizeObserver로 실시간 캔버스 크기와 DPR을 추적하고,
@@ -27,6 +29,7 @@ const RING_CIRCUMFERENCE = 2 * Math.PI * 22;
 export function AquariumCanvas({
   engine,
   settings,
+  isWallpaperMode = false,
   disableLongPress = false,
   onCanvasReady,
   onResize,
@@ -80,7 +83,14 @@ export function AquariumCanvas({
       const rect = container.getBoundingClientRect();
       const cssWidth = Math.max(240, Math.round(rect.width));
       const cssHeight = Math.max(240, Math.round(rect.height));
-      const deviceDpr = clamp(window.devicePixelRatio || 1, 1, 3);
+      const rawDpr = clamp(window.devicePixelRatio || 1, 1, 3);
+      let deviceDpr = isWallpaperMode ? Math.min(rawDpr, 1.35) : rawDpr;
+      if (isWallpaperMode) {
+        const pixels = cssWidth * cssHeight * deviceDpr * deviceDpr;
+        if (pixels > WALLPAPER_MAX_PIXELS) {
+          deviceDpr = Math.sqrt(WALLPAPER_MAX_PIXELS / Math.max(1, cssWidth * cssHeight));
+        }
+      }
 
       const targetW = Math.round(cssWidth * deviceDpr);
       const targetH = Math.round(cssHeight * deviceDpr);
@@ -89,10 +99,10 @@ export function AquariumCanvas({
         canvas.height = targetH;
       }
 
-      const zoom = clamp(settingsRef.current.zoomScale || 1, 0.7, 1.5);
-      const worldW = Math.max(240, Math.round(cssWidth / zoom));
-      const worldH = Math.max(240, Math.round(cssHeight / zoom));
-      const renderDpr = targetW / worldW;
+      const zoom = clamp(settingsRef.current.zoomScale || 1, 0.4, 2.5);
+      const worldW = Math.max(120, Math.round(cssWidth / zoom));
+      const worldH = Math.max(120, Math.round(cssHeight / zoom));
+      const renderDpr = Math.max(targetW / worldW, targetH / worldH);
       onResizeRef.current(worldW, worldH, renderDpr);
     };
 
@@ -113,7 +123,7 @@ export function AquariumCanvas({
       observer.disconnect();
       window.removeEventListener('resize', handleDprChange);
     };
-  }, [onCanvasReady]);
+  }, [isWallpaperMode, onCanvasReady]);
 
   useEffect(() => {
     applySizeRef.current?.();
@@ -129,6 +139,7 @@ export function AquariumCanvas({
   };
 
   const handlePointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    if (isWallpaperMode) return;
     if (e.button !== 0 && e.pointerType === 'mouse') return;
     onUserGestureRef.current?.();
     cancelLongPress();
@@ -174,6 +185,7 @@ export function AquariumCanvas({
   };
 
   const handlePointerMove = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    if (isWallpaperMode) return;
     const active = activePointerRef.current;
     if (!active || active.id !== e.pointerId) return;
 
@@ -184,6 +196,7 @@ export function AquariumCanvas({
   };
 
   const handlePointerUp = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    if (isWallpaperMode) return;
     const active = activePointerRef.current;
     if (!active || active.id !== e.pointerId) {
       return;

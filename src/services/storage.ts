@@ -75,6 +75,7 @@ export const DEFAULT_SETTINGS: AquariumSettings = {
   wallpaperChangeIntervalMin: 15,
   wallpaperShuffleTheme: true,
   wallpaperShuffleCreatures: true,
+  nightNeonGlow: true,
 };
 
 function resolveFishCounts(
@@ -188,11 +189,11 @@ export function loadSettings(): AquariumSettings {
           : DEFAULT_SETTINGS.volumeTap,
       zoomScale:
         typeof p.zoomScale === 'number'
-          ? clamp(p.zoomScale, 0.7, 1.5)
+          ? clamp(p.zoomScale, 0.4, 2.5)
           : DEFAULT_SETTINGS.zoomScale,
       creatureScale:
         typeof p.creatureScale === 'number'
-          ? clamp(p.creatureScale, 0.6, 1.6)
+          ? clamp(p.creatureScale, 0.4, 2.5)
           : DEFAULT_SETTINGS.creatureScale,
       wallpaperChangeMode: resolveWallpaperChangeMode(p.wallpaperChangeMode),
       wallpaperChangeIntervalMin: resolveWallpaperInterval(p.wallpaperChangeIntervalMin),
@@ -204,6 +205,10 @@ export function loadSettings(): AquariumSettings {
         typeof p.wallpaperShuffleCreatures === 'boolean'
           ? p.wallpaperShuffleCreatures
           : DEFAULT_SETTINGS.wallpaperShuffleCreatures,
+      nightNeonGlow:
+        typeof p.nightNeonGlow === 'boolean'
+          ? p.nightNeonGlow
+          : DEFAULT_SETTINGS.nightNeonGlow,
     };
   } catch {
     return {
@@ -239,6 +244,7 @@ export function saveSettings(settings: AquariumSettings): void {
       wallpaperChangeIntervalMin: settings.wallpaperChangeIntervalMin,
       wallpaperShuffleTheme: settings.wallpaperShuffleTheme,
       wallpaperShuffleCreatures: settings.wallpaperShuffleCreatures,
+      nightNeonGlow: settings.nightNeonGlow,
     };
     window.localStorage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify(persisted));
   } catch {

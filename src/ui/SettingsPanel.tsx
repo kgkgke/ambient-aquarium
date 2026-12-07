@@ -462,8 +462,8 @@ export function SettingsPanel({
               <input
                 id="zoom-scale-slider"
                 type="range"
-                min={70}
-                max={150}
+                min={40}
+                max={250}
                 step={5}
                 value={Math.round(settings.zoomScale * 100)}
                 className="volume-slider"
@@ -480,8 +480,8 @@ export function SettingsPanel({
               <input
                 id="creature-scale-slider"
                 type="range"
-                min={60}
-                max={160}
+                min={40}
+                max={250}
                 step={5}
                 value={Math.round(settings.creatureScale * 100)}
                 className="volume-slider"
@@ -847,6 +847,25 @@ export function SettingsPanel({
               </button>
             ))}
           </div>
+          <div className="settings-section-row">
+            <span className="settings-hint">야간 네온테트라 발광</span>
+            <button
+              id="night-neon-glow-toggle"
+              type="button"
+              className={`toggle-pill ${settings.nightNeonGlow ? 'is-on' : ''}`}
+              aria-pressed={settings.nightNeonGlow}
+              onClick={() => {
+                resetAutoHideTimer();
+                onUpdateSettings({ nightNeonGlow: !settings.nightNeonGlow });
+              }}
+            >
+              <span className="toggle-dot" aria-hidden="true" />
+              <span>{settings.nightNeonGlow ? '켜짐' : '꺼짐'}</span>
+            </button>
+          </div>
+          <p className="settings-hint">
+            어두운 밤이나 야간 무드등에서 네온 테트라가 은은한 형광빛으로 빛납니다.
+          </p>
         </section>
 
         <section className="settings-section">

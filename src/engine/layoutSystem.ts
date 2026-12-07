@@ -6,9 +6,9 @@ import type { AquascapeTheme, DecorPiece, WorldBounds } from '../types/aquarium'
  * 상단 약 9%는 공기층으로 비워 두고 그 아래를 수면선으로 사용한다.
  */
 export function computeWorldBounds(width: number, height: number, dpr: number): WorldBounds {
-  const safeW = Math.max(240, width);
-  const safeH = Math.max(240, height);
-  const waterSurfaceY = Math.round(clamp(safeH * 0.09, 28, safeH * 0.14));
+  const safeW = Math.max(120, width);
+  const safeH = Math.max(120, height);
+  const waterSurfaceY = Math.round(clamp(safeH * 0.09, 16, safeH * 0.14));
   const substrateBaseY = Math.round(safeH * 0.875);
 
   return {
@@ -16,7 +16,7 @@ export function computeWorldBounds(width: number, height: number, dpr: number): 
     height: safeH,
     waterSurfaceY,
     substrateBaseY,
-    dpr: clamp(dpr, 0.5, 6),
+    dpr: clamp(dpr, 0.25, 12),
   };
 }
 

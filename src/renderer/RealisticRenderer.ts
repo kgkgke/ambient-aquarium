@@ -18,7 +18,11 @@ import type {
  */
 export class RealisticRenderer implements AquariumRenderer {
   public readonly id = 'realistic' as const;
-  private readonly caches = new OffscreenCaches();
+  private readonly caches: OffscreenCaches;
+
+  constructor(lowPowerMode = false) {
+    this.caches = new OffscreenCaches(lowPowerMode);
+  }
 
   public rebuildCaches(engine: AquariumEngine): void {
     this.caches.ensureBuilt(
@@ -193,8 +197,110 @@ export class RealisticRenderer implements AquariumRenderer {
       ctx.fillRect(0, 0, w, h);
     }
 
+    // 25-1. 야간 네온 테트라 형광 발광 (야간 모드 + 옵션 켜짐 시)
+    this.drawNightNeonTetraGlow(ctx, engine, time, visuals.nightFactor);
+
     // 26. 은은한 수조 유리 가장자리 비네팅
     this.drawTankFrame(ctx, w, h);
+
+    ctx.restore();
+  }
+
+  private drawNightNeonTetraGlow(
+    ctx: CanvasRenderingContext2D,
+    engine: AquariumEngine,
+    time: number,
+    nightFactor: number
+  ): void {
+    if (!engine.nightNeonGlow) return;
+    const glowStrength = clamp((nightFactor - 0.35) / 0.65, 0, 1);
+    if (glowStrength <= 0.01) return;
+
+    const cyanSprite = this.caches.neonCyanGlowSprite;
+    const redSprite = this.caches.neonRedGlowSprite;
+
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+
+    for (const fish of engine.fish.fishes) {
+      if (fish.species !== 'neonTetra' || fish.segments.length < 5 || fish.opacity <= 0.05) {
+        continue;
+      }
+
+      const shimmer = 0.88 + 0.12 * Math.sin(time * 2.4 + fish.id * 1.3);
+      const alpha = clamp(fish.opacity * glowStrength * shimmer, 0, 1);
+      const dorsalSign = Math.cos(fish.heading) >= 0 ? -1 : 1;
+
+      const s0 = fish.segments[0];
+      const s1 = fish.segments[1];
+      const s2 = fish.segments[2];
+      const s3 = fish.segments[3];
+      const s4 = fish.segments[fish.segments.length - 1];
+
+      if (cyanSprite.width > 0) {
+        const cyanSize = fish.length * 1.18;
+        ctx.globalAlpha = alpha * 0.62;
+        ctx.drawImage(
+          cyanSprite,
+          s1.x - cyanSize * 0.5,
+          s1.y - cyanSize * 0.5,
+          cyanSize,
+          cyanSize
+        );
+      }
+
+      if (redSprite.width > 0) {
+        const redSize = fish.length * 0.82;
+        ctx.globalAlpha = alpha * 0.44;
+        ctx.drawImage(
+          redSprite,
+          s3.x - redSize * 0.5,
+          s3.y - redSize * 0.5,
+          redSize,
+          redSize
+        );
+      }
+
+      const n0x = -Math.sin(s0.angle) * dorsalSign;
+      const n0y = Math.cos(s0.angle) * dorsalSign;
+      const n1x = -Math.sin(s1.angle) * dorsalSign;
+      const n1y = Math.cos(s1.angle) * dorsalSign;
+      const n2x = -Math.sin(s2.angle) * dorsalSign;
+      const n2y = Math.cos(s2.angle) * dorsalSign;
+      const n3x = -Math.sin(s3.angle) * dorsalSign;
+      const n3y = Math.cos(s3.angle) * dorsalSign;
+      const n4x = -Math.sin(s4.angle) * dorsalSign;
+      const n4y = Math.cos(s4.angle) * dorsalSign;
+
+      const tx0 = Math.cos(s0.angle);
+      const ty0 = Math.sin(s0.angle);
+
+      ctx.beginPath();
+      ctx.moveTo(s0.x + tx0 * 2.2 + n0x * 0.45, s0.y + ty0 * 2.2 + n0y * 0.45);
+      ctx.lineTo(s1.x + n1x * 0.65, s1.y + n1y * 0.65);
+      ctx.lineTo(s2.x + n2x * 0.65, s2.y + n2y * 0.65);
+      ctx.lineTo(s3.x + n3x * 0.65, s3.y + n3y * 0.65);
+
+      ctx.globalAlpha = alpha;
+      ctx.strokeStyle = 'rgba(24, 236, 255, 0.72)';
+      ctx.lineWidth = Math.max(3.4, fish.bodyHeight * 0.48);
+      ctx.stroke();
+
+      ctx.strokeStyle = 'rgba(214, 255, 255, 0.96)';
+      ctx.lineWidth = Math.max(1.5, fish.bodyHeight * 0.2);
+      ctx.stroke();
+
+      const redOff = fish.bodyHeight * 0.14;
+      ctx.beginPath();
+      ctx.moveTo(s2.x - n2x * redOff, s2.y - n2y * redOff);
+      ctx.lineTo(s3.x - n3x * redOff, s3.y - n3y * redOff);
+      ctx.lineTo(s4.x - n4x * redOff, s4.y - n4y * redOff);
+      ctx.strokeStyle = 'rgba(255, 48, 92, 0.82)';
+      ctx.lineWidth = Math.max(2.4, fish.bodyHeight * 0.34);
+      ctx.stroke();
+    }
 
     ctx.restore();
   }
@@ -770,31 +876,59 @@ export class RealisticRenderer implements AquariumRenderer {
     }
     ctx.stroke();
 
+    ctx.fillStyle = leafColor;
+    ctx.beginPath();
+    let hasBaseLeaves = false;
     for (let i = 1; i < pts.length; i++) {
+      const isTipAccent = blossomAccent !== null && i >= pts.length - tipStartCount;
+      if (isTipAccent) continue;
+      hasBaseLeaves = true;
       const prev = pts[i - 1];
       const cur = pts[i];
       const angle = Math.atan2(cur.y - prev.y, cur.x - prev.x);
       const scale = 1 - (i / pts.length) * 0.3;
-      const isTipAccent = blossomAccent !== null && i >= pts.length - tipStartCount;
-      ctx.fillStyle = isTipAccent ? blossomAccent : leafColor;
+      const dist = leafSize * 0.9 * scale;
+      const rx = leafSize * 1.15 * scale;
+      const ry = leafSize * 0.45 * scale;
 
       for (const side of [-1, 1]) {
-        ctx.save();
-        ctx.translate(cur.x, cur.y);
-        ctx.rotate(angle + side * 0.95);
-        ctx.beginPath();
-        ctx.ellipse(
-          leafSize * 0.9 * scale,
-          0,
-          leafSize * 1.15 * scale,
-          leafSize * 0.45 * scale,
-          0,
-          0,
-          Math.PI * 2
-        );
-        ctx.fill();
-        ctx.restore();
+        const leafAngle = angle + side * 0.95;
+        const cosA = Math.cos(leafAngle);
+        const sinA = Math.sin(leafAngle);
+        const lx = cur.x + cosA * dist;
+        const ly = cur.y + sinA * dist;
+        ctx.moveTo(lx + cosA * rx, ly + sinA * rx);
+        ctx.ellipse(lx, ly, rx, ry, leafAngle, 0, Math.PI * 2);
       }
+    }
+    if (hasBaseLeaves) {
+      ctx.fill();
+    }
+
+    if (blossomAccent !== null) {
+      ctx.fillStyle = blossomAccent;
+      ctx.beginPath();
+      const startIdx = Math.max(1, pts.length - tipStartCount);
+      for (let i = startIdx; i < pts.length; i++) {
+        const prev = pts[i - 1];
+        const cur = pts[i];
+        const angle = Math.atan2(cur.y - prev.y, cur.x - prev.x);
+        const scale = 1 - (i / pts.length) * 0.3;
+        const dist = leafSize * 0.9 * scale;
+        const rx = leafSize * 1.15 * scale;
+        const ry = leafSize * 0.45 * scale;
+
+        for (const side of [-1, 1]) {
+          const leafAngle = angle + side * 0.95;
+          const cosA = Math.cos(leafAngle);
+          const sinA = Math.sin(leafAngle);
+          const lx = cur.x + cosA * dist;
+          const ly = cur.y + sinA * dist;
+          ctx.moveTo(lx + cosA * rx, ly + sinA * rx);
+          ctx.ellipse(lx, ly, rx, ry, leafAngle, 0, Math.PI * 2);
+        }
+      }
+      ctx.fill();
     }
   }
 

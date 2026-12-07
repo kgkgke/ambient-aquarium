@@ -192,28 +192,48 @@ function drawNeonTetra(
   ctx.fillStyle = bodyGrad;
   ctx.fill();
 
-  // 클리핑 영역 내부에 네온 시안 띠 및 선명한 붉은 하반부 채색
-  ctx.save();
-  ctx.clip();
-
-  // 후반부 붉은색 포인트
-  ctx.fillStyle = 'rgba(232, 56, 52, 0.84)';
+  // 후반부 하단 붉은 포인트 (클리핑 없이 몸통 윤곽 내 직접 채색)
+  const f3 = frames[3];
+  const f4 = frames[4];
+  ctx.fillStyle = 'rgba(232, 56, 52, 0.88)';
   ctx.beginPath();
-  ctx.arc(frames[3].x - frames[3].nx * dorsalSign * 1.5, frames[3].y - frames[3].ny * dorsalSign * 1.5, 9.5, 0, Math.PI * 2);
+  ctx.moveTo(f2.x, f2.y);
+  ctx.lineTo(f3.x, f3.y);
+  ctx.lineTo(
+    f4.x + f4.nx * dorsalSign * topW[4] * 0.55,
+    f4.y + f4.ny * dorsalSign * topW[4] * 0.55
+  );
+  ctx.lineTo(
+    f4.x - f4.nx * dorsalSign * botW[4] * 0.95,
+    f4.y - f4.ny * dorsalSign * botW[4] * 0.95
+  );
+  ctx.lineTo(
+    f3.x - f3.nx * dorsalSign * botW[3] * 0.92,
+    f3.y - f3.ny * dorsalSign * botW[3] * 0.92
+  );
+  ctx.lineTo(
+    f2.x - f2.nx * dorsalSign * botW[2] * 0.84,
+    f2.y - f2.ny * dorsalSign * botW[2] * 0.84
+  );
+  ctx.closePath();
   ctx.fill();
 
   // 형광 시안 블루 측선 띠
   ctx.strokeStyle = 'rgba(54, 224, 255, 0.94)';
-  ctx.lineWidth = 2.6;
+  ctx.lineWidth = Math.max(1.8, h * 0.58);
   ctx.lineCap = 'round';
   ctx.beginPath();
-  ctx.moveTo(head.x + head.tx * 3 + head.nx * dorsalSign * 0.6, head.y + head.ty * 3 + head.ny * dorsalSign * 0.6);
+  ctx.moveTo(
+    head.x + head.tx * 2.4 + head.nx * dorsalSign * 0.45,
+    head.y + head.ty * 2.4 + head.ny * dorsalSign * 0.45
+  );
   for (let i = 1; i < 4; i++) {
-    ctx.lineTo(frames[i].x + frames[i].nx * dorsalSign * 0.7, frames[i].y + frames[i].ny * dorsalSign * 0.7);
+    ctx.lineTo(
+      frames[i].x + frames[i].nx * dorsalSign * 0.65,
+      frames[i].y + frames[i].ny * dorsalSign * 0.65
+    );
   }
   ctx.stroke();
-
-  ctx.restore();
 
   drawFishEye(ctx, head, dorsalSign, 2.2, 0.9, 1.8);
 }

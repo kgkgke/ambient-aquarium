@@ -32,19 +32,22 @@ export class OffscreenCaches {
   public snowflakeSprites: HTMLCanvasElement[] = [];
   public glowSprite: HTMLCanvasElement;
   public moonGlowSprite: HTMLCanvasElement;
+  public neonCyanGlowSprite: HTMLCanvasElement;
+  public neonRedGlowSprite: HTMLCanvasElement;
 
   public substrateOffsetY = 0;
   public substrateHeight = 1;
   public causticsHeight = 120;
   public rebuildCount = 0;
 
+  private readonly maxCacheEdge: number;
   private cachedWidth = 0;
   private cachedHeight = 0;
-  private cachedDpr = 1;
   private cachedSeason: ResolvedSeason | null = null;
   private cachedTheme: AquascapeTheme | null = null;
 
-  constructor() {
+  constructor(lowPowerMode = false) {
+    this.maxCacheEdge = lowPowerMode ? 960 : 1600;
     this.backdropCanvas = document.createElement('canvas');
     this.godRaysCanvas = document.createElement('canvas');
     this.causticsBandCanvas = document.createElement('canvas');
@@ -54,6 +57,8 @@ export class OffscreenCaches {
     this.scapeForeCanvas = document.createElement('canvas');
     this.glowSprite = document.createElement('canvas');
     this.moonGlowSprite = document.createElement('canvas');
+    this.neonCyanGlowSprite = document.createElement('canvas');
+    this.neonRedGlowSprite = document.createElement('canvas');
 
     this.buildStaticSprites();
   }
@@ -68,12 +73,13 @@ export class OffscreenCaches {
     if (
       w === this.cachedWidth &&
       h === this.cachedHeight &&
-      bounds.dpr === this.cachedDpr &&
       palette.id === this.cachedSeason &&
       theme === this.cachedTheme &&
       this.backdropCanvas.width > 0 &&
       this.bubbleSprites.length > 0 &&
-      this.snowflakeSprites.length > 0
+      this.snowflakeSprites.length > 0 &&
+      this.neonCyanGlowSprite.width > 0 &&
+      this.neonRedGlowSprite.width > 0
     ) {
       return;
     }
@@ -82,14 +88,15 @@ export class OffscreenCaches {
       this.bubbleSprites.length === 0 ||
       this.snowflakeSprites.length === 0 ||
       this.glowSprite.width === 0 ||
-      this.moonGlowSprite.width === 0
+      this.moonGlowSprite.width === 0 ||
+      this.neonCyanGlowSprite.width === 0 ||
+      this.neonRedGlowSprite.width === 0
     ) {
       this.buildStaticSprites();
     }
 
     this.cachedWidth = w;
     this.cachedHeight = h;
-    this.cachedDpr = bounds.dpr;
     this.cachedSeason = palette.id;
     this.cachedTheme = theme;
     this.rebuildCount += 1;
@@ -104,7 +111,6 @@ export class OffscreenCaches {
   public dispose(): void {
     this.cachedWidth = 0;
     this.cachedHeight = 0;
-    this.cachedDpr = 1;
     this.cachedSeason = null;
     this.cachedTheme = null;
     this.backdropCanvas.width = 0;
@@ -116,6 +122,8 @@ export class OffscreenCaches {
     this.scapeForeCanvas.width = 0;
     this.glowSprite.width = 0;
     this.moonGlowSprite.width = 0;
+    this.neonCyanGlowSprite.width = 0;
+    this.neonRedGlowSprite.width = 0;
     for (const s of this.bubbleSprites) {
       s.width = 0;
     }
@@ -245,6 +253,32 @@ export class OffscreenCaches {
       mctx.fillStyle = mgrad;
       mctx.fillRect(0, 0, 160, 160);
     }
+
+    // 5. 야간 네온 테트라 형광 시안 & 코랄 레드 발광 스프라이트
+    this.neonCyanGlowSprite.width = 48;
+    this.neonCyanGlowSprite.height = 48;
+    const ncCtx = this.neonCyanGlowSprite.getContext('2d');
+    if (ncCtx) {
+      const ncg = ncCtx.createRadialGradient(24, 24, 1.5, 24, 24, 23);
+      ncg.addColorStop(0, 'rgba(175, 255, 255, 0.92)');
+      ncg.addColorStop(0.38, 'rgba(28, 236, 255, 0.48)');
+      ncg.addColorStop(0.72, 'rgba(0, 175, 255, 0.14)');
+      ncg.addColorStop(1, 'rgba(0, 140, 255, 0)');
+      ncCtx.fillStyle = ncg;
+      ncCtx.fillRect(0, 0, 48, 48);
+    }
+
+    this.neonRedGlowSprite.width = 48;
+    this.neonRedGlowSprite.height = 48;
+    const nrCtx = this.neonRedGlowSprite.getContext('2d');
+    if (nrCtx) {
+      const nrg = nrCtx.createRadialGradient(24, 24, 1.5, 24, 24, 23);
+      nrg.addColorStop(0, 'rgba(255, 125, 150, 0.72)');
+      nrg.addColorStop(0.5, 'rgba(255, 36, 76, 0.30)');
+      nrg.addColorStop(1, 'rgba(255, 20, 60, 0)');
+      nrCtx.fillStyle = nrg;
+      nrCtx.fillRect(0, 0, 48, 48);
+    }
   }
 
   private buildBackdrop(
@@ -254,11 +288,14 @@ export class OffscreenCaches {
   ): void {
     const w = Math.max(1, Math.round(bounds.width));
     const h = Math.max(1, Math.round(bounds.height));
-    this.backdropCanvas.width = w;
-    this.backdropCanvas.height = h;
+    const cacheScale = Math.min(1, this.maxCacheEdge / Math.max(1, w, h));
+    this.backdropCanvas.width = Math.max(1, Math.round(w * cacheScale));
+    this.backdropCanvas.height = Math.max(1, Math.round(h * cacheScale));
     const ctx = this.backdropCanvas.getContext('2d');
     if (!ctx) return;
 
+    ctx.save();
+    ctx.scale(cacheScale, cacheScale);
     const waterColors = getThemeWaterColors(theme, palette);
 
     // 수중 배경 그라디언트 (상단 공기층은 시간대 조명 전환을 위해 렌더 시 동적 채색)
@@ -299,19 +336,21 @@ export class OffscreenCaches {
         rng() < 0.5 ? `rgba(180, 238, 244, ${alpha})` : `rgba(2, 12, 18, ${alpha})`;
       ctx.fillRect(nx, ny, 1.5, 1.5);
     }
+    ctx.restore();
   }
 
   private buildGodRays(bounds: WorldBounds, palette: SeasonPalette): void {
     const fullW = Math.max(1, Math.round(bounds.width));
     const fullH = Math.max(1, Math.round(bounds.height));
-    const w = Math.max(1, Math.ceil(fullW * 0.5));
-    const h = Math.max(1, Math.ceil(fullH * 0.5));
+    const rayScale = Math.min(0.5, (this.maxCacheEdge * 0.5) / Math.max(1, fullW, fullH));
+    const w = Math.max(1, Math.ceil(fullW * rayScale));
+    const h = Math.max(1, Math.ceil(fullH * rayScale));
     this.godRaysCanvas.width = w;
     this.godRaysCanvas.height = h;
     const ctx = this.godRaysCanvas.getContext('2d');
     if (!ctx) return;
 
-    ctx.scale(0.5, 0.5);
+    ctx.scale(rayScale, rayScale);
 
     const [rr, rg, rb] = palette.rayRgb;
     const raySpecs = [
@@ -440,15 +479,17 @@ export class OffscreenCaches {
     );
     const subH = Math.max(1, h - offsetY + 6);
     const subColors = getThemeSubstrateColors(theme, palette);
+    const cacheScale = Math.min(1, this.maxCacheEdge / Math.max(1, w + 8, subH));
 
     this.substrateOffsetY = offsetY;
     this.substrateHeight = subH;
-    this.substrateCanvas.width = w + 8;
-    this.substrateCanvas.height = subH;
+    this.substrateCanvas.width = Math.max(1, Math.round((w + 8) * cacheScale));
+    this.substrateCanvas.height = Math.max(1, Math.round(subH * cacheScale));
     const ctx = this.substrateCanvas.getContext('2d');
     if (!ctx) return;
 
     ctx.save();
+    ctx.scale(cacheScale, cacheScale);
     ctx.translate(4, -offsetY);
 
     ctx.beginPath();
@@ -548,15 +589,19 @@ export class OffscreenCaches {
 
     const w = Math.max(1, Math.round(bounds.width));
     const h = Math.max(1, Math.round(bounds.height));
+    const cacheScale = Math.min(1, this.maxCacheEdge / Math.max(1, w, h));
     const builders = [drawThemeScapeBack, drawThemeScapeMid, drawThemeScapeFore];
 
     for (let i = 0; i < targets.length; i++) {
       const canvas = targets[i];
-      canvas.width = w;
-      canvas.height = h;
+      canvas.width = Math.max(1, Math.round(w * cacheScale));
+      canvas.height = Math.max(1, Math.round(h * cacheScale));
       const ctx = canvas.getContext('2d');
       if (ctx) {
+        ctx.save();
+        ctx.scale(cacheScale, cacheScale);
         builders[i](ctx, bounds, theme, palette);
+        ctx.restore();
       }
     }
   }

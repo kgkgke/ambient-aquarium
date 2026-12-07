@@ -58,6 +58,7 @@ export class AquariumEngine {
 
   public simTime = 0;
   public lastClampedDt = 0;
+  public nightNeonGlow: boolean;
 
   constructor(
     width: number,
@@ -67,6 +68,7 @@ export class AquariumEngine {
   ) {
     this.bounds = computeWorldBounds(width, height, dpr);
     this.aquascapeTheme = initialSettings.aquascapeTheme ?? 'planted';
+    this.nightNeonGlow = initialSettings.nightNeonGlow ?? true;
     this.decor = createDecorForTheme(this.aquascapeTheme, this.bounds);
     this.ambience = new AmbienceSystem(
       initialSettings.seasonMode ?? 'auto',
@@ -183,6 +185,10 @@ export class AquariumEngine {
       this.decor,
       this.plants.rootedPlants
     );
+  }
+
+  public setNightNeonGlow(enabled: boolean): void {
+    this.nightNeonGlow = enabled;
   }
 
   public setAirPumpStyle(style: AirPumpStyle): void {
