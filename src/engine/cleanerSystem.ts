@@ -282,7 +282,15 @@ export class CleanerSystem {
         );
     const baseSize = 19.2 + this.rng() * 3.6;
     const size = baseSize * this.creatureScale;
-    const y = getSubstrateY(x, bounds) - size * 0.3;
+    const anchorRatio = 0.25 + this.rng() * 0.4;
+    const groundY = getSubstrateY(x, bounds) - size * 0.3;
+    let y = groundY;
+    if (onPlant && plants[plantIdx]) {
+      const plant = plants[plantIdx];
+      const waterDepth = Math.max(120, bounds.substrateBaseY - bounds.waterSurfaceY);
+      const climbHeight = waterDepth * plant.heightRatio * anchorRatio;
+      y = clamp(plant.baseY - climbHeight, bounds.waterSurfaceY + 28, groundY);
+    }
 
     return {
       id: this.nextId++,
@@ -298,11 +306,11 @@ export class CleanerSystem {
       variant: chosenVariant,
       zone: onPlant ? 'plant' : 'bottom',
       stateTimer: 1.5 + this.rng() * 2.5,
-      resting: false,
+      resting: onPlant,
       hopVy: 0,
       isHopping: false,
       anchorIndex: plantIdx,
-      anchorRatio: 0.25 + this.rng() * 0.4,
+      anchorRatio,
       phase: this.rng() * Math.PI * 2,
       mealTimes: [],
       waferNibbleAccum: 0,
@@ -781,10 +789,24 @@ export class CleanerSystem {
         c.vx = c.facing * (18 + this.rng() * 14);
         return;
       } else if (roll < 0.58 && plants.length > 0) {
-        c.zone = 'plant';
-        c.resting = true;
-        c.anchorIndex = Math.floor(this.rng() * plants.length);
-        c.anchorRatio = 0.25 + this.rng() * 0.45;
+        const maxPlantReachX = Math.max(200, bounds.width * 0.3);
+        const nearbyIndices: number[] = [];
+        for (let i = 0; i < plants.length; i++) {
+          if (Math.abs(plants[i].x - c.x) <= maxPlantReachX) {
+            nearbyIndices.push(i);
+          }
+        }
+        if (nearbyIndices.length > 0) {
+          c.zone = 'plant';
+          c.resting = false;
+          c.anchorIndex =
+            nearbyIndices[Math.floor(this.rng() * nearbyIndices.length)];
+          c.anchorRatio = 0.25 + this.rng() * 0.45;
+        } else {
+          c.zone = 'bottom';
+          c.resting = false;
+          c.facing = this.rng() < 0.5 ? 1 : -1;
+        }
       } else if (roll < 0.80) {
         c.zone = 'bottom';
         c.resting = true;
@@ -803,24 +825,58 @@ export class CleanerSystem {
       const climbHeight = waterDepth * plant.heightRatio * c.anchorRatio;
       const blade = plant.blades[0];
       const swayX = blade ? Math.sin(blade.angles[0] || 0) * climbHeight * 0.7 : 0;
-      c.resting = true;
-      c.vx = 0;
-      c.phase += dt * 0.9;
-      c.x = clamp(
-        lerp(c.x, plant.x + swayX, clamp(dt * 2.5, 0, 1)),
+      const targetX = clamp(
+        plant.x + swayX,
         18,
         Math.max(24, bounds.width - 18)
       );
       const targetY = clamp(
         plant.baseY - climbHeight,
         bounds.waterSurfaceY + 28,
-        getSubstrateY(c.x, bounds) - bottomOffset
+        getSubstrateY(targetX, bounds) - bottomOffset
       );
-      c.y = lerp(c.y, targetY, clamp(dt * 2.5, 0, 1));
+      const dx = targetX - c.x;
+      const dy = targetY - c.y;
+      const dist = Math.hypot(dx, dy);
+
+      if (dist > 4) {
+        c.resting = false;
+        const swimSpeed = 36;
+        const step = Math.min(dist, swimSpeed * dt);
+        c.vx = (dx / dist) * swimSpeed;
+        c.vy = (dy / dist) * swimSpeed;
+        c.x = clamp(
+          c.x + (dx / dist) * step,
+          18,
+          Math.max(24, bounds.width - 18)
+        );
+        c.y = clamp(
+          c.y + (dy / dist) * step,
+          bounds.waterSurfaceY + 28,
+          getSubstrateY(c.x, bounds) - bottomOffset
+        );
+        if (Math.abs(dx) > 1) {
+          c.facing = dx >= 0 ? 1 : -1;
+        }
+      } else {
+        c.resting = true;
+        c.vx = 0;
+        c.phase += dt * 0.9;
+        const followStep = Math.min(dist, 28 * dt);
+        if (dist > 0.01) {
+          c.x += (dx / dist) * followStep;
+          c.y += (dy / dist) * followStep;
+        }
+      }
     } else if (c.resting) {
       c.vx = 0;
       c.phase += dt * 0.9;
-      c.y = getSubstrateY(c.x, bounds) - bottomOffset;
+      const groundY = getSubstrateY(c.x, bounds) - bottomOffset;
+      if (c.y < groundY - 1.5) {
+        c.y = Math.min(groundY, c.y + 38 * dt);
+      } else {
+        c.y = groundY;
+      }
     } else {
       c.vx = c.facing * 14;
       c.x += c.vx * dt;
@@ -831,7 +887,12 @@ export class CleanerSystem {
         c.x = bounds.width - 22;
         c.facing = -1;
       }
-      c.y = getSubstrateY(c.x, bounds) - bottomOffset;
+      const groundY = getSubstrateY(c.x, bounds) - bottomOffset;
+      if (c.y < groundY - 1.5) {
+        c.y = Math.min(groundY, c.y + 38 * dt);
+      } else {
+        c.y = groundY;
+      }
     }
   }
 }
