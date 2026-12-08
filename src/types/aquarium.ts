@@ -85,6 +85,8 @@ export type WallpaperChangeMode = 'off' | 'onWake' | 'interval' | 'both';
 
 export type WallpaperChangeIntervalMin = 5 | 15 | 30 | 60;
 
+export type WallpaperQuality = 'eco' | 'standard' | 'high';
+
 export interface SavedLocation {
   lat: number;
   lon: number;
@@ -477,6 +479,7 @@ export interface AquariumSettings {
   creatureScale: number;
   wallpaperChangeMode: WallpaperChangeMode;
   wallpaperChangeIntervalMin: WallpaperChangeIntervalMin;
+  wallpaperQuality: WallpaperQuality;
   wallpaperShuffleTheme: boolean;
   wallpaperShuffleCreatures: boolean;
   excludedRandomThemes: AquascapeTheme[];

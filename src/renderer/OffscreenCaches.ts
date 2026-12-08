@@ -39,18 +39,19 @@ export class OffscreenCaches {
   public causticsHeight = 120;
   public rebuildCount = 0;
 
-  private readonly maxCacheEdge: number;
+  private maxCacheEdge: number;
   private cachedWidth = 0;
   private cachedHeight = 0;
   private cachedDprKey = 0;
   private cachedZoomKey = 0;
   private cachedStageKey = 0;
   private cachedPortraitKey = 0;
+  private cachedMaxCacheEdge = 0;
   private cachedSeason: ResolvedSeason | null = null;
   private cachedTheme: AquascapeTheme | null = null;
 
-  constructor(lowPowerMode = false) {
-    this.maxCacheEdge = lowPowerMode ? 1280 : 2400;
+  constructor(maxCacheEdge = 2400) {
+    this.maxCacheEdge = Math.max(256, Math.round(maxCacheEdge));
     this.backdropCanvas = document.createElement('canvas');
     this.godRaysCanvas = document.createElement('canvas');
     this.causticsBandCanvas = document.createElement('canvas');
@@ -62,6 +63,10 @@ export class OffscreenCaches {
     this.moonGlowSprite = document.createElement('canvas');
 
     this.buildStaticSprites();
+  }
+
+  public setMaxCacheEdge(maxCacheEdge: number): void {
+    this.maxCacheEdge = Math.max(256, Math.round(maxCacheEdge));
   }
 
   private computeCacheScale(w: number, h: number, dpr: number): number {
@@ -89,6 +94,7 @@ export class OffscreenCaches {
       zoomKey === this.cachedZoomKey &&
       stageKey === this.cachedStageKey &&
       portraitKey === this.cachedPortraitKey &&
+      this.maxCacheEdge === this.cachedMaxCacheEdge &&
       palette.id === this.cachedSeason &&
       theme === this.cachedTheme &&
       this.backdropCanvas.width > 0 &&
@@ -113,6 +119,7 @@ export class OffscreenCaches {
     this.cachedZoomKey = zoomKey;
     this.cachedStageKey = stageKey;
     this.cachedPortraitKey = portraitKey;
+    this.cachedMaxCacheEdge = this.maxCacheEdge;
     this.cachedSeason = palette.id;
     this.cachedTheme = theme;
     this.rebuildCount += 1;
@@ -131,6 +138,7 @@ export class OffscreenCaches {
     this.cachedZoomKey = 0;
     this.cachedStageKey = 0;
     this.cachedPortraitKey = 0;
+    this.cachedMaxCacheEdge = 0;
     this.cachedSeason = null;
     this.cachedTheme = null;
     this.backdropCanvas.width = 0;

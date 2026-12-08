@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { AquariumEngine } from '../engine/AquariumEngine';
 import { clamp } from '../engine/math';
+import { resolveCanvasDeviceDpr } from '../services/wallpaperQuality';
 import type { AquariumSettings } from '../types/aquarium';
 
 interface AquariumCanvasProps {
@@ -27,7 +28,6 @@ const LONG_PRESS_MS = 2000;
 const MOVE_CANCEL_PX = 18;
 const RING_SHOW_DELAY_MS = 320;
 const RING_CIRCUMFERENCE = 2 * Math.PI * 22;
-const WALLPAPER_MAX_PIXELS = 850_000;
 
 /**
  * ResizeObserver로 실시간 캔버스 크기와 DPR을 추적하고,
@@ -90,14 +90,13 @@ export function AquariumCanvas({
       const rect = container.getBoundingClientRect();
       const cssWidth = Math.max(240, Math.round(rect.width));
       const cssHeight = Math.max(240, Math.round(rect.height));
-      const rawDpr = clamp(window.devicePixelRatio || 1, 1, 3);
-      let deviceDpr = isWallpaperMode ? Math.min(rawDpr, 1.35) : rawDpr;
-      if (isWallpaperMode) {
-        const pixels = cssWidth * cssHeight * deviceDpr * deviceDpr;
-        if (pixels > WALLPAPER_MAX_PIXELS) {
-          deviceDpr = Math.sqrt(WALLPAPER_MAX_PIXELS / Math.max(1, cssWidth * cssHeight));
-        }
-      }
+      const deviceDpr = resolveCanvasDeviceDpr(
+        cssWidth,
+        cssHeight,
+        window.devicePixelRatio || 1,
+        isWallpaperMode,
+        settingsRef.current.wallpaperQuality
+      );
 
       const targetW = Math.round(cssWidth * deviceDpr);
       const targetH = Math.round(cssHeight * deviceDpr);
@@ -134,7 +133,7 @@ export function AquariumCanvas({
 
   useEffect(() => {
     applySizeRef.current?.();
-  }, [settings.zoomScale]);
+  }, [settings.zoomScale, settings.wallpaperQuality]);
 
   const cancelLongPress = () => {
     const active = activePointerRef.current;

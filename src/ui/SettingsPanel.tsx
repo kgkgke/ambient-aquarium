@@ -24,6 +24,7 @@ import type {
   SeasonMode,
   WallpaperChangeIntervalMin,
   WallpaperChangeMode,
+  WallpaperQuality,
   WeatherMode,
   WeatherPreviewMode,
 } from '../types/aquarium';
@@ -257,6 +258,12 @@ export function SettingsPanel({
     { value: 15, label: '15분' },
     { value: 30, label: '30분' },
     { value: 60, label: '60분' },
+  ];
+
+  const wallpaperQualityOptions: Array<{ value: WallpaperQuality; label: string }> = [
+    { value: 'eco', label: '절전' },
+    { value: 'standard', label: '표준' },
+    { value: 'high', label: '고화질' },
   ];
 
   const densityOptions: Array<{ value: FishDensity; label: string }> = [
@@ -635,6 +642,44 @@ export function SettingsPanel({
               <span className="slider-value">{Math.round(settings.creatureScale * 100)}%</span>
             </label>
           </div>
+        </section>
+
+        <section className="settings-section">
+          <div className="settings-section-row">
+            <span className="settings-label">배경화면 화질</span>
+            <span className="settings-status-pill">
+              {settings.wallpaperQuality === 'eco'
+                ? '절전 · 1.35×'
+                : settings.wallpaperQuality === 'high'
+                  ? '네이티브 고화질'
+                  : '표준 · 균형'}
+            </span>
+          </div>
+
+          <div className="segmented-group" role="group" aria-label="배경화면 화질 선택">
+            {wallpaperQualityOptions.map((opt) => (
+              <button
+                key={opt.value}
+                id={`wallpaper-quality-${opt.value}`}
+                type="button"
+                className={`segmented-btn ${settings.wallpaperQuality === opt.value ? 'is-selected' : ''}`}
+                onClick={() => {
+                  resetAutoHideTimer();
+                  onUpdateSettings({ wallpaperQuality: opt.value });
+                }}
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
+
+          <p className="settings-hint">
+            {settings.wallpaperQuality === 'eco'
+              ? '배터리·발열을 최소화합니다 (최대 1.35× / 85만 픽셀 · 캐시 1280px).'
+              : settings.wallpaperQuality === 'high'
+                ? '앱 실행 화면과 동일한 기기 원본 해상도로 선명하게 표시합니다 (배터리·메모리 사용량 증가).'
+                : '선명도와 배터리 효율의 균형을 맞춥니다 (최대 2× / 약 FHD · 캐시 1920px).'}
+          </p>
         </section>
 
         <section className="settings-section">

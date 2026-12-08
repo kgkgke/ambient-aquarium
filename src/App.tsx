@@ -18,6 +18,10 @@ import {
 import { loadSettings, saveSettings } from './services/storage';
 import { WakeLockManager } from './services/wakeLock';
 import {
+  resolveCanvasDeviceDpr,
+  resolveMaxCacheEdge,
+} from './services/wallpaperQuality';
+import {
   buildForecastCacheKey,
   DEFAULT_SUNRISE_MIN,
   DEFAULT_SUNSET_MIN,
@@ -34,6 +38,7 @@ import type {
   EngineMetrics,
   GeocodingResult,
   SavedLocation,
+  WallpaperQuality,
 } from './types/aquarium';
 import { AquariumCanvas } from './ui/AquariumCanvas';
 import { FeedingBadge } from './ui/FeedingBadge';
@@ -130,15 +135,13 @@ export function App() {
       typeof window !== 'undefined' && window.innerWidth > 0 ? window.innerWidth : 1280;
     const cssH =
       typeof window !== 'undefined' && window.innerHeight > 0 ? window.innerHeight : 800;
-    const rawDpr =
-      typeof window !== 'undefined' ? clamp(window.devicePixelRatio || 1, 1, 3) : 1;
-    let deviceDpr = isWallpaperMode ? Math.min(rawDpr, 1.35) : rawDpr;
-    if (isWallpaperMode) {
-      const pixels = cssW * cssH * deviceDpr * deviceDpr;
-      if (pixels > 850_000) {
-        deviceDpr = Math.sqrt(850_000 / Math.max(1, cssW * cssH));
-      }
-    }
+    const deviceDpr = resolveCanvasDeviceDpr(
+      cssW,
+      cssH,
+      typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1,
+      isWallpaperMode,
+      settings.wallpaperQuality
+    );
     const initZoom = clamp(settings.zoomScale || 1, 0.4, 2.5);
     const worldW = Math.max(120, Math.round(cssW / initZoom));
     const worldH = Math.max(120, Math.round(cssH / initZoom));
@@ -153,15 +156,21 @@ export function App() {
   const wakeLockRef = useRef<WakeLockManager | null>(null);
 
   const getRendererForStyle = useCallback(
-    (style: AquariumSettings['artStyle']): AquariumRenderer => {
+    (
+      style: AquariumSettings['artStyle'],
+      wallpaperQuality: WallpaperQuality = settingsRef.current.wallpaperQuality
+    ): AquariumRenderer => {
       if (style === 'pixel') {
         if (!pixelRendererRef.current) {
           pixelRendererRef.current = new PixelRenderer();
         }
         return pixelRendererRef.current;
       }
+      const maxEdge = resolveMaxCacheEdge(isWallpaperMode, wallpaperQuality);
       if (!realisticRendererRef.current) {
-        realisticRendererRef.current = new RealisticRenderer(isWallpaperMode);
+        realisticRendererRef.current = new RealisticRenderer(maxEdge);
+      } else {
+        realisticRendererRef.current.setMaxCacheEdge(maxEdge);
       }
       return realisticRendererRef.current;
     },
@@ -429,16 +438,21 @@ export function App() {
         if (typeof patch.nightNeonGlow === 'boolean' && patch.nightNeonGlow !== prev.nightNeonGlow) {
           engine.setNightNeonGlow(patch.nightNeonGlow);
         }
+        if (patch.wallpaperQuality && patch.wallpaperQuality !== prev.wallpaperQuality) {
+          realisticRendererRef.current?.setMaxCacheEdge(
+            resolveMaxCacheEdge(isWallpaperMode, next.wallpaperQuality)
+          );
+        }
         if (patch.aquascapeTheme && patch.aquascapeTheme !== prev.aquascapeTheme) {
           engine.setAquascapeTheme(patch.aquascapeTheme);
-          getRendererForStyle(next.artStyle).rebuildCaches(engine);
+          getRendererForStyle(next.artStyle, next.wallpaperQuality).rebuildCaches(engine);
         }
         if (patch.airPumpStyle && patch.airPumpStyle !== prev.airPumpStyle) {
           engine.setAirPumpStyle(patch.airPumpStyle);
         }
         if (patch.seasonMode && patch.seasonMode !== prev.seasonMode) {
           engine.setSeasonMode(patch.seasonMode);
-          getRendererForStyle(next.artStyle).rebuildCaches(engine);
+          getRendererForStyle(next.artStyle, next.wallpaperQuality).rebuildCaches(engine);
         }
         if (patch.lightingMode && patch.lightingMode !== prev.lightingMode) {
           engine.setLightingMode(patch.lightingMode);
@@ -450,8 +464,15 @@ export function App() {
           engine.setWeatherPreview(patch.weatherPreview);
         }
         if (patch.artStyle && patch.artStyle !== prev.artStyle && loop) {
-          const nextRenderer = getRendererForStyle(patch.artStyle);
+          const nextRenderer = getRendererForStyle(patch.artStyle, next.wallpaperQuality);
           loop.setRenderer(nextRenderer);
+        }
+        if (
+          isWallpaperMode &&
+          patch.wallpaperQuality &&
+          patch.wallpaperQuality !== prev.wallpaperQuality
+        ) {
+          getRendererForStyle(next.artStyle, next.wallpaperQuality).rebuildCaches(engine);
         }
         if (patch.fpsMode && patch.fpsMode !== prev.fpsMode && loop) {
           loop.setFpsMode(isWallpaperMode ? 30 : patch.fpsMode);
@@ -743,7 +764,9 @@ export function App() {
         if (rawNow === lastStorageRawRef.current) return;
         lastStorageRawRef.current = rawNow;
 
+        const prevArtStyle = settingsRef.current.artStyle;
         const reloaded = loadSettings();
+        settingsRef.current = reloaded;
         engine.setAquascapeTheme(reloaded.aquascapeTheme);
         engine.setFishCounts(reloaded.fishCounts);
         engine.setCleanerCounts(reloaded.cleanerCounts);
@@ -754,10 +777,16 @@ export function App() {
         engine.setLightingMode(reloaded.lightingMode);
         engine.setWeatherMode(reloaded.weatherMode);
 
-        const targetRenderer = getRendererForStyle(reloaded.artStyle);
+        realisticRendererRef.current?.setMaxCacheEdge(
+          resolveMaxCacheEdge(isWallpaperMode, reloaded.wallpaperQuality)
+        );
+        const targetRenderer = getRendererForStyle(
+          reloaded.artStyle,
+          reloaded.wallpaperQuality
+        );
         const loop = loopRef.current;
         if (loop) {
-          if (settingsRef.current.artStyle !== reloaded.artStyle) {
+          if (prevArtStyle !== reloaded.artStyle) {
             loop.setRenderer(targetRenderer);
           } else {
             targetRenderer.rebuildCaches(engine);
@@ -768,7 +797,6 @@ export function App() {
         }
 
         lastAutoChangeAtRef.current = Date.now();
-        settingsRef.current = reloaded;
         setSettings(reloaded);
         void syncForecast();
         syncDomTelemetry();

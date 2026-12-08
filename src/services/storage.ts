@@ -19,6 +19,7 @@ import type {
   FishSpecies,
   WallpaperChangeIntervalMin,
   WallpaperChangeMode,
+  WallpaperQuality,
 } from '../types/aquarium';
 
 const SETTINGS_STORAGE_KEY = 'aquarium_settings_v1';
@@ -79,6 +80,13 @@ function resolveWallpaperInterval(raw: unknown): WallpaperChangeIntervalMin {
   return 15;
 }
 
+function resolveWallpaperQuality(raw: unknown): WallpaperQuality {
+  if (raw === 'eco' || raw === 'standard' || raw === 'high') {
+    return raw;
+  }
+  return 'standard';
+}
+
 export const DEFAULT_SETTINGS: AquariumSettings = {
   artStyle: 'realistic',
   aquascapeTheme: 'planted',
@@ -102,6 +110,7 @@ export const DEFAULT_SETTINGS: AquariumSettings = {
   creatureScale: 1.0,
   wallpaperChangeMode: 'off',
   wallpaperChangeIntervalMin: 15,
+  wallpaperQuality: 'standard',
   wallpaperShuffleTheme: true,
   wallpaperShuffleCreatures: true,
   excludedRandomThemes: [],
@@ -229,6 +238,7 @@ export function loadSettings(): AquariumSettings {
           : DEFAULT_SETTINGS.creatureScale,
       wallpaperChangeMode: resolveWallpaperChangeMode(p.wallpaperChangeMode),
       wallpaperChangeIntervalMin: resolveWallpaperInterval(p.wallpaperChangeIntervalMin),
+      wallpaperQuality: resolveWallpaperQuality(p.wallpaperQuality),
       wallpaperShuffleTheme:
         typeof p.wallpaperShuffleTheme === 'boolean'
           ? p.wallpaperShuffleTheme
@@ -276,6 +286,7 @@ export function saveSettings(settings: AquariumSettings): void {
       creatureScale: settings.creatureScale,
       wallpaperChangeMode: settings.wallpaperChangeMode,
       wallpaperChangeIntervalMin: settings.wallpaperChangeIntervalMin,
+      wallpaperQuality: settings.wallpaperQuality,
       wallpaperShuffleTheme: settings.wallpaperShuffleTheme,
       wallpaperShuffleCreatures: settings.wallpaperShuffleCreatures,
       excludedRandomThemes: settings.excludedRandomThemes,

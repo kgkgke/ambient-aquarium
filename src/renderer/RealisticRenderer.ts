@@ -27,8 +27,12 @@ export class RealisticRenderer implements AquariumRenderer {
   public readonly id = 'realistic' as const;
   private readonly caches: OffscreenCaches;
 
-  constructor(lowPowerMode = false) {
-    this.caches = new OffscreenCaches(lowPowerMode);
+  constructor(maxCacheEdge = 2400) {
+    this.caches = new OffscreenCaches(maxCacheEdge);
+  }
+
+  public setMaxCacheEdge(maxCacheEdge: number): void {
+    this.caches.setMaxCacheEdge(maxCacheEdge);
   }
 
   public rebuildCaches(engine: AquariumEngine): void {
