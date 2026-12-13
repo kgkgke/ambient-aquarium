@@ -403,13 +403,6 @@ export function SettingsPanel({
     snowmanBuddy: '눈사람 요정',
   };
 
-  const orderedSeasons: ResolvedSeason[] = [
-    resolvedSeason,
-    ...(['winter', 'spring', 'summer', 'autumn'] as ResolvedSeason[]).filter(
-      (s) => s !== resolvedSeason
-    ),
-  ];
-
   const bottomCleanerItems: Array<{ key: CleanerKind; label: string }> = [
     { key: 'corydoras', label: '코리도라스' },
     { key: 'shrimp', label: '새우 (3색)' },
@@ -418,7 +411,8 @@ export function SettingsPanel({
 
   const effectiveFishCounts = maskFishCountsForSeasonalMode(
     settings.fishCounts,
-    settings.seasonalEventEnabled
+    settings.seasonalEventEnabled,
+    resolvedSeason
   );
 
   const visibleThemesCount =
@@ -446,7 +440,7 @@ export function SettingsPanel({
 
   const matchesPreset = (d: FishDensity) =>
     (Object.keys(FISH_MAX_COUNTS) as FishSpecies[]).every(
-      (k) => settings.fishCounts[k] === DENSITY_FISH_PRESETS[d][k]
+      (k) => effectiveFishCounts[k] === DENSITY_FISH_PRESETS[d][k]
     ) &&
     (Object.keys(CLEANER_MAX_COUNTS) as CleanerKind[]).every(
       (k) => settings.cleanerCounts[k] === DENSITY_CLEANER_PRESETS[d][k]
@@ -1104,6 +1098,41 @@ export function SettingsPanel({
               );
             })}
 
+            <div className="slider-sublabel">바닥 · 청소 생물</div>
+            {bottomCleanerItems.map((item) => {
+              const count = settings.cleanerCounts[item.key];
+              return (
+                <label
+                  key={item.key}
+                  className="species-slider-row"
+                  htmlFor={`count-cleaner-${item.key}`}
+                >
+                  <span>{item.label}</span>
+                  <input
+                    id={`count-cleaner-${item.key}`}
+                    type="range"
+                    min={0}
+                    max={CLEANER_MAX_COUNTS[item.key]}
+                    step={1}
+                    value={count}
+                    className="volume-slider"
+                    onChange={(e) => {
+                      resetAutoHideTimer();
+                      onUpdateSettings({
+                        cleanerCounts: {
+                          ...settings.cleanerCounts,
+                          [item.key]: Number(e.target.value),
+                        },
+                      });
+                    }}
+                  />
+                  <span className="slider-value">
+                    {count === 0 ? '없음' : `${count}마리`}
+                  </span>
+                </label>
+              );
+            })}
+
             <div className="slider-sublabel">해파리 · 해마 · 특수 생물</div>
             {specialCreatureItems.map((item) => {
               const count = settings.fishCounts[item.key];
@@ -1139,85 +1168,51 @@ export function SettingsPanel({
               );
             })}
 
-            {settings.seasonalEventEnabled &&
-              orderedSeasons.map((season) => (
-                <div key={season}>
-                  <div className="slider-sublabel">
-                    사계절 특별 생물 · {SEASON_EVENT_LABELS[season]}
-                    {season === resolvedSeason ? ' (현재 계절)' : ''}
-                  </div>
-                  {SEASONAL_SPECIES_BY_SEASON[season].map((speciesKey) => {
-                    const count = settings.fishCounts[speciesKey];
-                    const label = seasonalCreatureLabels[speciesKey] ?? speciesKey;
-                    return (
-                      <label
-                        key={speciesKey}
-                        className="species-slider-row"
-                        htmlFor={`count-fish-${speciesKey}`}
-                      >
-                        <span>{label}</span>
-                        <input
-                          id={`count-fish-${speciesKey}`}
-                          type="range"
-                          min={0}
-                          max={FISH_MAX_COUNTS[speciesKey]}
-                          step={1}
-                          value={count}
-                          className="volume-slider"
-                          onChange={(e) => {
-                            resetAutoHideTimer();
-                            onUpdateSettings({
-                              seasonalEventEnabled: true,
-                              fishCounts: {
-                                ...settings.fishCounts,
-                                [speciesKey]: Number(e.target.value),
-                              },
-                            });
-                          }}
-                        />
-                        <span className="slider-value">
-                          {count === 0 ? '없음' : `${count}마리`}
-                        </span>
-                      </label>
-                    );
-                  })}
+            {settings.seasonalEventEnabled && (
+              <>
+                <div className="slider-sublabel">
+                  사계절 특별 생물 · {SEASON_EVENT_LABELS[resolvedSeason]}
                 </div>
-              ))}
-
-            <div className="slider-sublabel">바닥 · 청소 생물</div>
-            {bottomCleanerItems.map((item) => {
-              const count = settings.cleanerCounts[item.key];
-              return (
-                <label
-                  key={item.key}
-                  className="species-slider-row"
-                  htmlFor={`count-cleaner-${item.key}`}
-                >
-                  <span>{item.label}</span>
-                  <input
-                    id={`count-cleaner-${item.key}`}
-                    type="range"
-                    min={0}
-                    max={CLEANER_MAX_COUNTS[item.key]}
-                    step={1}
-                    value={count}
-                    className="volume-slider"
-                    onChange={(e) => {
-                      resetAutoHideTimer();
-                      onUpdateSettings({
-                        cleanerCounts: {
-                          ...settings.cleanerCounts,
-                          [item.key]: Number(e.target.value),
-                        },
-                      });
-                    }}
-                  />
-                  <span className="slider-value">
-                    {count === 0 ? '없음' : `${count}마리`}
-                  </span>
-                </label>
-              );
-            })}
+                {SEASONAL_SPECIES_BY_SEASON[resolvedSeason].map((speciesKey) => {
+                  const count = settings.fishCounts[speciesKey];
+                  const label = seasonalCreatureLabels[speciesKey] ?? speciesKey;
+                  return (
+                    <label
+                      key={speciesKey}
+                      className="species-slider-row"
+                      htmlFor={`count-fish-${speciesKey}`}
+                    >
+                      <span>{label}</span>
+                      <input
+                        id={`count-fish-${speciesKey}`}
+                        type="range"
+                        min={0}
+                        max={FISH_MAX_COUNTS[speciesKey]}
+                        step={1}
+                        value={count}
+                        className="volume-slider"
+                        onChange={(e) => {
+                          resetAutoHideTimer();
+                          onUpdateSettings({
+                            seasonalEventEnabled: true,
+                            fishCounts: {
+                              ...settings.fishCounts,
+                              [speciesKey]: Number(e.target.value),
+                            },
+                          });
+                        }}
+                      />
+                      <span className="slider-value">
+                        {count === 0 ? '없음' : `${count}마리`}
+                      </span>
+                    </label>
+                  );
+                })}
+                <p className="settings-hint">
+                  아래 &apos;계절&apos; 설정을 변경하면 해당 계절에 맞는 특별 생물만 표시됩니다.
+                </p>
+              </>
+            )}
           </div>
         </section>
 

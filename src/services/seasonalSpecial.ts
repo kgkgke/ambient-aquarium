@@ -133,16 +133,27 @@ const SEASONAL_PRESET_COUNTS: Record<
 };
 
 /**
- * 사계절 특별 이벤트가 꺼져 있을 때 모든 계절 특별 생물 수량을 0으로 마스킹한다.
+ * 사계절 특별 이벤트가 꺼져 있을 때 모든 계절 특별 생물 수량을 0으로 마스킹하고,
+ * 켜져 있고 activeSeason이 주어지면 해당 계절 특별 생물 3종만 남기고 타 계절 특별 생물은 0으로 마스킹한다.
  */
 export function maskFishCountsForSeasonalMode(
   counts: FishCounts,
-  enabled: boolean
+  enabled: boolean,
+  activeSeason?: ResolvedSeason
 ): FishCounts {
   const next = { ...counts };
   if (!enabled) {
     for (const sp of ALL_SEASONAL_SPECIES) {
       next[sp] = 0;
+    }
+    return next;
+  }
+  if (activeSeason) {
+    const allowed = new Set<FishSpecies>(SEASONAL_SPECIES_BY_SEASON[activeSeason]);
+    for (const sp of ALL_SEASONAL_SPECIES) {
+      if (!allowed.has(sp)) {
+        next[sp] = 0;
+      }
     }
   }
   return next;

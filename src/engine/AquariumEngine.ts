@@ -98,13 +98,7 @@ export class AquariumEngine {
     this.requestedFishCounts = {
       ...(initialSettings.fishCounts ?? DENSITY_FISH_PRESETS[density]),
     };
-    this.fish.init(
-      this.bounds,
-      maskFishCountsForSeasonalMode(
-        this.requestedFishCounts,
-        this.seasonalEventEnabled
-      )
-    );
+    this.fish.init(this.bounds, this.getMaskedFishCounts());
     this.cleaners.init(
       this.bounds,
       this.plants.rootedPlants,
@@ -113,6 +107,14 @@ export class AquariumEngine {
     );
     this.airPump.init(this.bounds, initialSettings.airPumpStyle ?? 'shell');
     this.fountain.init(this.bounds);
+  }
+
+  private getMaskedFishCounts(): FishCounts {
+    return maskFishCountsForSeasonalMode(
+      this.requestedFishCounts,
+      this.seasonalEventEnabled,
+      this.ambience.resolvedSeason
+    );
   }
 
   /**
@@ -124,7 +126,11 @@ export class AquariumEngine {
     this.simTime += dt;
 
     this.pixelShift.update(dt);
+    const prevSeason = this.ambience.resolvedSeason;
     this.ambience.update(dt);
+    if (this.ambience.resolvedSeason !== prevSeason && this.seasonalEventEnabled) {
+      this.fish.applyCounts(this.getMaskedFishCounts(), this.bounds, true);
+    }
     this.airPump.update(dt, this.fluid);
     this.fountain.update(dt, this.bounds, this.fluid);
     this.weather.update(dt, this.simTime, this.bounds, this.fluid, this.plants.rootedPlants);
@@ -202,13 +208,7 @@ export class AquariumEngine {
 
   public setDensity(density: FishDensity): void {
     this.requestedFishCounts = { ...DENSITY_FISH_PRESETS[density] };
-    this.fish.applyCounts(
-      maskFishCountsForSeasonalMode(
-        this.requestedFishCounts,
-        this.seasonalEventEnabled
-      ),
-      this.bounds
-    );
+    this.fish.applyCounts(this.getMaskedFishCounts(), this.bounds);
     this.cleaners.applyCounts(
       DENSITY_CLEANER_PRESETS[density],
       this.bounds,
@@ -219,26 +219,13 @@ export class AquariumEngine {
 
   public setFishCounts(counts: FishCounts): void {
     this.requestedFishCounts = { ...counts };
-    this.fish.applyCounts(
-      maskFishCountsForSeasonalMode(
-        this.requestedFishCounts,
-        this.seasonalEventEnabled
-      ),
-      this.bounds
-    );
+    this.fish.applyCounts(this.getMaskedFishCounts(), this.bounds);
   }
 
   public setSeasonalEventEnabled(enabled: boolean): void {
     if (this.seasonalEventEnabled === enabled) return;
     this.seasonalEventEnabled = enabled;
-    this.fish.applyCounts(
-      maskFishCountsForSeasonalMode(
-        this.requestedFishCounts,
-        this.seasonalEventEnabled
-      ),
-      this.bounds,
-      true
-    );
+    this.fish.applyCounts(this.getMaskedFishCounts(), this.bounds, true);
   }
 
   public setCleanerCounts(counts: CleanerCounts): void {
@@ -269,7 +256,11 @@ export class AquariumEngine {
   }
 
   public setSeasonMode(mode: SeasonMode): void {
+    const prevSeason = this.ambience.resolvedSeason;
     this.ambience.setSeasonMode(mode);
+    if (this.ambience.resolvedSeason !== prevSeason && this.seasonalEventEnabled) {
+      this.fish.applyCounts(this.getMaskedFishCounts(), this.bounds, true);
+    }
   }
 
   public setLightingMode(mode: LightingMode): void {

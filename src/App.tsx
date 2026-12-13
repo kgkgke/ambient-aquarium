@@ -446,6 +446,9 @@ export function App() {
         if (next.seasonalEventEnabled !== prev.seasonalEventEnabled) {
           engine.setSeasonalEventEnabled(next.seasonalEventEnabled);
         }
+        if (patch.seasonMode && patch.seasonMode !== prev.seasonMode) {
+          engine.setSeasonMode(patch.seasonMode);
+        }
 
         if (patch.density) {
           if (!patch.fishCounts) {
@@ -483,7 +486,6 @@ export function App() {
           engine.setAirPumpStyle(patch.airPumpStyle);
         }
         if (patch.seasonMode && patch.seasonMode !== prev.seasonMode) {
-          engine.setSeasonMode(patch.seasonMode);
           getRendererForStyle(next.artStyle, next.wallpaperQuality).rebuildCaches(engine);
         }
         if (patch.lightingMode && patch.lightingMode !== prev.lightingMode) {
@@ -825,6 +827,7 @@ export function App() {
             ? reloaded
             : { ...reloaded, aquascapeTheme: effectiveTheme };
         settingsRef.current = effectiveReloaded;
+        engine.setSeasonMode(effectiveReloaded.seasonMode);
         engine.setSeasonalEventEnabled(effectiveReloaded.seasonalEventEnabled);
         engine.setAquascapeTheme(effectiveReloaded.aquascapeTheme);
         engine.setFishCounts(effectiveReloaded.fishCounts);
@@ -832,7 +835,6 @@ export function App() {
         engine.setCreatureScale(effectiveReloaded.creatureScale);
         engine.setNightNeonGlow(effectiveReloaded.nightNeonGlow);
         engine.setAirPumpStyle(effectiveReloaded.airPumpStyle);
-        engine.setSeasonMode(effectiveReloaded.seasonMode);
         engine.setLightingMode(effectiveReloaded.lightingMode);
         engine.setWeatherMode(effectiveReloaded.weatherMode);
 
