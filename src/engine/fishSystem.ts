@@ -662,6 +662,142 @@ const SPECIES_SPECS: Record<FishSpecies, SpeciesSpec> = {
     cohesionWeight: 0.35,
     separationWeight: 1.95,
   },
+  springLadybug: {
+    segmentCount: 5,
+    length: 26,
+    bodyHeight: 20,
+    baseSpeed: 32,
+    minSpeed: 16,
+    maxSpeed: 64,
+    turnSpeed: 3.0,
+    depthMin: 0.12,
+    depthMax: 0.52,
+    curiousChance: 0.78,
+    schoolRadius: 120,
+    separationRadius: 42,
+    alignWeight: 0.45,
+    cohesionWeight: 0.4,
+    separationWeight: 1.85,
+  },
+  tulipFairy: {
+    segmentCount: 5,
+    length: 34,
+    bodyHeight: 34,
+    baseSpeed: 22,
+    minSpeed: 10,
+    maxSpeed: 46,
+    turnSpeed: 2.0,
+    depthMin: 0.16,
+    depthMax: 0.62,
+    curiousChance: 0.8,
+    schoolRadius: 130,
+    separationRadius: 48,
+    alignWeight: 0.45,
+    cohesionWeight: 0.45,
+    separationWeight: 1.9,
+  },
+  beachStarfish: {
+    segmentCount: 5,
+    length: 36,
+    bodyHeight: 36,
+    baseSpeed: 18,
+    minSpeed: 8,
+    maxSpeed: 38,
+    turnSpeed: 1.7,
+    depthMin: 0.36,
+    depthMax: 0.84,
+    curiousChance: 0.84,
+    schoolRadius: 120,
+    separationRadius: 50,
+    alignWeight: 0.35,
+    cohesionWeight: 0.35,
+    separationWeight: 1.95,
+  },
+  snorkelWhale: {
+    segmentCount: 7,
+    length: 56,
+    bodyHeight: 34,
+    baseSpeed: 30,
+    minSpeed: 14,
+    maxSpeed: 62,
+    turnSpeed: 1.7,
+    depthMin: 0.16,
+    depthMax: 0.56,
+    curiousChance: 0.85,
+    schoolRadius: 155,
+    separationRadius: 68,
+    alignWeight: 0.75,
+    cohesionWeight: 0.65,
+    separationWeight: 2.1,
+  },
+  halloweenBat: {
+    segmentCount: 5,
+    length: 40,
+    bodyHeight: 24,
+    baseSpeed: 40,
+    minSpeed: 20,
+    maxSpeed: 80,
+    turnSpeed: 3.1,
+    depthMin: 0.12,
+    depthMax: 0.54,
+    curiousChance: 0.72,
+    schoolRadius: 135,
+    separationRadius: 46,
+    alignWeight: 0.9,
+    cohesionWeight: 0.7,
+    separationWeight: 1.85,
+  },
+  autumnSquirrel: {
+    segmentCount: 5,
+    length: 42,
+    bodyHeight: 30,
+    baseSpeed: 28,
+    minSpeed: 13,
+    maxSpeed: 58,
+    turnSpeed: 2.3,
+    depthMin: 0.3,
+    depthMax: 0.78,
+    curiousChance: 0.84,
+    schoolRadius: 125,
+    separationRadius: 50,
+    alignWeight: 0.55,
+    cohesionWeight: 0.5,
+    separationWeight: 1.9,
+  },
+  gingerbreadMan: {
+    segmentCount: 5,
+    length: 34,
+    bodyHeight: 36,
+    baseSpeed: 22,
+    minSpeed: 10,
+    maxSpeed: 46,
+    turnSpeed: 1.9,
+    depthMin: 0.24,
+    depthMax: 0.74,
+    curiousChance: 0.85,
+    schoolRadius: 125,
+    separationRadius: 48,
+    alignWeight: 0.4,
+    cohesionWeight: 0.4,
+    separationWeight: 1.9,
+  },
+  christmasPenguin: {
+    segmentCount: 5,
+    length: 38,
+    bodyHeight: 32,
+    baseSpeed: 30,
+    minSpeed: 14,
+    maxSpeed: 64,
+    turnSpeed: 2.2,
+    depthMin: 0.2,
+    depthMax: 0.72,
+    curiousChance: 0.86,
+    schoolRadius: 140,
+    separationRadius: 50,
+    alignWeight: 0.85,
+    cohesionWeight: 0.75,
+    separationWeight: 1.85,
+  },
 };
 
 export const DEFAULT_FISH_COUNTS: FishCounts = {
@@ -692,15 +828,23 @@ export const DEFAULT_FISH_COUNTS: FishCounts = {
   springButterfly: 0,
   blossomSprite: 0,
   honeyBee: 0,
+  springLadybug: 0,
+  tulipFairy: 0,
   summerDuck: 0,
   vacationDolphin: 0,
   tropicalRay: 0,
+  beachStarfish: 0,
+  snorkelWhale: 0,
   mapleFish: 0,
   halloweenGhost: 0,
   pumpkinLantern: 0,
+  halloweenBat: 0,
+  autumnSquirrel: 0,
   santaSleigh: 0,
   reindeer: 0,
   snowmanBuddy: 0,
+  gingerbreadMan: 0,
+  christmasPenguin: 0,
 };
 
 export const FISH_MAX_COUNTS: FishCounts = {
@@ -731,15 +875,23 @@ export const FISH_MAX_COUNTS: FishCounts = {
   springButterfly: 12,
   blossomSprite: 12,
   honeyBee: 10,
+  springLadybug: 10,
+  tulipFairy: 8,
   summerDuck: 8,
   vacationDolphin: 6,
   tropicalRay: 6,
+  beachStarfish: 8,
+  snorkelWhale: 6,
   mapleFish: 12,
   halloweenGhost: 8,
   pumpkinLantern: 8,
+  halloweenBat: 10,
+  autumnSquirrel: 8,
   santaSleigh: 4,
   reindeer: 8,
   snowmanBuddy: 8,
+  gingerbreadMan: 8,
+  christmasPenguin: 8,
 };
 
 export const DENSITY_FISH_PRESETS: Record<FishDensity, FishCounts> = {
@@ -771,15 +923,23 @@ export const DENSITY_FISH_PRESETS: Record<FishDensity, FishCounts> = {
     springButterfly: 0,
     blossomSprite: 0,
     honeyBee: 0,
+    springLadybug: 0,
+    tulipFairy: 0,
     summerDuck: 0,
     vacationDolphin: 0,
     tropicalRay: 0,
+    beachStarfish: 0,
+    snorkelWhale: 0,
     mapleFish: 0,
     halloweenGhost: 0,
     pumpkinLantern: 0,
+    halloweenBat: 0,
+    autumnSquirrel: 0,
     santaSleigh: 0,
     reindeer: 0,
     snowmanBuddy: 0,
+    gingerbreadMan: 0,
+    christmasPenguin: 0,
   },
   normal: { ...DEFAULT_FISH_COUNTS },
   high: {
@@ -810,15 +970,23 @@ export const DENSITY_FISH_PRESETS: Record<FishDensity, FishCounts> = {
     springButterfly: 0,
     blossomSprite: 0,
     honeyBee: 0,
+    springLadybug: 0,
+    tulipFairy: 0,
     summerDuck: 0,
     vacationDolphin: 0,
     tropicalRay: 0,
+    beachStarfish: 0,
+    snorkelWhale: 0,
     mapleFish: 0,
     halloweenGhost: 0,
     pumpkinLantern: 0,
+    halloweenBat: 0,
+    autumnSquirrel: 0,
     santaSleigh: 0,
     reindeer: 0,
     snowmanBuddy: 0,
+    gingerbreadMan: 0,
+    christmasPenguin: 0,
   },
 };
 
@@ -942,6 +1110,48 @@ const MAPLE_FISH_PALETTES = [
 const GHOST_PALETTES = [
   { primary: '#eef4ff', secondary: '#ffffff', fin: 'rgba(196, 178, 255, 0.72)' },
   { primary: '#f4ebff', secondary: '#ffffff', fin: 'rgba(176, 224, 255, 0.72)' },
+];
+
+const LADYBUG_PALETTES = [
+  { primary: '#eb2f38', secondary: '#1e1a22', fin: '#fff5f7' },
+  { primary: '#f69a24', secondary: '#221a18', fin: '#fff8e8' },
+];
+
+const TULIP_FAIRY_PALETTES = [
+  { primary: '#ff6e9c', secondary: '#ffd6e6', fin: '#78d67c' },
+  { primary: '#ffd64a', secondary: '#fff4b8', fin: '#6ed072' },
+  { primary: '#b888ff', secondary: '#ece0ff', fin: '#74d482' },
+];
+
+const STARFISH_PALETTES = [
+  { primary: '#ff6e48', secondary: '#ffd278', fin: '#1e2a3a' },
+  { primary: '#ff68a8', secondary: '#ffe48c', fin: '#222438' },
+  { primary: '#ffb830', secondary: '#fff098', fin: '#1c2d42' },
+];
+
+const WHALE_PALETTES = [
+  { primary: '#3e9ae8', secondary: '#e6f5ff', fin: '#ff6e88' },
+  { primary: '#547ee8', secondary: '#ecf2ff', fin: '#ffd248' },
+];
+
+const BAT_PALETTES = [
+  { primary: '#3c2254', secondary: '#7c46a8', fin: '#ffb838' },
+  { primary: '#282438', secondary: '#5a4288', fin: '#ff9632' },
+];
+
+const SQUIRREL_PALETTES = [
+  { primary: '#c86428', secondary: '#f6dfc0', fin: '#8b4c1e' },
+  { primary: '#a84e24', secondary: '#f2d4b0', fin: '#6e3a16' },
+];
+
+const GINGERBREAD_PALETTES = [
+  { primary: '#c47434', secondary: '#ffffff', fin: '#e83444' },
+  { primary: '#d28642', secondary: '#fff8ee', fin: '#28a86a' },
+];
+
+const PENGUIN_PALETTES = [
+  { primary: '#202c3c', secondary: '#f6fbff', fin: '#e63444' },
+  { primary: '#2d445c', secondary: '#f6fbff', fin: '#26a468' },
 ];
 
 const SPATIAL_CELL_SIZE = 155;
@@ -2063,6 +2273,54 @@ export class FishSystem {
       primaryColor = '#ffffff';
       secondaryColor = variant % 2 === 0 ? '#e43244' : '#28986a';
       finColor = '#ff7e28';
+    } else if (species === 'springLadybug') {
+      variant = this.variantCursor++ % LADYBUG_PALETTES.length;
+      const p = LADYBUG_PALETTES[variant];
+      primaryColor = p.primary;
+      secondaryColor = p.secondary;
+      finColor = p.fin;
+    } else if (species === 'tulipFairy') {
+      variant = this.variantCursor++ % TULIP_FAIRY_PALETTES.length;
+      const p = TULIP_FAIRY_PALETTES[variant];
+      primaryColor = p.primary;
+      secondaryColor = p.secondary;
+      finColor = p.fin;
+    } else if (species === 'beachStarfish') {
+      variant = this.variantCursor++ % STARFISH_PALETTES.length;
+      const p = STARFISH_PALETTES[variant];
+      primaryColor = p.primary;
+      secondaryColor = p.secondary;
+      finColor = p.fin;
+    } else if (species === 'snorkelWhale') {
+      variant = this.variantCursor++ % WHALE_PALETTES.length;
+      const p = WHALE_PALETTES[variant];
+      primaryColor = p.primary;
+      secondaryColor = p.secondary;
+      finColor = p.fin;
+    } else if (species === 'halloweenBat') {
+      variant = this.variantCursor++ % BAT_PALETTES.length;
+      const p = BAT_PALETTES[variant];
+      primaryColor = p.primary;
+      secondaryColor = p.secondary;
+      finColor = p.fin;
+    } else if (species === 'autumnSquirrel') {
+      variant = this.variantCursor++ % SQUIRREL_PALETTES.length;
+      const p = SQUIRREL_PALETTES[variant];
+      primaryColor = p.primary;
+      secondaryColor = p.secondary;
+      finColor = p.fin;
+    } else if (species === 'gingerbreadMan') {
+      variant = this.variantCursor++ % GINGERBREAD_PALETTES.length;
+      const p = GINGERBREAD_PALETTES[variant];
+      primaryColor = p.primary;
+      secondaryColor = p.secondary;
+      finColor = p.fin;
+    } else if (species === 'christmasPenguin') {
+      variant = this.variantCursor++ % PENGUIN_PALETTES.length;
+      const p = PENGUIN_PALETTES[variant];
+      primaryColor = p.primary;
+      secondaryColor = p.secondary;
+      finColor = p.fin;
     }
 
     const personality: FishPersonality =

@@ -84,15 +84,23 @@ function zeroFishCounts(): FishCounts {
     springButterfly: 0,
     blossomSprite: 0,
     honeyBee: 0,
+    springLadybug: 0,
+    tulipFairy: 0,
     summerDuck: 0,
     vacationDolphin: 0,
     tropicalRay: 0,
+    beachStarfish: 0,
+    snorkelWhale: 0,
     mapleFish: 0,
     halloweenGhost: 0,
     pumpkinLantern: 0,
+    halloweenBat: 0,
+    autumnSquirrel: 0,
     santaSleigh: 0,
     reindeer: 0,
     snowmanBuddy: 0,
+    gingerbreadMan: 0,
+    christmasPenguin: 0,
   };
 }
 
@@ -262,7 +270,7 @@ function buildRandomCountsForTheme(
 
 /**
  * 배경화면 화면 켜짐 또는 일정 주기마다 수조 테마 및 어종·개체수를 조화롭게 랜덤 전환한다.
- * 사계절 특별 이벤트가 켜져 있으면 현재 계절의 특별 테마 2종과 특별 생물 3종도 자연스럽게 포함한다.
+ * 사계절 특별 이벤트가 켜져 있으면 현재 계절의 특별 테마 2종과 특별 생물 5종도 자연스럽게 포함한다.
  */
 export function generateRandomAquascapeScene(
   options: RandomSceneOptions

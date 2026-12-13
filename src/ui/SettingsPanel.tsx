@@ -392,15 +392,23 @@ export function SettingsPanel({
     springButterfly: '봄 나비',
     blossomSprite: '벚꽃 물고기',
     honeyBee: '꿀벌 요정',
+    springLadybug: '무당벌레 요정',
+    tulipFairy: '튤립 요정',
     summerDuck: '튜브 오리',
     vacationDolphin: '바캉스 돌고래',
     tropicalRay: '만타 가오리',
+    beachStarfish: '선글라스 불가사리',
+    snorkelWhale: '바캉스 아기 고래',
     mapleFish: '단풍잎 물고기',
     halloweenGhost: '꼬마 유령',
     pumpkinLantern: '호박 랜턴',
+    halloweenBat: '할로윈 박쥐',
+    autumnSquirrel: '도토리 다람쥐',
     santaSleigh: '산타 썰매',
     reindeer: '루돌프 순록',
     snowmanBuddy: '눈사람 요정',
+    gingerbreadMan: '진저브레드 쿠키',
+    christmasPenguin: '산타 펭귄',
   };
 
   const bottomCleanerItems: Array<{ key: CleanerKind; label: string }> = [
@@ -599,7 +607,7 @@ export function SettingsPanel({
                 </button>
               </div>
               <p className="settings-hint">
-                계절별 특별 테마 8종(봄 꽃·나비, 여름 바캉스, 가을 단풍·할로윈, 겨울 크리스마스)과 특별 생물 12종을 선택·랜덤 재생에 포함합니다.
+                계절별 특별 테마 8종(봄 꽃·나비, 여름 바캉스, 가을 단풍·할로윈, 겨울 크리스마스)과 계절별 특별 생물 5종(총 20종)을 선택·랜덤 재생에 포함합니다.
               </p>
             </>
           ) : (

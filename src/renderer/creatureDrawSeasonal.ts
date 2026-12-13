@@ -1,5 +1,9 @@
 import { clamp } from '../engine/math';
 import type { SpineFrame } from './fishDrawRealistic';
+import {
+  drawPixelSeasonalCreatureExtra,
+  drawRealisticSeasonalCreatureExtra,
+} from './creatureDrawSeasonalExtra';
 import type { FishEntity } from '../types/aquarium';
 
 function getUprightTilt(fish: FishEntity, facing: 1 | -1): number {
@@ -19,21 +23,22 @@ export function drawRealisticSeasonalCreature(
   const cy = fish.y;
   const L = fish.length;
   const H = fish.bodyHeight;
+  const tilt = getUprightTilt(fish, facing);
 
   if (fish.species === 'santaSleigh') {
-    drawSantaSleigh(ctx, cx, cy, L, H, facing, getUprightTilt(fish, facing), fish.swimPhase, time);
+    drawSantaSleigh(ctx, cx, cy, L, H, facing, tilt, fish.swimPhase, time);
     return;
   }
   if (fish.species === 'reindeer') {
-    drawReindeer(ctx, cx, cy, L, H, facing, getUprightTilt(fish, facing), fish.swimPhase, fish.variant);
+    drawReindeer(ctx, cx, cy, L, H, facing, tilt, fish.swimPhase, fish.variant);
     return;
   }
   if (fish.species === 'snowmanBuddy') {
-    drawSnowmanBuddy(ctx, cx, cy, L, H, facing, getUprightTilt(fish, facing), fish.swimPhase, fish.variant);
+    drawSnowmanBuddy(ctx, cx, cy, L, H, facing, tilt, fish.swimPhase, fish.variant);
     return;
   }
   if (fish.species === 'springButterfly') {
-    drawSpringButterfly(ctx, fish, cx, cy, L, H, facing, getUprightTilt(fish, facing));
+    drawSpringButterfly(ctx, fish, cx, cy, L, H, facing, tilt);
     return;
   }
   if (fish.species === 'blossomSprite') {
@@ -41,11 +46,11 @@ export function drawRealisticSeasonalCreature(
     return;
   }
   if (fish.species === 'honeyBee') {
-    drawHoneyBee(ctx, cx, cy, L, H, facing, getUprightTilt(fish, facing), fish.swimPhase);
+    drawHoneyBee(ctx, cx, cy, L, H, facing, tilt, fish.swimPhase);
     return;
   }
   if (fish.species === 'summerDuck') {
-    drawSummerDuck(ctx, fish, cx, cy, L, H, facing, getUprightTilt(fish, facing));
+    drawSummerDuck(ctx, fish, cx, cy, L, H, facing, tilt);
     return;
   }
   if (fish.species === 'vacationDolphin') {
@@ -53,7 +58,7 @@ export function drawRealisticSeasonalCreature(
     return;
   }
   if (fish.species === 'tropicalRay') {
-    drawTropicalRay(ctx, fish, cx, cy, L, H, facing, getUprightTilt(fish, facing));
+    drawTropicalRay(ctx, fish, cx, cy, L, H, facing, tilt);
     return;
   }
   if (fish.species === 'mapleFish') {
@@ -61,12 +66,14 @@ export function drawRealisticSeasonalCreature(
     return;
   }
   if (fish.species === 'halloweenGhost') {
-    drawHalloweenGhost(ctx, fish, cx, cy, L, H, facing, getUprightTilt(fish, facing));
+    drawHalloweenGhost(ctx, fish, cx, cy, L, H, facing, tilt);
     return;
   }
   if (fish.species === 'pumpkinLantern') {
-    drawPumpkinLantern(ctx, fish, cx, cy, L, H, facing, getUprightTilt(fish, facing));
+    drawPumpkinLantern(ctx, fish, cx, cy, L, H, facing, tilt);
+    return;
   }
+  drawRealisticSeasonalCreatureExtra(ctx, fish, cx, cy, L, H, facing, tilt, time);
 }
 
 function drawSantaSleigh(
@@ -989,6 +996,18 @@ export function drawSeasonalCreatureNightGlow(
   } else if (fish.species === 'honeyBee') {
     innerColor = 'rgba(255, 226, 98, 0.36)';
     radius = fish.length * 0.58;
+  } else if (fish.species === 'tulipFairy') {
+    innerColor = 'rgba(255, 198, 224, 0.46)';
+    radius = fish.length * 0.72;
+  } else if (fish.species === 'beachStarfish') {
+    innerColor = 'rgba(255, 174, 128, 0.36)';
+    radius = fish.length * 0.62;
+  } else if (fish.species === 'halloweenBat') {
+    innerColor = 'rgba(196, 132, 255, 0.42)';
+    radius = fish.length * 0.68;
+  } else if (fish.species === 'gingerbreadMan') {
+    innerColor = 'rgba(255, 206, 138, 0.36)';
+    radius = fish.length * 0.62;
   } else {
     return;
   }
@@ -1007,7 +1026,7 @@ export function drawSeasonalCreatureNightGlow(
 }
 
 /**
- * 픽셀화 모드: 사계절 특별 생물 12종 도트 스프라이트 렌더링.
+ * 픽셀화 모드: 사계절 특별 생물 20종 도트 스프라이트 렌더링.
  */
 export function drawPixelSeasonalCreature(
   pctx: CanvasRenderingContext2D,
@@ -1158,13 +1177,17 @@ export function drawPixelSeasonalCreature(
     return;
   }
 
-  // pumpkinLantern
-  pctx.fillStyle = '#3c7a28';
-  pctx.fillRect(cx - k(1), cy - k(5), sz(2), sz(2));
-  pctx.fillStyle = fish.primaryColor;
-  pctx.fillRect(cx - k(4), cy - k(3), sz(8), sz(6));
-  pctx.fillStyle = '#fff07c';
-  pctx.fillRect(cx + dir * k(1) - k(1), cy - k(1), sz(1), sz(1));
-  pctx.fillRect(cx + dir * k(2), cy - k(1), sz(1), sz(1));
-  pctx.fillRect(cx + dir * k(1) - k(1), cy + k(1), sz(3), sz(1));
+  if (fish.species === 'pumpkinLantern') {
+    pctx.fillStyle = '#3c7a28';
+    pctx.fillRect(cx - k(1), cy - k(5), sz(2), sz(2));
+    pctx.fillStyle = fish.primaryColor;
+    pctx.fillRect(cx - k(4), cy - k(3), sz(8), sz(6));
+    pctx.fillStyle = '#fff07c';
+    pctx.fillRect(cx + dir * k(1) - k(1), cy - k(1), sz(1), sz(1));
+    pctx.fillRect(cx + dir * k(2), cy - k(1), sz(1), sz(1));
+    pctx.fillRect(cx + dir * k(1) - k(1), cy + k(1), sz(3), sz(1));
+    return;
+  }
+
+  drawPixelSeasonalCreatureExtra(pctx, fish, cx, cy, k, sz, dir);
 }

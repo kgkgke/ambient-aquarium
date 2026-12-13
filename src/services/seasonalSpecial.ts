@@ -19,15 +19,23 @@ export type SeasonalFishSpecies =
   | 'springButterfly'
   | 'blossomSprite'
   | 'honeyBee'
+  | 'springLadybug'
+  | 'tulipFairy'
   | 'summerDuck'
   | 'vacationDolphin'
   | 'tropicalRay'
+  | 'beachStarfish'
+  | 'snorkelWhale'
   | 'mapleFish'
   | 'halloweenGhost'
   | 'pumpkinLantern'
+  | 'halloweenBat'
+  | 'autumnSquirrel'
   | 'santaSleigh'
   | 'reindeer'
-  | 'snowmanBuddy';
+  | 'snowmanBuddy'
+  | 'gingerbreadMan'
+  | 'christmasPenguin';
 
 export const SEASONAL_THEMES_BY_SEASON: Record<
   ResolvedSeason,
@@ -43,10 +51,34 @@ export const SEASONAL_SPECIES_BY_SEASON: Record<
   ResolvedSeason,
   readonly SeasonalFishSpecies[]
 > = {
-  spring: ['springButterfly', 'blossomSprite', 'honeyBee'],
-  summer: ['summerDuck', 'vacationDolphin', 'tropicalRay'],
-  autumn: ['mapleFish', 'halloweenGhost', 'pumpkinLantern'],
-  winter: ['santaSleigh', 'reindeer', 'snowmanBuddy'],
+  spring: [
+    'springButterfly',
+    'blossomSprite',
+    'honeyBee',
+    'springLadybug',
+    'tulipFairy',
+  ],
+  summer: [
+    'summerDuck',
+    'vacationDolphin',
+    'tropicalRay',
+    'beachStarfish',
+    'snorkelWhale',
+  ],
+  autumn: [
+    'mapleFish',
+    'halloweenGhost',
+    'pumpkinLantern',
+    'halloweenBat',
+    'autumnSquirrel',
+  ],
+  winter: [
+    'santaSleigh',
+    'reindeer',
+    'snowmanBuddy',
+    'gingerbreadMan',
+    'christmasPenguin',
+  ],
 };
 
 export const ALL_SEASONAL_THEMES: readonly SeasonalAquascapeTheme[] = [
@@ -64,15 +96,23 @@ export const ALL_SEASONAL_SPECIES: readonly SeasonalFishSpecies[] = [
   'springButterfly',
   'blossomSprite',
   'honeyBee',
+  'springLadybug',
+  'tulipFairy',
   'summerDuck',
   'vacationDolphin',
   'tropicalRay',
+  'beachStarfish',
+  'snorkelWhale',
   'mapleFish',
   'halloweenGhost',
   'pumpkinLantern',
+  'halloweenBat',
+  'autumnSquirrel',
   'santaSleigh',
   'reindeer',
   'snowmanBuddy',
+  'gingerbreadMan',
+  'christmasPenguin',
 ];
 
 export const SEASON_EVENT_LABELS: Record<ResolvedSeason, string> = {
@@ -111,30 +151,38 @@ const SEASONAL_PRESET_COUNTS: Record<
   Partial<Record<SeasonalFishSpecies, number>>
 > = {
   spring: {
-    springButterfly: 4,
-    blossomSprite: 5,
-    honeyBee: 3,
+    springButterfly: 3,
+    blossomSprite: 4,
+    honeyBee: 2,
+    springLadybug: 2,
+    tulipFairy: 2,
   },
   summer: {
     summerDuck: 2,
     vacationDolphin: 2,
-    tropicalRay: 2,
+    tropicalRay: 1,
+    beachStarfish: 2,
+    snorkelWhale: 1,
   },
   autumn: {
-    mapleFish: 5,
-    halloweenGhost: 3,
+    mapleFish: 4,
+    halloweenGhost: 2,
     pumpkinLantern: 2,
+    halloweenBat: 3,
+    autumnSquirrel: 2,
   },
   winter: {
     santaSleigh: 1,
     reindeer: 3,
     snowmanBuddy: 2,
+    gingerbreadMan: 2,
+    christmasPenguin: 2,
   },
 };
 
 /**
  * 사계절 특별 이벤트가 꺼져 있을 때 모든 계절 특별 생물 수량을 0으로 마스킹하고,
- * 켜져 있고 activeSeason이 주어지면 해당 계절 특별 생물 3종만 남기고 타 계절 특별 생물은 0으로 마스킹한다.
+ * 켜져 있고 activeSeason이 주어지면 해당 계절 특별 생물 5종만 남기고 타 계절 특별 생물은 0으로 마스킹한다.
  */
 export function maskFishCountsForSeasonalMode(
   counts: FishCounts,
@@ -161,7 +209,7 @@ export function maskFishCountsForSeasonalMode(
 
 /**
  * 기존 일반 어종 구성은 유지하되 타 계절 특별 생물은 정리하고,
- * 지정된 계절의 특별 생물 3종을 조화로운 기본 마릿수로 채운 사본을 반환한다.
+ * 지정된 계절의 특별 생물 5종을 조화로운 기본 마릿수로 채운 사본을 반환한다.
  */
 export function buildSeasonalPresetCounts(
   season: ResolvedSeason,

@@ -28,15 +28,23 @@ export type FishSpecies =
   | 'springButterfly'
   | 'blossomSprite'
   | 'honeyBee'
+  | 'springLadybug'
+  | 'tulipFairy'
   | 'summerDuck'
   | 'vacationDolphin'
   | 'tropicalRay'
+  | 'beachStarfish'
+  | 'snorkelWhale'
   | 'mapleFish'
   | 'halloweenGhost'
   | 'pumpkinLantern'
+  | 'halloweenBat'
+  | 'autumnSquirrel'
   | 'santaSleigh'
   | 'reindeer'
-  | 'snowmanBuddy';
+  | 'snowmanBuddy'
+  | 'gingerbreadMan'
+  | 'christmasPenguin';
 
 export type FishPersonality = 'curious' | 'shy';
 
