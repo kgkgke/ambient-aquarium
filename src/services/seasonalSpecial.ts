@@ -225,3 +225,25 @@ export function buildSeasonalPresetCounts(
   }
   return next;
 }
+
+/**
+ * 현재 계절과 사계절 특별 이벤트 상태에 맞춰 테마를 정합화한다.
+ * - 일반 테마는 그대로 유지한다.
+ * - 특별 이벤트가 꺼져 있으면 fallbackRegularTheme으로 복귀한다.
+ * - 특별 이벤트가 켜져 있고 다른 계절의 특별 테마가 선택되어 있으면
+ *   동일 슬롯(0 또는 1)에 해당하는 현재 계절의 특별 테마로 자동 매핑한다.
+ */
+export function alignThemeToSeason(
+  theme: AquascapeTheme,
+  seasonalEventEnabled: boolean,
+  activeSeason: ResolvedSeason,
+  fallbackRegularTheme: AquascapeTheme = 'planted'
+): AquascapeTheme {
+  if (!isSeasonalAquascapeTheme(theme)) return theme;
+  if (!seasonalEventEnabled) return fallbackRegularTheme;
+  const themeSeason = getSeasonForTheme(theme);
+  if (themeSeason === activeSeason) return theme;
+  const prevSlot = SEASONAL_THEMES_BY_SEASON[themeSeason].indexOf(theme);
+  const candidates = SEASONAL_THEMES_BY_SEASON[activeSeason];
+  return candidates[prevSlot >= 0 ? prevSlot : 0] ?? candidates[0];
+}

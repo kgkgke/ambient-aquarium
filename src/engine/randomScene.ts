@@ -1,8 +1,9 @@
 import {
-  buildSeasonalPresetCounts,
-  getSeasonForTheme,
+  alignThemeToSeason,
   isSeasonalAquascapeTheme,
+  SEASONAL_SPECIES_BY_SEASON,
   SEASONAL_THEMES_BY_SEASON,
+  type SeasonalFishSpecies,
 } from '../services/seasonalSpecial';
 import type {
   AquascapeTheme,
@@ -46,6 +47,32 @@ const REGULAR_THEMES: AquascapeTheme[] = [
   'reedStream',
   'paludarium',
 ];
+
+const SEASONAL_RANDOM_RANGES: Record<
+  SeasonalFishSpecies,
+  { themeMin: number; themeMax: number; regularMax: number }
+> = {
+  springButterfly: { themeMin: 0, themeMax: 6, regularMax: 4 },
+  blossomSprite: { themeMin: 0, themeMax: 6, regularMax: 5 },
+  honeyBee: { themeMin: 0, themeMax: 5, regularMax: 3 },
+  springLadybug: { themeMin: 0, themeMax: 5, regularMax: 3 },
+  tulipFairy: { themeMin: 0, themeMax: 4, regularMax: 3 },
+  summerDuck: { themeMin: 0, themeMax: 4, regularMax: 3 },
+  vacationDolphin: { themeMin: 0, themeMax: 4, regularMax: 2 },
+  tropicalRay: { themeMin: 0, themeMax: 3, regularMax: 2 },
+  beachStarfish: { themeMin: 0, themeMax: 4, regularMax: 3 },
+  snorkelWhale: { themeMin: 0, themeMax: 3, regularMax: 2 },
+  mapleFish: { themeMin: 0, themeMax: 6, regularMax: 5 },
+  halloweenGhost: { themeMin: 0, themeMax: 4, regularMax: 3 },
+  pumpkinLantern: { themeMin: 0, themeMax: 4, regularMax: 3 },
+  halloweenBat: { themeMin: 0, themeMax: 5, regularMax: 4 },
+  autumnSquirrel: { themeMin: 0, themeMax: 4, regularMax: 3 },
+  santaSleigh: { themeMin: 0, themeMax: 2, regularMax: 2 },
+  reindeer: { themeMin: 0, themeMax: 5, regularMax: 3 },
+  snowmanBuddy: { themeMin: 0, themeMax: 4, regularMax: 3 },
+  gingerbreadMan: { themeMin: 0, themeMax: 4, regularMax: 3 },
+  christmasPenguin: { themeMin: 0, themeMax: 4, regularMax: 3 },
+};
 
 function randInt(min: number, max: number): number {
   return Math.floor(Math.random() * (max - min + 1)) + min;
@@ -114,25 +141,57 @@ function addRandomJellyfish(fish: FishCounts, maxPerType: number): void {
   }
 }
 
+function addRandomSeasonalCreatures(
+  fish: FishCounts,
+  season: ResolvedSeason,
+  isSeasonalTheme: boolean
+): void {
+  const seasonSpecies = SEASONAL_SPECIES_BY_SEASON[season];
+  if (isSeasonalTheme) {
+    for (const sp of seasonSpecies) {
+      const range = SEASONAL_RANDOM_RANGES[sp];
+      fish[sp] = randInt(range.themeMin, range.themeMax);
+    }
+    const populated = seasonSpecies.filter((sp) => fish[sp] > 0);
+    if (populated.length < 3) {
+      const missing = seasonSpecies
+        .filter((sp) => fish[sp] === 0)
+        .sort(() => Math.random() - 0.5);
+      const needed = Math.min(missing.length, 3 - populated.length);
+      for (let i = 0; i < needed; i++) {
+        const sp = missing[i];
+        const range = SEASONAL_RANDOM_RANGES[sp];
+        fish[sp] = randInt(1, Math.max(1, range.themeMax));
+      }
+    }
+    return;
+  }
+
+  const pickCount = randInt(2, 4);
+  const picked = [...seasonSpecies].sort(() => Math.random() - 0.5).slice(0, pickCount);
+  for (const sp of picked) {
+    const range = SEASONAL_RANDOM_RANGES[sp];
+    fish[sp] = randInt(1, Math.max(1, range.regularMax));
+  }
+}
+
 function buildRandomCountsForTheme(
   theme: AquascapeTheme,
-  seasonalEventEnabled: boolean
+  seasonalEventEnabled: boolean,
+  activeSeason: ResolvedSeason
 ): { fishCounts: FishCounts; cleanerCounts: CleanerCounts } {
   const fish = zeroFishCounts();
 
   if (seasonalEventEnabled && isSeasonalAquascapeTheme(theme)) {
-    const season = getSeasonForTheme(theme);
-    if (season === 'spring') {
+    if (activeSeason === 'spring') {
       fish.rasbora = randInt(6, 12);
       fish.guppy = randInt(4, 8);
       fish.neonTetra = randInt(4, 10);
-      if (Math.random() < 0.6) fish.miniTurtle = 1;
-    } else if (season === 'summer') {
+    } else if (activeSeason === 'summer') {
       fish.clownfish = randInt(2, 5);
       fish.blueTang = randInt(1, 3);
       fish.yellowTang = randInt(1, 3);
-      if (Math.random() < 0.65) addRandomJellyfish(fish, 2);
-    } else if (season === 'autumn') {
+    } else if (activeSeason === 'autumn') {
       fish.goldfish = randInt(2, 4);
       fish.koi = randInt(1, 2);
       fish.rasbora = randInt(5, 10);
@@ -145,12 +204,22 @@ function buildRandomCountsForTheme(
       if (Math.random() < 0.6) fish.angelfish = randInt(1, 3);
     }
 
-    const withSeasonal = buildSeasonalPresetCounts(season, fish);
+    if (Math.random() < 0.55) {
+      fish.miniTurtle = randInt(1, 2);
+    }
+    if (Math.random() < (activeSeason === 'summer' ? 0.65 : 0.45)) {
+      addRandomJellyfish(fish, 2);
+    }
+    if (Math.random() < (activeSeason === 'summer' ? 0.5 : 0.35)) {
+      fish.seahorse = randInt(1, 2);
+    }
+    addRandomSeasonalCreatures(fish, activeSeason, true);
+
     return {
-      fishCounts: withSeasonal,
+      fishCounts: fish,
       cleanerCounts: {
-        pleco: season === 'summer' ? 0 : randInt(1, 2),
-        corydoras: season === 'summer' ? 0 : randInt(2, 4),
+        pleco: activeSeason === 'summer' ? 0 : randInt(1, 2),
+        corydoras: activeSeason === 'summer' ? 0 : randInt(2, 4),
         shrimp: randInt(3, 8),
         snail: randInt(1, 3),
       },
@@ -167,6 +236,9 @@ function buildRandomCountsForTheme(
     if (Math.random() < 0.65) fish.miniTurtle = randInt(1, 2);
     if (Math.random() < 0.8) addRandomJellyfish(fish, 3);
     if (Math.random() < 0.8) fish.seahorse = randInt(2, 4);
+    if (seasonalEventEnabled) {
+      addRandomSeasonalCreatures(fish, activeSeason, false);
+    }
 
     return {
       fishCounts: fish,
@@ -242,6 +314,9 @@ function buildRandomCountsForTheme(
   if (Math.random() < (theme === 'moonStone' ? 0.7 : 0.55)) {
     fish.seahorse = randInt(1, 3);
   }
+  if (seasonalEventEnabled) {
+    addRandomSeasonalCreatures(fish, activeSeason, false);
+  }
 
   const cleanerCounts: CleanerCounts =
     theme === 'classic'
@@ -270,18 +345,19 @@ function buildRandomCountsForTheme(
 
 /**
  * 배경화면 화면 켜짐 또는 일정 주기마다 수조 테마 및 어종·개체수를 조화롭게 랜덤 전환한다.
- * 사계절 특별 이벤트가 켜져 있으면 현재 계절의 특별 테마 2종과 특별 생물 5종도 자연스럽게 포함한다.
+ * 사계절 특별 이벤트가 켜져 있으면 현재 계절의 특별 테마 2종과 특별 생물 5종(개체수 랜덤)도 자연스럽게 포함한다.
  */
 export function generateRandomAquascapeScene(
   options: RandomSceneOptions
 ): GeneratedRandomScene {
   const seasonalEnabled = options.seasonalEventEnabled ?? true;
   const activeSeason = options.resolvedSeason ?? 'winter';
-  let aquascapeTheme = options.currentTheme;
-
-  if (!seasonalEnabled && isSeasonalAquascapeTheme(aquascapeTheme)) {
-    aquascapeTheme = 'planted';
-  }
+  let aquascapeTheme = alignThemeToSeason(
+    options.currentTheme,
+    seasonalEnabled,
+    activeSeason,
+    'planted'
+  );
 
   if (options.shuffleTheme) {
     const excluded = new Set<AquascapeTheme>(options.excludedThemes ?? []);
@@ -292,10 +368,12 @@ export function generateRandomAquascapeScene(
     const combinedPool: AquascapeTheme[] = [...regularPool, ...seasonPool];
 
     if (combinedPool.length === 0) {
-      aquascapeTheme =
-        !seasonalEnabled && isSeasonalAquascapeTheme(options.currentTheme)
-          ? 'planted'
-          : options.currentTheme;
+      aquascapeTheme = alignThemeToSeason(
+        options.currentTheme,
+        seasonalEnabled,
+        activeSeason,
+        'planted'
+      );
     } else if (combinedPool.length === 1) {
       aquascapeTheme = combinedPool[0];
     } else {
@@ -317,7 +395,8 @@ export function generateRandomAquascapeScene(
   if (options.shuffleCreatures) {
     const { fishCounts, cleanerCounts } = buildRandomCountsForTheme(
       aquascapeTheme,
-      seasonalEnabled
+      seasonalEnabled,
+      activeSeason
     );
     return { aquascapeTheme, fishCounts, cleanerCounts };
   }

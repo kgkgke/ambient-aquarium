@@ -11,6 +11,7 @@ import {
   maskFishCountsForSeasonalMode,
   SEASON_EVENT_LABELS,
   SEASONAL_SPECIES_BY_SEASON,
+  SEASONAL_THEMES_BY_SEASON,
 } from '../services/seasonalSpecial';
 import type {
   AirPumpStyle,
@@ -269,20 +270,13 @@ export function SettingsPanel({
     { value: 'classic', label: '일반 어항' },
   ];
 
-  const seasonalAquascapeOptions: Array<{
+  const activeSeasonalAquascapeOptions: Array<{
     value: AquascapeTheme;
     label: string;
-    season: ResolvedSeason;
-  }> = [
-    { value: 'winterTree', label: AQUASCAPE_LABELS.winterTree, season: 'winter' },
-    { value: 'winterVillage', label: AQUASCAPE_LABELS.winterVillage, season: 'winter' },
-    { value: 'springBlossom', label: AQUASCAPE_LABELS.springBlossom, season: 'spring' },
-    { value: 'springButterfly', label: AQUASCAPE_LABELS.springButterfly, season: 'spring' },
-    { value: 'summerBeach', label: AQUASCAPE_LABELS.summerBeach, season: 'summer' },
-    { value: 'summerResort', label: AQUASCAPE_LABELS.summerResort, season: 'summer' },
-    { value: 'autumnMaple', label: AQUASCAPE_LABELS.autumnMaple, season: 'autumn' },
-    { value: 'autumnHalloween', label: AQUASCAPE_LABELS.autumnHalloween, season: 'autumn' },
-  ];
+  }> = SEASONAL_THEMES_BY_SEASON[resolvedSeason].map((theme) => ({
+    value: theme,
+    label: AQUASCAPE_LABELS[theme],
+  }));
 
   const wallpaperModeOptions: Array<{ value: WallpaperChangeMode; label: string }> = [
     { value: 'off', label: '꺼짐' },
@@ -425,11 +419,11 @@ export function SettingsPanel({
 
   const visibleThemesCount =
     aquascapeOptions.length +
-    (settings.seasonalEventEnabled ? seasonalAquascapeOptions.length : 0);
+    (settings.seasonalEventEnabled ? activeSeasonalAquascapeOptions.length : 0);
   const visibleThemeSet = new Set<AquascapeTheme>([
     ...aquascapeOptions.map((o) => o.value),
     ...(settings.seasonalEventEnabled
-      ? seasonalAquascapeOptions.map((o) => o.value)
+      ? activeSeasonalAquascapeOptions.map((o) => o.value)
       : []),
   ]);
   const visibleExcludedCount = settings.excludedRandomThemes.filter((t) =>
@@ -607,7 +601,7 @@ export function SettingsPanel({
                 </button>
               </div>
               <p className="settings-hint">
-                계절별 특별 테마 8종(봄 꽃·나비, 여름 바캉스, 가을 단풍·할로윈, 겨울 크리스마스)과 계절별 특별 생물 5종(총 20종)을 선택·랜덤 재생에 포함합니다.
+                현재 계절에 맞는 특별 테마 2종과 특별 생물 5종이 자동으로 표시되며 선택·랜덤 재생(개체수 포함)에 반영됩니다.
               </p>
             </>
           ) : (
@@ -695,9 +689,11 @@ export function SettingsPanel({
           </div>
           {settings.seasonalEventEnabled && (
             <>
-              <div className="slider-sublabel">사계절 특별 테마 (봄 · 여름 · 가을 · 겨울)</div>
+              <div className="slider-sublabel">
+                사계절 특별 테마 · {SEASON_EVENT_LABELS[resolvedSeason]}
+              </div>
               <div className="segmented-group-wrap" role="group" aria-label="사계절 특별 테마 선택">
-                {seasonalAquascapeOptions.map((opt) => {
+                {activeSeasonalAquascapeOptions.map((opt) => {
                   const isSelected = settings.aquascapeTheme === opt.value;
                   const isExcluded = settings.excludedRandomThemes.includes(opt.value);
                   return (

@@ -17,6 +17,7 @@ import {
 } from './services/fullscreen';
 import { loadSettings, saveSettings } from './services/storage';
 import {
+  alignThemeToSeason,
   buildSeasonalPresetCounts,
   isSeasonalAquascapeTheme,
   SEASONAL_THEMES_BY_SEASON,
@@ -434,21 +435,23 @@ export function App() {
         ) {
           next.seasonalEventEnabled = true;
         }
-        if (patch.seasonalEventEnabled === false && isSeasonalAquascapeTheme(next.aquascapeTheme)) {
-          next.aquascapeTheme = lastRegularThemeRef.current;
-        }
-        if (!isSeasonalAquascapeTheme(next.aquascapeTheme)) {
-          lastRegularThemeRef.current = next.aquascapeTheme;
-        }
-
-        const loop = loopRef.current;
-
         if (next.seasonalEventEnabled !== prev.seasonalEventEnabled) {
           engine.setSeasonalEventEnabled(next.seasonalEventEnabled);
         }
         if (patch.seasonMode && patch.seasonMode !== prev.seasonMode) {
           engine.setSeasonMode(patch.seasonMode);
         }
+        next.aquascapeTheme = alignThemeToSeason(
+          next.aquascapeTheme,
+          next.seasonalEventEnabled,
+          engine.ambience.resolvedSeason,
+          lastRegularThemeRef.current
+        );
+        if (!isSeasonalAquascapeTheme(next.aquascapeTheme)) {
+          lastRegularThemeRef.current = next.aquascapeTheme;
+        }
+
+        const loop = loopRef.current;
 
         if (patch.density) {
           if (!patch.fishCounts) {
@@ -818,17 +821,19 @@ export function App() {
 
         const prevArtStyle = settingsRef.current.artStyle;
         const reloaded = loadSettings();
-        const effectiveTheme =
-          !reloaded.seasonalEventEnabled && isSeasonalAquascapeTheme(reloaded.aquascapeTheme)
-            ? 'planted'
-            : reloaded.aquascapeTheme;
+        engine.setSeasonMode(reloaded.seasonMode);
+        engine.setSeasonalEventEnabled(reloaded.seasonalEventEnabled);
+        const effectiveTheme = alignThemeToSeason(
+          reloaded.aquascapeTheme,
+          reloaded.seasonalEventEnabled,
+          engine.ambience.resolvedSeason,
+          lastRegularThemeRef.current
+        );
         const effectiveReloaded =
           effectiveTheme === reloaded.aquascapeTheme
             ? reloaded
             : { ...reloaded, aquascapeTheme: effectiveTheme };
         settingsRef.current = effectiveReloaded;
-        engine.setSeasonMode(effectiveReloaded.seasonMode);
-        engine.setSeasonalEventEnabled(effectiveReloaded.seasonalEventEnabled);
         engine.setAquascapeTheme(effectiveReloaded.aquascapeTheme);
         engine.setFishCounts(effectiveReloaded.fishCounts);
         engine.setCleanerCounts(effectiveReloaded.cleanerCounts);

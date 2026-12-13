@@ -8,8 +8,9 @@ import {
   DENSITY_FISH_PRESETS,
   FISH_MAX_COUNTS,
 } from '../engine/fishSystem';
+import { resolveSeason } from '../engine/ambienceSystem';
 import { clamp } from '../engine/math';
-import { isSeasonalAquascapeTheme } from './seasonalSpecial';
+import { alignThemeToSeason } from './seasonalSpecial';
 import type {
   AquariumSettings,
   AquascapeTheme,
@@ -187,11 +188,21 @@ export function loadSettings(): AquariumSettings {
       typeof p.seasonalEventEnabled === 'boolean'
         ? p.seasonalEventEnabled
         : DEFAULT_SETTINGS.seasonalEventEnabled;
+    const seasonMode: AquariumSettings['seasonMode'] =
+      p.seasonMode === 'spring' ||
+      p.seasonMode === 'summer' ||
+      p.seasonMode === 'autumn' ||
+      p.seasonMode === 'winter'
+        ? p.seasonMode
+        : 'auto';
     const rawTheme = resolveAquascapeTheme(p.aquascapeTheme);
-    const aquascapeTheme =
-      !seasonalEventEnabled && isSeasonalAquascapeTheme(rawTheme)
-        ? 'planted'
-        : rawTheme;
+    const activeSeason = resolveSeason(seasonMode);
+    const aquascapeTheme = alignThemeToSeason(
+      rawTheme,
+      seasonalEventEnabled,
+      activeSeason,
+      'planted'
+    );
 
     return {
       artStyle: p.artStyle === 'pixel' ? 'pixel' : 'realistic',
@@ -206,13 +217,7 @@ export function loadSettings(): AquariumSettings {
         density
       ),
       airPumpStyle: p.airPumpStyle === 'house' ? 'house' : 'shell',
-      seasonMode:
-        p.seasonMode === 'spring' ||
-        p.seasonMode === 'summer' ||
-        p.seasonMode === 'autumn' ||
-        p.seasonMode === 'winter'
-          ? p.seasonMode
-          : 'auto',
+      seasonMode,
       lightingMode:
         p.lightingMode === 'morning' ||
         p.lightingMode === 'day' ||

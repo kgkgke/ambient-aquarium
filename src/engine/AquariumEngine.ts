@@ -16,7 +16,10 @@ import {
   createDecorForTheme,
   updateDecorLayout,
 } from './layoutSystem';
-import { maskFishCountsForSeasonalMode } from '../services/seasonalSpecial';
+import {
+  alignThemeToSeason,
+  maskFishCountsForSeasonalMode,
+} from '../services/seasonalSpecial';
 import { PixelShiftController } from './pixelShift';
 import { PlantSystem } from './plantSystem';
 import { WeatherSystem } from './weatherSystem';
@@ -79,14 +82,18 @@ export class AquariumEngine {
       viewportWidth,
       viewportHeight
     );
-    this.aquascapeTheme = initialSettings.aquascapeTheme ?? 'planted';
     this.nightNeonGlow = initialSettings.nightNeonGlow ?? true;
     this.seasonalEventEnabled = initialSettings.seasonalEventEnabled ?? true;
-    this.decor = createDecorForTheme(this.aquascapeTheme, this.bounds);
     this.ambience = new AmbienceSystem(
       initialSettings.seasonMode ?? 'auto',
       initialSettings.lightingMode ?? 'auto'
     );
+    this.aquascapeTheme = alignThemeToSeason(
+      initialSettings.aquascapeTheme ?? 'planted',
+      this.seasonalEventEnabled,
+      this.ambience.resolvedSeason
+    );
+    this.decor = createDecorForTheme(this.aquascapeTheme, this.bounds);
     this.weather.setMode(initialSettings.weatherMode ?? 'auto');
     this.weather.setPreviewMode(initialSettings.weatherPreview ?? 'none');
 
@@ -130,6 +137,14 @@ export class AquariumEngine {
     this.ambience.update(dt);
     if (this.ambience.resolvedSeason !== prevSeason && this.seasonalEventEnabled) {
       this.fish.applyCounts(this.getMaskedFishCounts(), this.bounds, true);
+      const alignedTheme = alignThemeToSeason(
+        this.aquascapeTheme,
+        this.seasonalEventEnabled,
+        this.ambience.resolvedSeason
+      );
+      if (alignedTheme !== this.aquascapeTheme) {
+        this.setAquascapeTheme(alignedTheme);
+      }
     }
     this.airPump.update(dt, this.fluid);
     this.fountain.update(dt, this.bounds, this.fluid);
@@ -260,6 +275,14 @@ export class AquariumEngine {
     this.ambience.setSeasonMode(mode);
     if (this.ambience.resolvedSeason !== prevSeason && this.seasonalEventEnabled) {
       this.fish.applyCounts(this.getMaskedFishCounts(), this.bounds, true);
+      const alignedTheme = alignThemeToSeason(
+        this.aquascapeTheme,
+        this.seasonalEventEnabled,
+        this.ambience.resolvedSeason
+      );
+      if (alignedTheme !== this.aquascapeTheme) {
+        this.setAquascapeTheme(alignedTheme);
+      }
     }
   }
 
