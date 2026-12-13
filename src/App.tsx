@@ -16,6 +16,11 @@ import {
   toggleFullscreen,
 } from './services/fullscreen';
 import { loadSettings, saveSettings } from './services/storage';
+import {
+  buildSeasonalPresetCounts,
+  isSeasonalAquascapeTheme,
+  SEASONAL_THEMES_BY_SEASON,
+} from './services/seasonalSpecial';
 import { WakeLockManager } from './services/wakeLock';
 import {
   resolveCanvasDeviceDpr,
@@ -35,6 +40,7 @@ import {
 } from './services/weatherService';
 import type {
   AquariumSettings,
+  AquascapeTheme,
   EngineMetrics,
   GeocodingResult,
   SavedLocation,
@@ -122,8 +128,16 @@ export function App() {
   );
 
   const settingsRef = useRef(settings);
+  const lastRegularThemeRef = useRef<AquascapeTheme>(
+    isSeasonalAquascapeTheme(settings.aquascapeTheme)
+      ? 'planted'
+      : settings.aquascapeTheme
+  );
   useEffect(() => {
     settingsRef.current = settings;
+    if (!isSeasonalAquascapeTheme(settings.aquascapeTheme)) {
+      lastRegularThemeRef.current = settings.aquascapeTheme;
+    }
     if (!isWallpaperMode) {
       saveSettings(settings);
       window.AndroidAquarium?.notifySettingsChanged?.();
@@ -413,7 +427,25 @@ export function App() {
       handleFirstOrAnyGesture();
       setSettings((prev) => {
         const next = { ...prev, ...patch };
+        if (
+          patch.aquascapeTheme &&
+          isSeasonalAquascapeTheme(patch.aquascapeTheme) &&
+          patch.seasonalEventEnabled === undefined
+        ) {
+          next.seasonalEventEnabled = true;
+        }
+        if (patch.seasonalEventEnabled === false && isSeasonalAquascapeTheme(next.aquascapeTheme)) {
+          next.aquascapeTheme = lastRegularThemeRef.current;
+        }
+        if (!isSeasonalAquascapeTheme(next.aquascapeTheme)) {
+          lastRegularThemeRef.current = next.aquascapeTheme;
+        }
+
         const loop = loopRef.current;
+
+        if (next.seasonalEventEnabled !== prev.seasonalEventEnabled) {
+          engine.setSeasonalEventEnabled(next.seasonalEventEnabled);
+        }
 
         if (patch.density) {
           if (!patch.fishCounts) {
@@ -443,8 +475,8 @@ export function App() {
             resolveMaxCacheEdge(isWallpaperMode, next.wallpaperQuality)
           );
         }
-        if (patch.aquascapeTheme && patch.aquascapeTheme !== prev.aquascapeTheme) {
-          engine.setAquascapeTheme(patch.aquascapeTheme);
+        if (next.aquascapeTheme !== prev.aquascapeTheme) {
+          engine.setAquascapeTheme(next.aquascapeTheme);
           getRendererForStyle(next.artStyle, next.wallpaperQuality).rebuildCaches(engine);
         }
         if (patch.airPumpStyle && patch.airPumpStyle !== prev.airPumpStyle) {
@@ -496,6 +528,8 @@ export function App() {
       shuffleCreatures: cur.wallpaperShuffleCreatures,
       currentFishCounts: cur.fishCounts,
       currentCleanerCounts: cur.cleanerCounts,
+      seasonalEventEnabled: cur.seasonalEventEnabled,
+      resolvedSeason: engine.ambience.resolvedSeason,
     });
     if (scene.aquascapeTheme !== cur.aquascapeTheme) {
       engine.setAquascapeTheme(scene.aquascapeTheme);
@@ -525,6 +559,8 @@ export function App() {
       shuffleCreatures: shuffleBoth || cur.wallpaperShuffleCreatures,
       currentFishCounts: cur.fishCounts,
       currentCleanerCounts: cur.cleanerCounts,
+      seasonalEventEnabled: cur.seasonalEventEnabled,
+      resolvedSeason: engine.ambience.resolvedSeason,
     });
     lastAutoChangeAtRef.current = Date.now();
     updateSettings({
@@ -532,7 +568,21 @@ export function App() {
       fishCounts: scene.fishCounts,
       cleanerCounts: scene.cleanerCounts,
     });
-  }, [updateSettings]);
+  }, [engine, updateSettings]);
+
+  const handleApplyCurrentSeasonSpecial = useCallback(() => {
+    const cur = settingsRef.current;
+    const season = engine.ambience.resolvedSeason;
+    const candidates = SEASONAL_THEMES_BY_SEASON[season];
+    const nextTheme =
+      cur.aquascapeTheme === candidates[0] ? candidates[1] : candidates[0];
+    const nextFishCounts = buildSeasonalPresetCounts(season, cur.fishCounts);
+    updateSettings({
+      seasonalEventEnabled: true,
+      aquascapeTheme: nextTheme,
+      fishCounts: nextFishCounts,
+    });
+  }, [engine, updateSettings]);
 
   const handleCanvasReady = useCallback(
     (_canvas: HTMLCanvasElement, ctx: CanvasRenderingContext2D) => {
@@ -766,16 +816,25 @@ export function App() {
 
         const prevArtStyle = settingsRef.current.artStyle;
         const reloaded = loadSettings();
-        settingsRef.current = reloaded;
-        engine.setAquascapeTheme(reloaded.aquascapeTheme);
-        engine.setFishCounts(reloaded.fishCounts);
-        engine.setCleanerCounts(reloaded.cleanerCounts);
-        engine.setCreatureScale(reloaded.creatureScale);
-        engine.setNightNeonGlow(reloaded.nightNeonGlow);
-        engine.setAirPumpStyle(reloaded.airPumpStyle);
-        engine.setSeasonMode(reloaded.seasonMode);
-        engine.setLightingMode(reloaded.lightingMode);
-        engine.setWeatherMode(reloaded.weatherMode);
+        const effectiveTheme =
+          !reloaded.seasonalEventEnabled && isSeasonalAquascapeTheme(reloaded.aquascapeTheme)
+            ? 'planted'
+            : reloaded.aquascapeTheme;
+        const effectiveReloaded =
+          effectiveTheme === reloaded.aquascapeTheme
+            ? reloaded
+            : { ...reloaded, aquascapeTheme: effectiveTheme };
+        settingsRef.current = effectiveReloaded;
+        engine.setSeasonalEventEnabled(effectiveReloaded.seasonalEventEnabled);
+        engine.setAquascapeTheme(effectiveReloaded.aquascapeTheme);
+        engine.setFishCounts(effectiveReloaded.fishCounts);
+        engine.setCleanerCounts(effectiveReloaded.cleanerCounts);
+        engine.setCreatureScale(effectiveReloaded.creatureScale);
+        engine.setNightNeonGlow(effectiveReloaded.nightNeonGlow);
+        engine.setAirPumpStyle(effectiveReloaded.airPumpStyle);
+        engine.setSeasonMode(effectiveReloaded.seasonMode);
+        engine.setLightingMode(effectiveReloaded.lightingMode);
+        engine.setWeatherMode(effectiveReloaded.weatherMode);
 
         realisticRendererRef.current?.setMaxCacheEdge(
           resolveMaxCacheEdge(isWallpaperMode, reloaded.wallpaperQuality)
@@ -797,7 +856,7 @@ export function App() {
         }
 
         lastAutoChangeAtRef.current = Date.now();
-        setSettings(reloaded);
+        setSettings(effectiveReloaded);
         void syncForecast();
         syncDomTelemetry();
       },
@@ -932,6 +991,7 @@ export function App() {
             window.AndroidAquarium?.openLiveWallpaperPicker?.();
           }}
           onPreviewRandomScene={handlePreviewRandomScene}
+          onApplyCurrentSeasonSpecial={handleApplyCurrentSeasonSpecial}
           onClose={() => setSettingsOpen(false)}
           onUpdateSettings={updateSettings}
           onToggleFullscreen={handleToggleFullscreen}

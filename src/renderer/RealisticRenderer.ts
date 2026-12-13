@@ -3,8 +3,10 @@ import { rgbString } from '../engine/ambienceSystem';
 import { isJellyfishSpecies } from '../engine/fishSystem';
 import { getAquascapeStage, getRootedPlantMaxHeight } from '../engine/layoutSystem';
 import { clamp } from '../engine/math';
+import { isSeasonalFishSpecies } from '../services/seasonalSpecial';
 import type { AquariumRenderer } from './AquariumRenderer';
 import { drawRealisticJellyfishNightGlow } from './creatureDrawAquatic';
+import { drawSeasonalCreatureNightGlow } from './creatureDrawSeasonal';
 import {
   drawRealisticCleaner,
   drawRealisticFish,
@@ -236,6 +238,10 @@ export class RealisticRenderer implements AquariumRenderer {
     for (const fish of engine.fish.fishes) {
       if (isJellyfishSpecies(fish.species)) {
         drawRealisticJellyfishNightGlow(ctx, fish, time, glowStrength);
+        continue;
+      }
+      if (isSeasonalFishSpecies(fish.species)) {
+        drawSeasonalCreatureNightGlow(ctx, fish, time, glowStrength);
         continue;
       }
       if (fish.species !== 'neonTetra' && fish.species !== 'glowTetra') {

@@ -7,6 +7,11 @@ import {
   DENSITY_FISH_PRESETS,
   FISH_MAX_COUNTS,
 } from '../engine/fishSystem';
+import {
+  maskFishCountsForSeasonalMode,
+  SEASON_EVENT_LABELS,
+  SEASONAL_SPECIES_BY_SEASON,
+} from '../services/seasonalSpecial';
 import type {
   AirPumpStyle,
   AquariumSettings,
@@ -42,6 +47,7 @@ interface SettingsPanelProps {
   canSetLiveWallpaper?: boolean;
   onOpenLiveWallpaperPicker?: () => void;
   onPreviewRandomScene: () => void;
+  onApplyCurrentSeasonSpecial: () => void;
   onClose: () => void;
   onUpdateSettings: (patch: Partial<AquariumSettings>) => void;
   onToggleFullscreen: () => void;
@@ -67,6 +73,14 @@ const AQUASCAPE_LABELS: Record<AquascapeTheme, string> = {
   iwagumi: '이와구미 잔디',
   reedStream: '물풀 계곡',
   paludarium: '열대 뿌리굴',
+  springBlossom: '🌸 벚꽃 정원',
+  springButterfly: '🦋 나비 꽃밭',
+  summerBeach: '🏖️ 트로피칼 비치',
+  summerResort: '🌴 야자수 리조트',
+  autumnMaple: '🍁 단풍 숲길',
+  autumnHalloween: '🎃 할로윈 나이트',
+  winterTree: '🎄 크리스마스 트리',
+  winterVillage: '⛄ 산타 마을',
 };
 
 const AQUASCAPE_DESCRIPTIONS: Record<AquascapeTheme, string> = {
@@ -85,6 +99,14 @@ const AQUASCAPE_DESCRIPTIONS: Record<AquascapeTheme, string> = {
   iwagumi: '검은 배경을 가르는 선명한 연두빛 잔디 언덕과 웅장한 청회색 세이류석의 정통 이와구미 수조입니다.',
   reedStream: '맑고 밝은 물빛을 따라 길게 뻗어 흐르는 물풀과 이끼 낀 검은 용암석이 어우러진 맑은 계곡 어항입니다.',
   paludarium: '에메랄드빛 열대 동굴 창을 감싸며 쏟아지는 거대한 뿌리 유목과 양치류 이끼의 팔루다리움입니다.',
+  springBlossom: '봄바람에 흩날릴 듯 화사한 벚꽃 아치와 분홍 꽃구름, 석등이 어우러진 벚꽃 정원입니다.',
+  springButterfly: '싱그러운 꽃 아치와 파스텔 초원 위를 봄 나비와 꿀벌 요정이 노니는 봄꽃 수조입니다.',
+  summerBeach: '청량한 에메랄드 바다와 줄무늬 파라솔, 서핑보드, 비치볼이 반기는 트로피칼 해변입니다.',
+  summerResort: '야자수 아래 따뜻한 등불이 켜진 수상 방갈로와 목조 부두의 남국 바캉스 리조트입니다.',
+  autumnMaple: '붉고 황금빛 단풍나무와 아치형 목조 다리, 낙엽 융단이 어우러진 고즈넉한 가을 숲길입니다.',
+  autumnHalloween: '보름달 아래 박쥐와 유령 저택, 미소 짓는 호박 랜턴, 마녀의 가마솥이 빛나는 할로윈 수조입니다.',
+  winterTree: '오로라와 눈 덮인 설산 앞, 황금 별과 선물 상자로 화려하게 꾸며진 크리스마스 트리 수조입니다.',
+  winterVillage: '눈 덮인 지붕 위로 따뜻한 불빛이 새어 나오는 아늑한 산타 마을과 가로등 광장 수조입니다.',
 };
 
 const SEASON_LABELS: Record<ResolvedSeason, string> = {
@@ -118,6 +140,7 @@ export function SettingsPanel({
   canSetLiveWallpaper = false,
   onOpenLiveWallpaperPicker,
   onPreviewRandomScene,
+  onApplyCurrentSeasonSpecial,
   onClose,
   onUpdateSettings,
   onToggleFullscreen,
@@ -246,6 +269,21 @@ export function SettingsPanel({
     { value: 'classic', label: '일반 어항' },
   ];
 
+  const seasonalAquascapeOptions: Array<{
+    value: AquascapeTheme;
+    label: string;
+    season: ResolvedSeason;
+  }> = [
+    { value: 'winterTree', label: AQUASCAPE_LABELS.winterTree, season: 'winter' },
+    { value: 'winterVillage', label: AQUASCAPE_LABELS.winterVillage, season: 'winter' },
+    { value: 'springBlossom', label: AQUASCAPE_LABELS.springBlossom, season: 'spring' },
+    { value: 'springButterfly', label: AQUASCAPE_LABELS.springButterfly, season: 'spring' },
+    { value: 'summerBeach', label: AQUASCAPE_LABELS.summerBeach, season: 'summer' },
+    { value: 'summerResort', label: AQUASCAPE_LABELS.summerResort, season: 'summer' },
+    { value: 'autumnMaple', label: AQUASCAPE_LABELS.autumnMaple, season: 'autumn' },
+    { value: 'autumnHalloween', label: AQUASCAPE_LABELS.autumnHalloween, season: 'autumn' },
+  ];
+
   const wallpaperModeOptions: Array<{ value: WallpaperChangeMode; label: string }> = [
     { value: 'off', label: '꺼짐' },
     { value: 'onWake', label: '화면 켤 때' },
@@ -350,15 +388,55 @@ export function SettingsPanel({
     { key: 'miniTurtle', label: '미니 거북이' },
   ];
 
+  const seasonalCreatureLabels: Record<string, string> = {
+    springButterfly: '봄 나비',
+    blossomSprite: '벚꽃 물고기',
+    honeyBee: '꿀벌 요정',
+    summerDuck: '튜브 오리',
+    vacationDolphin: '바캉스 돌고래',
+    tropicalRay: '만타 가오리',
+    mapleFish: '단풍잎 물고기',
+    halloweenGhost: '꼬마 유령',
+    pumpkinLantern: '호박 랜턴',
+    santaSleigh: '산타 썰매',
+    reindeer: '루돌프 순록',
+    snowmanBuddy: '눈사람 요정',
+  };
+
+  const orderedSeasons: ResolvedSeason[] = [
+    resolvedSeason,
+    ...(['winter', 'spring', 'summer', 'autumn'] as ResolvedSeason[]).filter(
+      (s) => s !== resolvedSeason
+    ),
+  ];
+
   const bottomCleanerItems: Array<{ key: CleanerKind; label: string }> = [
     { key: 'corydoras', label: '코리도라스' },
     { key: 'shrimp', label: '새우 (3색)' },
     { key: 'snail', label: '달팽이' },
   ];
 
+  const effectiveFishCounts = maskFishCountsForSeasonalMode(
+    settings.fishCounts,
+    settings.seasonalEventEnabled
+  );
+
+  const visibleThemesCount =
+    aquascapeOptions.length +
+    (settings.seasonalEventEnabled ? seasonalAquascapeOptions.length : 0);
+  const visibleThemeSet = new Set<AquascapeTheme>([
+    ...aquascapeOptions.map((o) => o.value),
+    ...(settings.seasonalEventEnabled
+      ? seasonalAquascapeOptions.map((o) => o.value)
+      : []),
+  ]);
+  const visibleExcludedCount = settings.excludedRandomThemes.filter((t) =>
+    visibleThemeSet.has(t)
+  ).length;
+
   const totalCreatures =
     (Object.keys(FISH_MAX_COUNTS) as FishSpecies[]).reduce(
-      (sum, k) => sum + settings.fishCounts[k],
+      (sum, k) => sum + effectiveFishCounts[k],
       0
     ) +
     (Object.keys(CLEANER_MAX_COUNTS) as CleanerKind[]).reduce(
@@ -491,6 +569,54 @@ export function SettingsPanel({
 
         <section className="settings-section">
           <div className="settings-section-row">
+            <span className="settings-label">사계절 특별 이벤트</span>
+            <button
+              id="seasonal-event-toggle"
+              type="button"
+              className={`toggle-pill ${settings.seasonalEventEnabled ? 'is-on' : ''}`}
+              aria-pressed={settings.seasonalEventEnabled}
+              onClick={() => {
+                resetAutoHideTimer();
+                onUpdateSettings({
+                  seasonalEventEnabled: !settings.seasonalEventEnabled,
+                });
+              }}
+            >
+              <span className="toggle-dot" aria-hidden="true" />
+              <span>{settings.seasonalEventEnabled ? '켜짐' : '꺼짐'}</span>
+            </button>
+          </div>
+          {settings.seasonalEventEnabled ? (
+            <>
+              <div className="settings-section-row">
+                <span className="settings-status-pill">
+                  {SEASON_EVENT_LABELS[resolvedSeason]}
+                </span>
+                <button
+                  id="apply-current-season-special"
+                  type="button"
+                  className="action-chip-btn"
+                  onClick={() => {
+                    resetAutoHideTimer();
+                    onApplyCurrentSeasonSpecial();
+                  }}
+                >
+                  {SEASON_LABELS[resolvedSeason]} 특별 수조 바로 적용
+                </button>
+              </div>
+              <p className="settings-hint">
+                계절별 특별 테마 8종(봄 꽃·나비, 여름 바캉스, 가을 단풍·할로윈, 겨울 크리스마스)과 특별 생물 12종을 선택·랜덤 재생에 포함합니다.
+              </p>
+            </>
+          ) : (
+            <p className="settings-hint">
+              사계절 특별 테마와 특별 생물이 숨겨지고 일반 수조 15종과 일반 어종만 표시됩니다.
+            </p>
+          )}
+        </section>
+
+        <section className="settings-section">
+          <div className="settings-section-row">
             <span className="settings-label">어항 디자인</span>
             <span className="settings-status-pill">
               적용 중: {AQUASCAPE_LABELS[settings.aquascapeTheme]}
@@ -565,16 +691,93 @@ export function SettingsPanel({
               );
             })}
           </div>
+          {settings.seasonalEventEnabled && (
+            <>
+              <div className="slider-sublabel">사계절 특별 테마 (봄 · 여름 · 가을 · 겨울)</div>
+              <div className="segmented-group-wrap" role="group" aria-label="사계절 특별 테마 선택">
+                {seasonalAquascapeOptions.map((opt) => {
+                  const isSelected = settings.aquascapeTheme === opt.value;
+                  const isExcluded = settings.excludedRandomThemes.includes(opt.value);
+                  return (
+                    <button
+                      key={opt.value}
+                      id={`aquascape-${opt.value}`}
+                      type="button"
+                      title={
+                        isExcluded
+                          ? `${opt.label} (랜덤 재생 제외됨 · 길게 눌러 다시 포함)`
+                          : `${opt.label} (길게 눌러 랜덤 재생에서 제외)`
+                      }
+                      aria-label={isExcluded ? `${opt.label} (랜덤 재생 제외됨)` : opt.label}
+                      className={`segmented-btn ${isSelected ? 'is-selected' : ''} ${
+                        isExcluded ? 'is-random-excluded' : ''
+                      }`}
+                      onPointerDown={(e) => {
+                        if (e.pointerType === 'mouse' && e.button !== 0) return;
+                        resetAutoHideTimer();
+                        clearLongPressTimer();
+                        longPressTriggeredRef.current = null;
+                        longPressStartRef.current = { x: e.clientX, y: e.clientY };
+                        longPressTimerRef.current = window.setTimeout(() => {
+                          longPressTimerRef.current = null;
+                          longPressStartRef.current = null;
+                          longPressTriggeredRef.current = opt.value;
+                          try {
+                            navigator.vibrate?.(20);
+                          } catch {
+                            // 진동 API 미지원 환경 무시
+                          }
+                          toggleRandomExcludedTheme(opt.value);
+                        }, 450);
+                      }}
+                      onPointerMove={(e) => {
+                        const start = longPressStartRef.current;
+                        if (!start) return;
+                        const dx = e.clientX - start.x;
+                        const dy = e.clientY - start.y;
+                        if (dx * dx + dy * dy > 100) {
+                          clearLongPressTimer();
+                        }
+                      }}
+                      onPointerUp={clearLongPressTimer}
+                      onPointerCancel={clearLongPressTimer}
+                      onPointerLeave={clearLongPressTimer}
+                      onContextMenu={(e) => e.preventDefault()}
+                      onClick={() => {
+                        resetAutoHideTimer();
+                        if (longPressTriggeredRef.current === opt.value) {
+                          longPressTriggeredRef.current = null;
+                          return;
+                        }
+                        longPressTriggeredRef.current = null;
+                        onUpdateSettings({
+                          seasonalEventEnabled: true,
+                          aquascapeTheme: opt.value,
+                        });
+                      }}
+                    >
+                      {opt.label}
+                      {isExcluded && (
+                        <span className="theme-excluded-icon" aria-hidden="true">
+                          ✕
+                        </span>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+            </>
+          )}
           <p className="settings-hint">{AQUASCAPE_DESCRIPTIONS[settings.aquascapeTheme]}</p>
           <div className="theme-random-summary-row">
             <p className="settings-hint">
-              {settings.excludedRandomThemes.length > 0
-                ? `랜덤 제외 ${settings.excludedRandomThemes.length}개 · 랜덤 대상 ${
-                    aquascapeOptions.length - settings.excludedRandomThemes.length
+              {visibleExcludedCount > 0
+                ? `랜덤 제외 ${visibleExcludedCount}개 · 랜덤 대상 ${
+                    visibleThemesCount - visibleExcludedCount
                   }개 (길게 눌러 토글)`
                 : '배경을 길게 누르면 랜덤 재생에서 제외하거나 다시 포함할 수 있습니다.'}
             </p>
-            {settings.excludedRandomThemes.length > 0 && (
+            {visibleExcludedCount > 0 && (
               <button
                 id="reset-excluded-themes"
                 type="button"
@@ -771,8 +974,8 @@ export function SettingsPanel({
 
           <p className="settings-hint">
             라이브 배경화면에서 화면을 껐다 켜거나 지정한 시간마다 저장 설정을 덮어쓰지 않고 테마와 생물 조합이 자동으로 바뀝니다.
-            {settings.excludedRandomThemes.length > 0
-              ? ` (현재 랜덤 테마 ${aquascapeOptions.length - settings.excludedRandomThemes.length}/${aquascapeOptions.length}종 활성)`
+            {visibleExcludedCount > 0
+              ? ` (현재 랜덤 테마 ${visibleThemesCount - visibleExcludedCount}/${visibleThemesCount}종 활성)`
               : ''}
           </p>
         </section>
@@ -935,6 +1138,51 @@ export function SettingsPanel({
                 </label>
               );
             })}
+
+            {settings.seasonalEventEnabled &&
+              orderedSeasons.map((season) => (
+                <div key={season}>
+                  <div className="slider-sublabel">
+                    사계절 특별 생물 · {SEASON_EVENT_LABELS[season]}
+                    {season === resolvedSeason ? ' (현재 계절)' : ''}
+                  </div>
+                  {SEASONAL_SPECIES_BY_SEASON[season].map((speciesKey) => {
+                    const count = settings.fishCounts[speciesKey];
+                    const label = seasonalCreatureLabels[speciesKey] ?? speciesKey;
+                    return (
+                      <label
+                        key={speciesKey}
+                        className="species-slider-row"
+                        htmlFor={`count-fish-${speciesKey}`}
+                      >
+                        <span>{label}</span>
+                        <input
+                          id={`count-fish-${speciesKey}`}
+                          type="range"
+                          min={0}
+                          max={FISH_MAX_COUNTS[speciesKey]}
+                          step={1}
+                          value={count}
+                          className="volume-slider"
+                          onChange={(e) => {
+                            resetAutoHideTimer();
+                            onUpdateSettings({
+                              seasonalEventEnabled: true,
+                              fishCounts: {
+                                ...settings.fishCounts,
+                                [speciesKey]: Number(e.target.value),
+                              },
+                            });
+                          }}
+                        />
+                        <span className="slider-value">
+                          {count === 0 ? '없음' : `${count}마리`}
+                        </span>
+                      </label>
+                    );
+                  })}
+                </div>
+              ))}
 
             <div className="slider-sublabel">바닥 · 청소 생물</div>
             {bottomCleanerItems.map((item) => {

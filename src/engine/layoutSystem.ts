@@ -336,6 +336,21 @@ export function createDecorForTheme(
       { id: 3, kind: 'stone', u: 0.14, x: 0, y: 0, width: 0, height: 0, rotation: -0.04, variant: 0, style: 'paludarium', hiddenVisual: true },
       { id: 4, kind: 'stone', u: 0.66, x: 0, y: 0, width: 0, height: 0, rotation: 0.06, variant: 2, style: 'paludarium', hiddenVisual: true },
     ];
+  } else if (
+    theme === 'springBlossom' ||
+    theme === 'springButterfly' ||
+    theme === 'summerBeach' ||
+    theme === 'summerResort' ||
+    theme === 'autumnMaple' ||
+    theme === 'autumnHalloween' ||
+    theme === 'winterTree' ||
+    theme === 'winterVillage'
+  ) {
+    pieces = [
+      { id: 1, kind: 'stone', u: 0.22, x: 0, y: 0, width: 0, height: 0, rotation: -0.05, variant: 0, style: theme, hiddenVisual: true },
+      { id: 2, kind: 'stone', u: 0.5, x: 0, y: 0, width: 0, height: 0, rotation: 0.03, variant: 2, style: theme, hiddenVisual: true },
+      { id: 3, kind: 'stone', u: 0.78, x: 0, y: 0, width: 0, height: 0, rotation: 0.06, variant: 1, style: theme, hiddenVisual: true },
+    ];
   } else {
     pieces = [
       { id: 1, kind: 'driftwood', u: 0.24, x: 0, y: 0, width: 0, height: 0, rotation: -0.14, variant: 0, style: 'classic', hiddenVisual: false },

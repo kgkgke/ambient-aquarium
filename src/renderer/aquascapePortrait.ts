@@ -1,5 +1,11 @@
 import { AQUASCAPE_REF_WIDTH } from '../engine/layoutSystem';
 import { createSeededRng } from '../engine/math';
+import { isSeasonalAquascapeTheme } from '../services/seasonalSpecial';
+import {
+  drawSeasonalPortraitBack,
+  drawSeasonalPortraitFore,
+  drawSeasonalPortraitMid,
+} from './aquascapeSeasonalPortrait';
 import type {
   AquascapeTheme,
   PortraitFrame,
@@ -764,6 +770,10 @@ export function drawPortraitScapeBack(
 ): void {
   const pf = bounds.portraitFrame;
   if (!pf) return;
+  if (isSeasonalAquascapeTheme(theme)) {
+    drawSeasonalPortraitBack(ctx, bounds, theme);
+    return;
+  }
   const botBridgeY = pf.seamY + 230;
 
   if (theme === 'coral') {
@@ -949,6 +959,10 @@ export function drawPortraitScapeMid(
 ): void {
   const pf = bounds.portraitFrame;
   if (!pf) return;
+  if (isSeasonalAquascapeTheme(theme)) {
+    drawSeasonalPortraitMid(ctx, bounds, theme);
+    return;
+  }
   const rockNeutral: CliffColors = {
     top: '#4e5854',
     mid: '#313936',
@@ -1275,6 +1289,10 @@ export function drawPortraitScapeFore(
 ): void {
   const pf = bounds.portraitFrame;
   if (!pf) return;
+  if (isSeasonalAquascapeTheme(theme)) {
+    drawSeasonalPortraitFore(ctx, bounds, theme);
+    return;
+  }
 
   if (theme === 'coral' || theme === 'neonCoral' || theme === 'deepReef') {
     const isNeon = theme === 'neonCoral';

@@ -9,6 +9,7 @@ import {
   FISH_MAX_COUNTS,
 } from '../engine/fishSystem';
 import { clamp } from '../engine/math';
+import { isSeasonalAquascapeTheme } from './seasonalSpecial';
 import type {
   AquariumSettings,
   AquascapeTheme,
@@ -40,6 +41,14 @@ const ALL_AQUASCAPE_THEMES: readonly AquascapeTheme[] = [
   'iwagumi',
   'reedStream',
   'paludarium',
+  'springBlossom',
+  'springButterfly',
+  'summerBeach',
+  'summerResort',
+  'autumnMaple',
+  'autumnHalloween',
+  'winterTree',
+  'winterVillage',
 ];
 
 function isAquascapeTheme(raw: unknown): raw is AquascapeTheme {
@@ -115,6 +124,7 @@ export const DEFAULT_SETTINGS: AquariumSettings = {
   wallpaperShuffleCreatures: true,
   excludedRandomThemes: [],
   nightNeonGlow: true,
+  seasonalEventEnabled: true,
 };
 
 function resolveFishCounts(
@@ -173,9 +183,19 @@ export function loadSettings(): AquariumSettings {
     const density: FishDensity =
       p.density === 'low' || p.density === 'high' ? p.density : 'normal';
 
+    const seasonalEventEnabled =
+      typeof p.seasonalEventEnabled === 'boolean'
+        ? p.seasonalEventEnabled
+        : DEFAULT_SETTINGS.seasonalEventEnabled;
+    const rawTheme = resolveAquascapeTheme(p.aquascapeTheme);
+    const aquascapeTheme =
+      !seasonalEventEnabled && isSeasonalAquascapeTheme(rawTheme)
+        ? 'planted'
+        : rawTheme;
+
     return {
       artStyle: p.artStyle === 'pixel' ? 'pixel' : 'realistic',
-      aquascapeTheme: resolveAquascapeTheme(p.aquascapeTheme),
+      aquascapeTheme,
       density,
       fishCounts: resolveFishCounts(
         p.fishCounts as Partial<Record<FishSpecies, unknown>> | undefined,
@@ -252,6 +272,7 @@ export function loadSettings(): AquariumSettings {
         typeof p.nightNeonGlow === 'boolean'
           ? p.nightNeonGlow
           : DEFAULT_SETTINGS.nightNeonGlow,
+      seasonalEventEnabled,
     };
   } catch {
     return {
@@ -291,6 +312,7 @@ export function saveSettings(settings: AquariumSettings): void {
       wallpaperShuffleCreatures: settings.wallpaperShuffleCreatures,
       excludedRandomThemes: settings.excludedRandomThemes,
       nightNeonGlow: settings.nightNeonGlow,
+      seasonalEventEnabled: settings.seasonalEventEnabled,
     };
     window.localStorage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify(persisted));
   } catch {

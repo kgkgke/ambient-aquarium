@@ -6,6 +6,7 @@ import {
   getSubstrateY,
 } from '../engine/layoutSystem';
 import { clamp, createSeededRng } from '../engine/math';
+import { isSeasonalFishSpecies } from '../services/seasonalSpecial';
 import {
   drawThemeBackdropAtmosphere,
   drawThemeScapeBack,
@@ -15,6 +16,7 @@ import {
   getThemeWaterColors,
 } from './aquascapeDraw';
 import { renderProjectedScapeLayer } from './aquascapeStage';
+import { drawPixelSeasonalCreature } from './creatureDrawSeasonal';
 import type { AquariumRenderer } from './AquariumRenderer';
 import type {
   AquascapeTheme,
@@ -880,6 +882,12 @@ export class PixelRenderer implements AquariumRenderer {
     const sc = clamp(creatureScale, 0.35, 3.5);
     const k = (v: number) => Math.round(v * sc);
     const sz = (v: number) => Math.max(1, Math.round(v * sc));
+
+    if (isSeasonalFishSpecies(fish.species)) {
+      drawPixelSeasonalCreature(pctx, fish, px, k, sz, dir);
+      pctx.restore();
+      return;
+    }
 
     if (fish.species === 'neonTetra') {
       // 세그먼트 따라 5칸 픽셀 네온 테트라

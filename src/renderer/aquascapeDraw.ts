@@ -1,5 +1,6 @@
 import { getSubstrateY } from '../engine/layoutSystem';
 import { clamp, createSeededRng, lerp } from '../engine/math';
+import { isSeasonalAquascapeTheme } from '../services/seasonalSpecial';
 import {
   drawExtraThemeBackdropAtmosphere,
   drawExtraThemeScapeBack,
@@ -25,6 +26,15 @@ import {
   drawPortraitScapeFore,
   drawPortraitScapeMid,
 } from './aquascapePortrait';
+import {
+  drawSeasonalThemeBackdropAtmosphere,
+  drawSeasonalThemeScapeBack,
+  drawSeasonalThemeScapeFore,
+  drawSeasonalThemeScapeMid,
+  getSeasonalPixelThemePalette,
+  getSeasonalThemeSubstrateColors,
+  getSeasonalThemeWaterColors,
+} from './aquascapeSeasonalThemes';
 import type {
   AquascapeTheme,
   SeasonPalette,
@@ -65,6 +75,9 @@ export function getThemeWaterColors(
   }
   if (isGalleryAquascapeTheme(theme)) {
     return getGalleryThemeWaterColors(theme);
+  }
+  if (isSeasonalAquascapeTheme(theme)) {
+    return getSeasonalThemeWaterColors(theme);
   }
   if (theme === 'coral') {
     return {
@@ -123,6 +136,9 @@ export function getThemeSubstrateColors(
   }
   if (isGalleryAquascapeTheme(theme)) {
     return getGalleryThemeSubstrateColors(theme);
+  }
+  if (isSeasonalAquascapeTheme(theme)) {
+    return getSeasonalThemeSubstrateColors(theme);
   }
   if (theme === 'coral') {
     return {
@@ -209,6 +225,10 @@ export function drawThemeBackdropAtmosphere(
   }
   if (isGalleryAquascapeTheme(theme)) {
     drawGalleryThemeBackdropAtmosphere(ctx, bounds, theme);
+    return;
+  }
+  if (isSeasonalAquascapeTheme(theme)) {
+    drawSeasonalThemeBackdropAtmosphere(ctx, bounds, theme);
     return;
   }
   const w = bounds.width;
@@ -746,6 +766,10 @@ export function drawThemeScapeBack(
     drawGalleryThemeScapeBack(ctx, bounds, theme, palette);
     return;
   }
+  if (isSeasonalAquascapeTheme(theme)) {
+    drawSeasonalThemeScapeBack(ctx, bounds, theme);
+    return;
+  }
   const w = bounds.width;
   const h = bounds.height;
   const surf = bounds.waterSurfaceY;
@@ -999,6 +1023,10 @@ export function drawThemeScapeMid(
   }
   if (isGalleryAquascapeTheme(theme)) {
     drawGalleryThemeScapeMid(ctx, bounds, theme, palette);
+    return;
+  }
+  if (isSeasonalAquascapeTheme(theme)) {
+    drawSeasonalThemeScapeMid(ctx, bounds, theme);
     return;
   }
   const w = bounds.width;
@@ -1426,6 +1454,10 @@ export function drawThemeScapeFore(
     drawGalleryThemeScapeFore(ctx, bounds, theme, palette);
     return;
   }
+  if (isSeasonalAquascapeTheme(theme)) {
+    drawSeasonalThemeScapeFore(ctx, bounds, theme);
+    return;
+  }
   const w = bounds.width;
   const depth = Math.max(120, bounds.substrateBaseY - bounds.waterSurfaceY);
 
@@ -1578,6 +1610,9 @@ export function getPixelThemePalette(
   }
   if (isGalleryAquascapeTheme(theme)) {
     return getGalleryPixelThemePalette(theme);
+  }
+  if (isSeasonalAquascapeTheme(theme)) {
+    return getSeasonalPixelThemePalette(theme);
   }
   if (theme === 'coral') {
     return {

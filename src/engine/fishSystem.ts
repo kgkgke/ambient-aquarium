@@ -458,6 +458,210 @@ const SPECIES_SPECS: Record<FishSpecies, SpeciesSpec> = {
     cohesionWeight: 0.35,
     separationWeight: 1.7,
   },
+  springButterfly: {
+    segmentCount: 5,
+    length: 34,
+    bodyHeight: 24,
+    baseSpeed: 32,
+    minSpeed: 14,
+    maxSpeed: 64,
+    turnSpeed: 2.3,
+    depthMin: 0.14,
+    depthMax: 0.62,
+    curiousChance: 0.72,
+    schoolRadius: 120,
+    separationRadius: 44,
+    alignWeight: 0.35,
+    cohesionWeight: 0.35,
+    separationWeight: 1.75,
+  },
+  blossomSprite: {
+    segmentCount: 6,
+    length: 38,
+    bodyHeight: 17,
+    baseSpeed: 40,
+    minSpeed: 20,
+    maxSpeed: 80,
+    turnSpeed: 2.8,
+    depthMin: 0.2,
+    depthMax: 0.7,
+    curiousChance: 0.65,
+    schoolRadius: 130,
+    separationRadius: 36,
+    alignWeight: 1.15,
+    cohesionWeight: 0.9,
+    separationWeight: 1.8,
+  },
+  honeyBee: {
+    segmentCount: 5,
+    length: 26,
+    bodyHeight: 16,
+    baseSpeed: 42,
+    minSpeed: 20,
+    maxSpeed: 82,
+    turnSpeed: 3.1,
+    depthMin: 0.14,
+    depthMax: 0.58,
+    curiousChance: 0.8,
+    schoolRadius: 115,
+    separationRadius: 36,
+    alignWeight: 0.65,
+    cohesionWeight: 0.6,
+    separationWeight: 1.8,
+  },
+  summerDuck: {
+    segmentCount: 5,
+    length: 44,
+    bodyHeight: 32,
+    baseSpeed: 22,
+    minSpeed: 10,
+    maxSpeed: 48,
+    turnSpeed: 1.8,
+    depthMin: 0.14,
+    depthMax: 0.52,
+    curiousChance: 0.78,
+    schoolRadius: 130,
+    separationRadius: 56,
+    alignWeight: 0.45,
+    cohesionWeight: 0.4,
+    separationWeight: 1.9,
+  },
+  vacationDolphin: {
+    segmentCount: 7,
+    length: 76,
+    bodyHeight: 26,
+    baseSpeed: 48,
+    minSpeed: 24,
+    maxSpeed: 96,
+    turnSpeed: 2.1,
+    depthMin: 0.18,
+    depthMax: 0.68,
+    curiousChance: 0.88,
+    schoolRadius: 165,
+    separationRadius: 72,
+    alignWeight: 0.9,
+    cohesionWeight: 0.7,
+    separationWeight: 1.95,
+  },
+  tropicalRay: {
+    segmentCount: 6,
+    length: 72,
+    bodyHeight: 34,
+    baseSpeed: 34,
+    minSpeed: 16,
+    maxSpeed: 68,
+    turnSpeed: 1.6,
+    depthMin: 0.34,
+    depthMax: 0.82,
+    curiousChance: 0.48,
+    schoolRadius: 160,
+    separationRadius: 76,
+    alignWeight: 0.5,
+    cohesionWeight: 0.35,
+    separationWeight: 2.0,
+  },
+  mapleFish: {
+    segmentCount: 6,
+    length: 42,
+    bodyHeight: 20,
+    baseSpeed: 36,
+    minSpeed: 18,
+    maxSpeed: 74,
+    turnSpeed: 2.6,
+    depthMin: 0.22,
+    depthMax: 0.74,
+    curiousChance: 0.58,
+    schoolRadius: 130,
+    separationRadius: 42,
+    alignWeight: 0.95,
+    cohesionWeight: 0.75,
+    separationWeight: 1.8,
+  },
+  halloweenGhost: {
+    segmentCount: 5,
+    length: 42,
+    bodyHeight: 32,
+    baseSpeed: 24,
+    minSpeed: 10,
+    maxSpeed: 54,
+    turnSpeed: 2.0,
+    depthMin: 0.16,
+    depthMax: 0.72,
+    curiousChance: 0.7,
+    schoolRadius: 140,
+    separationRadius: 56,
+    alignWeight: 0.4,
+    cohesionWeight: 0.45,
+    separationWeight: 1.9,
+  },
+  pumpkinLantern: {
+    segmentCount: 5,
+    length: 40,
+    bodyHeight: 34,
+    baseSpeed: 20,
+    minSpeed: 9,
+    maxSpeed: 44,
+    turnSpeed: 1.75,
+    depthMin: 0.28,
+    depthMax: 0.78,
+    curiousChance: 0.6,
+    schoolRadius: 135,
+    separationRadius: 58,
+    alignWeight: 0.3,
+    cohesionWeight: 0.3,
+    separationWeight: 1.9,
+  },
+  santaSleigh: {
+    segmentCount: 6,
+    length: 84,
+    bodyHeight: 42,
+    baseSpeed: 30,
+    minSpeed: 16,
+    maxSpeed: 62,
+    turnSpeed: 1.45,
+    depthMin: 0.14,
+    depthMax: 0.48,
+    curiousChance: 0.85,
+    schoolRadius: 180,
+    separationRadius: 96,
+    alignWeight: 0.25,
+    cohesionWeight: 0.2,
+    separationWeight: 2.1,
+  },
+  reindeer: {
+    segmentCount: 6,
+    length: 54,
+    bodyHeight: 32,
+    baseSpeed: 38,
+    minSpeed: 18,
+    maxSpeed: 76,
+    turnSpeed: 2.0,
+    depthMin: 0.16,
+    depthMax: 0.62,
+    curiousChance: 0.74,
+    schoolRadius: 145,
+    separationRadius: 62,
+    alignWeight: 1.1,
+    cohesionWeight: 0.85,
+    separationWeight: 1.95,
+  },
+  snowmanBuddy: {
+    segmentCount: 5,
+    length: 38,
+    bodyHeight: 38,
+    baseSpeed: 18,
+    minSpeed: 8,
+    maxSpeed: 40,
+    turnSpeed: 1.6,
+    depthMin: 0.42,
+    depthMax: 0.84,
+    curiousChance: 0.82,
+    schoolRadius: 130,
+    separationRadius: 56,
+    alignWeight: 0.3,
+    cohesionWeight: 0.35,
+    separationWeight: 1.95,
+  },
 };
 
 export const DEFAULT_FISH_COUNTS: FishCounts = {
@@ -485,6 +689,18 @@ export const DEFAULT_FISH_COUNTS: FishCounts = {
   jellyfishChubby: 2,
   jellyfishMoon: 2,
   seahorse: 2,
+  springButterfly: 0,
+  blossomSprite: 0,
+  honeyBee: 0,
+  summerDuck: 0,
+  vacationDolphin: 0,
+  tropicalRay: 0,
+  mapleFish: 0,
+  halloweenGhost: 0,
+  pumpkinLantern: 0,
+  santaSleigh: 0,
+  reindeer: 0,
+  snowmanBuddy: 0,
 };
 
 export const FISH_MAX_COUNTS: FishCounts = {
@@ -512,6 +728,18 @@ export const FISH_MAX_COUNTS: FishCounts = {
   jellyfishChubby: 12,
   jellyfishMoon: 12,
   seahorse: 12,
+  springButterfly: 12,
+  blossomSprite: 12,
+  honeyBee: 10,
+  summerDuck: 8,
+  vacationDolphin: 6,
+  tropicalRay: 6,
+  mapleFish: 12,
+  halloweenGhost: 8,
+  pumpkinLantern: 8,
+  santaSleigh: 4,
+  reindeer: 8,
+  snowmanBuddy: 8,
 };
 
 export const DENSITY_FISH_PRESETS: Record<FishDensity, FishCounts> = {
@@ -540,6 +768,18 @@ export const DENSITY_FISH_PRESETS: Record<FishDensity, FishCounts> = {
     jellyfishChubby: 1,
     jellyfishMoon: 1,
     seahorse: 1,
+    springButterfly: 0,
+    blossomSprite: 0,
+    honeyBee: 0,
+    summerDuck: 0,
+    vacationDolphin: 0,
+    tropicalRay: 0,
+    mapleFish: 0,
+    halloweenGhost: 0,
+    pumpkinLantern: 0,
+    santaSleigh: 0,
+    reindeer: 0,
+    snowmanBuddy: 0,
   },
   normal: { ...DEFAULT_FISH_COUNTS },
   high: {
@@ -567,6 +807,18 @@ export const DENSITY_FISH_PRESETS: Record<FishDensity, FishCounts> = {
     jellyfishChubby: 3,
     jellyfishMoon: 3,
     seahorse: 4,
+    springButterfly: 0,
+    blossomSprite: 0,
+    honeyBee: 0,
+    summerDuck: 0,
+    vacationDolphin: 0,
+    tropicalRay: 0,
+    mapleFish: 0,
+    halloweenGhost: 0,
+    pumpkinLantern: 0,
+    santaSleigh: 0,
+    reindeer: 0,
+    snowmanBuddy: 0,
   },
 };
 
@@ -654,6 +906,42 @@ const SEAHORSE_PALETTES = [
   { primary: '#efae3c', secondary: '#ffe69e', fin: '#ffd166' },
   { primary: '#ee7868', secondary: '#ffd5c9', fin: '#ffa593' },
   { primary: '#66c0b2', secondary: '#d8faf2', fin: '#9be4d7' },
+];
+
+const BUTTERFLY_SEASONAL_PALETTES = [
+  { primary: '#ff8a28', secondary: '#fff2d8', fin: '#f45e1c' },
+  { primary: '#ffe048', secondary: '#2c221c', fin: '#ffc028' },
+  { primary: '#58b8ff', secondary: '#ff8ac8', fin: '#92d8ff' },
+];
+
+const BLOSSOM_SPRITE_PALETTES = [
+  { primary: '#ffb8d2', secondary: '#fff2f7', fin: '#ff88b4' },
+  { primary: '#ffd2e4', secondary: '#ffffff', fin: '#ffa4c8' },
+];
+
+const SUMMER_DUCK_PALETTES = [
+  { primary: '#ffdc32', secondary: '#ff5e8a', fin: '#ffffff' },
+  { primary: '#fff6e4', secondary: '#28c2ea', fin: '#ffe254' },
+];
+
+const DOLPHIN_PALETTES = [
+  { primary: '#64b8ec', secondary: '#e4f4fc', fin: '#ff6e98' },
+  { primary: '#4ec6cc', secondary: '#e8fcfc', fin: '#ffd64c' },
+];
+
+const RAY_PALETTES = [
+  { primary: '#1e5078', secondary: '#d8eef8', fin: '#64e6e0' },
+  { primary: '#2d3a68', secondary: '#e4e8f8', fin: '#ffd248' },
+];
+
+const MAPLE_FISH_PALETTES = [
+  { primary: '#e24c28', secondary: '#ffc454', fin: '#ff7b28' },
+  { primary: '#cc2e24', secondary: '#f88c38', fin: '#ffb638' },
+];
+
+const GHOST_PALETTES = [
+  { primary: '#eef4ff', secondary: '#ffffff', fin: 'rgba(196, 178, 255, 0.72)' },
+  { primary: '#f4ebff', secondary: '#ffffff', fin: 'rgba(176, 224, 255, 0.72)' },
 ];
 
 const SPATIAL_CELL_SIZE = 155;
@@ -1711,6 +1999,70 @@ export class FishSystem {
       primaryColor = p.primary;
       secondaryColor = p.secondary;
       finColor = p.fin;
+    } else if (species === 'springButterfly') {
+      variant = this.variantCursor++ % BUTTERFLY_SEASONAL_PALETTES.length;
+      const p = BUTTERFLY_SEASONAL_PALETTES[variant];
+      primaryColor = p.primary;
+      secondaryColor = p.secondary;
+      finColor = p.fin;
+    } else if (species === 'blossomSprite') {
+      variant = this.variantCursor++ % BLOSSOM_SPRITE_PALETTES.length;
+      const p = BLOSSOM_SPRITE_PALETTES[variant];
+      primaryColor = p.primary;
+      secondaryColor = p.secondary;
+      finColor = p.fin;
+    } else if (species === 'honeyBee') {
+      primaryColor = '#ffd538';
+      secondaryColor = '#3c2614';
+      finColor = '#e8f8ff';
+    } else if (species === 'summerDuck') {
+      variant = this.variantCursor++ % SUMMER_DUCK_PALETTES.length;
+      const p = SUMMER_DUCK_PALETTES[variant];
+      primaryColor = p.primary;
+      secondaryColor = p.secondary;
+      finColor = p.fin;
+    } else if (species === 'vacationDolphin') {
+      variant = this.variantCursor++ % DOLPHIN_PALETTES.length;
+      const p = DOLPHIN_PALETTES[variant];
+      primaryColor = p.primary;
+      secondaryColor = p.secondary;
+      finColor = p.fin;
+    } else if (species === 'tropicalRay') {
+      variant = this.variantCursor++ % RAY_PALETTES.length;
+      const p = RAY_PALETTES[variant];
+      primaryColor = p.primary;
+      secondaryColor = p.secondary;
+      finColor = p.fin;
+    } else if (species === 'mapleFish') {
+      variant = this.variantCursor++ % MAPLE_FISH_PALETTES.length;
+      const p = MAPLE_FISH_PALETTES[variant];
+      primaryColor = p.primary;
+      secondaryColor = p.secondary;
+      finColor = p.fin;
+    } else if (species === 'halloweenGhost') {
+      variant = this.variantCursor++ % GHOST_PALETTES.length;
+      const p = GHOST_PALETTES[variant];
+      primaryColor = p.primary;
+      secondaryColor = p.secondary;
+      finColor = p.fin;
+    } else if (species === 'pumpkinLantern') {
+      primaryColor = '#f07418';
+      secondaryColor = '#fff07c';
+      finColor = '#3c7a28';
+    } else if (species === 'santaSleigh') {
+      primaryColor = '#e02838';
+      secondaryColor = '#ffd554';
+      finColor = '#ffffff';
+    } else if (species === 'reindeer') {
+      variant = this.variantCursor++;
+      primaryColor = '#9a6034';
+      secondaryColor = variant % 3 === 0 ? '#ff2a38' : '#3a2216';
+      finColor = '#ffd54f';
+    } else if (species === 'snowmanBuddy') {
+      variant = this.variantCursor++;
+      primaryColor = '#ffffff';
+      secondaryColor = variant % 2 === 0 ? '#e43244' : '#28986a';
+      finColor = '#ff7e28';
     }
 
     const personality: FishPersonality =

@@ -24,7 +24,19 @@ export type FishSpecies =
   | 'jellyfishLong'
   | 'jellyfishChubby'
   | 'jellyfishMoon'
-  | 'seahorse';
+  | 'seahorse'
+  | 'springButterfly'
+  | 'blossomSprite'
+  | 'honeyBee'
+  | 'summerDuck'
+  | 'vacationDolphin'
+  | 'tropicalRay'
+  | 'mapleFish'
+  | 'halloweenGhost'
+  | 'pumpkinLantern'
+  | 'santaSleigh'
+  | 'reindeer'
+  | 'snowmanBuddy';
 
 export type FishPersonality = 'curious' | 'shy';
 
@@ -61,7 +73,15 @@ export type AquascapeTheme =
   | 'neonRock'
   | 'iwagumi'
   | 'reedStream'
-  | 'paludarium';
+  | 'paludarium'
+  | 'springBlossom'
+  | 'springButterfly'
+  | 'summerBeach'
+  | 'summerResort'
+  | 'autumnMaple'
+  | 'autumnHalloween'
+  | 'winterTree'
+  | 'winterVillage';
 
 export type ArtStyle = 'realistic' | 'pixel';
 
@@ -484,6 +504,7 @@ export interface AquariumSettings {
   wallpaperShuffleCreatures: boolean;
   excludedRandomThemes: AquascapeTheme[];
   nightNeonGlow: boolean;
+  seasonalEventEnabled: boolean;
 }
 
 export interface EngineMetrics {

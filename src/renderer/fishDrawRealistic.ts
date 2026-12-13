@@ -1,9 +1,11 @@
 import { clamp, lerp } from '../engine/math';
 import { isJellyfishSpecies } from '../engine/fishSystem';
+import { isSeasonalFishSpecies } from '../services/seasonalSpecial';
 import {
   drawRealisticJellyfish,
   drawRealisticSeahorse,
 } from './creatureDrawAquatic';
+import { drawRealisticSeasonalCreature } from './creatureDrawSeasonal';
 import { drawExtraRealisticFish } from './fishDrawExtra';
 import type { CleanerEntity, FishEntity, SpineSegment } from '../types/aquarium';
 
@@ -145,6 +147,8 @@ export function drawRealisticFish(
     drawRealisticJellyfish(ctx, fish, frames, time);
   } else if (fish.species === 'seahorse') {
     drawRealisticSeahorse(ctx, fish, time);
+  } else if (isSeasonalFishSpecies(fish.species)) {
+    drawRealisticSeasonalCreature(ctx, fish, frames, dorsalSign, time);
   } else {
     drawExtraRealisticFish(ctx, fish, frames);
   }

@@ -16,6 +16,7 @@ import {
   createDecorForTheme,
   updateDecorLayout,
 } from './layoutSystem';
+import { maskFishCountsForSeasonalMode } from '../services/seasonalSpecial';
 import { PixelShiftController } from './pixelShift';
 import { PlantSystem } from './plantSystem';
 import { WeatherSystem } from './weatherSystem';
@@ -59,6 +60,8 @@ export class AquariumEngine {
   public simTime = 0;
   public lastClampedDt = 0;
   public nightNeonGlow: boolean;
+  public seasonalEventEnabled: boolean;
+  private requestedFishCounts: FishCounts;
 
   constructor(
     width: number,
@@ -78,6 +81,7 @@ export class AquariumEngine {
     );
     this.aquascapeTheme = initialSettings.aquascapeTheme ?? 'planted';
     this.nightNeonGlow = initialSettings.nightNeonGlow ?? true;
+    this.seasonalEventEnabled = initialSettings.seasonalEventEnabled ?? true;
     this.decor = createDecorForTheme(this.aquascapeTheme, this.bounds);
     this.ambience = new AmbienceSystem(
       initialSettings.seasonMode ?? 'auto',
@@ -91,9 +95,15 @@ export class AquariumEngine {
     this.fish.creatureScale = creatureScale;
     this.cleaners.creatureScale = creatureScale;
     this.plants.init(this.bounds, this.aquascapeTheme);
+    this.requestedFishCounts = {
+      ...(initialSettings.fishCounts ?? DENSITY_FISH_PRESETS[density]),
+    };
     this.fish.init(
       this.bounds,
-      initialSettings.fishCounts ?? DENSITY_FISH_PRESETS[density]
+      maskFishCountsForSeasonalMode(
+        this.requestedFishCounts,
+        this.seasonalEventEnabled
+      )
     );
     this.cleaners.init(
       this.bounds,
@@ -191,7 +201,14 @@ export class AquariumEngine {
   }
 
   public setDensity(density: FishDensity): void {
-    this.fish.applyDensity(density, this.bounds);
+    this.requestedFishCounts = { ...DENSITY_FISH_PRESETS[density] };
+    this.fish.applyCounts(
+      maskFishCountsForSeasonalMode(
+        this.requestedFishCounts,
+        this.seasonalEventEnabled
+      ),
+      this.bounds
+    );
     this.cleaners.applyCounts(
       DENSITY_CLEANER_PRESETS[density],
       this.bounds,
@@ -201,7 +218,27 @@ export class AquariumEngine {
   }
 
   public setFishCounts(counts: FishCounts): void {
-    this.fish.applyCounts(counts, this.bounds);
+    this.requestedFishCounts = { ...counts };
+    this.fish.applyCounts(
+      maskFishCountsForSeasonalMode(
+        this.requestedFishCounts,
+        this.seasonalEventEnabled
+      ),
+      this.bounds
+    );
+  }
+
+  public setSeasonalEventEnabled(enabled: boolean): void {
+    if (this.seasonalEventEnabled === enabled) return;
+    this.seasonalEventEnabled = enabled;
+    this.fish.applyCounts(
+      maskFishCountsForSeasonalMode(
+        this.requestedFishCounts,
+        this.seasonalEventEnabled
+      ),
+      this.bounds,
+      true
+    );
   }
 
   public setCleanerCounts(counts: CleanerCounts): void {
