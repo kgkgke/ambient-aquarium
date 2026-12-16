@@ -27,6 +27,11 @@ import {
   drawPortraitScapeMid,
 } from './aquascapePortrait';
 import {
+  drawPanoramaScapeBack,
+  drawPanoramaScapeFore,
+  drawPanoramaScapeMid,
+} from './aquascapePanorama';
+import {
   drawSeasonalThemeBackdropAtmosphere,
   drawSeasonalThemeScapeBack,
   drawSeasonalThemeScapeFore,
@@ -760,16 +765,11 @@ export function drawThemeScapeBack(
   if (theme === 'classic') return;
   if (isExtraAquascapeTheme(theme)) {
     drawExtraThemeScapeBack(ctx, bounds, theme, palette);
-    return;
-  }
-  if (isGalleryAquascapeTheme(theme)) {
+  } else if (isGalleryAquascapeTheme(theme)) {
     drawGalleryThemeScapeBack(ctx, bounds, theme, palette);
-    return;
-  }
-  if (isSeasonalAquascapeTheme(theme)) {
+  } else if (isSeasonalAquascapeTheme(theme)) {
     drawSeasonalThemeScapeBack(ctx, bounds, theme);
-    return;
-  }
+  } else {
   const w = bounds.width;
   const h = bounds.height;
   const surf = bounds.waterSurfaceY;
@@ -1005,6 +1005,13 @@ export function drawThemeScapeBack(
     );
   }
   void h;
+  }
+  if (
+    (bounds.canonicalMinX ?? 0) < -12 ||
+    (bounds.canonicalMaxX ?? bounds.width) > bounds.width + 12
+  ) {
+    drawPanoramaScapeBack(ctx, bounds, theme, palette);
+  }
 }
 
 export function drawThemeScapeMid(
@@ -1019,16 +1026,11 @@ export function drawThemeScapeMid(
   if (theme === 'classic') return;
   if (isExtraAquascapeTheme(theme)) {
     drawExtraThemeScapeMid(ctx, bounds, theme, palette);
-    return;
-  }
-  if (isGalleryAquascapeTheme(theme)) {
+  } else if (isGalleryAquascapeTheme(theme)) {
     drawGalleryThemeScapeMid(ctx, bounds, theme, palette);
-    return;
-  }
-  if (isSeasonalAquascapeTheme(theme)) {
+  } else if (isSeasonalAquascapeTheme(theme)) {
     drawSeasonalThemeScapeMid(ctx, bounds, theme);
-    return;
-  }
+  } else {
   const w = bounds.width;
   const sub = bounds.substrateBaseY;
   const depth = Math.max(120, sub - bounds.waterSurfaceY);
@@ -1434,6 +1436,13 @@ export function drawThemeScapeMid(
     drawLeafRosette(ctx, w * 0.36, sub - depth * 0.06, 15, 7, 4220, '#3a5628', palette.fernLight);
     drawLeafRosette(ctx, w * 0.70, sub - depth * 0.06, 16, 7, 4221, '#68382c', '#b46e54');
   }
+  }
+  if (
+    (bounds.canonicalMinX ?? 0) < -12 ||
+    (bounds.canonicalMaxX ?? bounds.width) > bounds.width + 12
+  ) {
+    drawPanoramaScapeMid(ctx, bounds, theme, palette);
+  }
 }
 
 export function drawThemeScapeFore(
@@ -1448,16 +1457,11 @@ export function drawThemeScapeFore(
   if (theme === 'classic') return;
   if (isExtraAquascapeTheme(theme)) {
     drawExtraThemeScapeFore(ctx, bounds, theme, palette);
-    return;
-  }
-  if (isGalleryAquascapeTheme(theme)) {
+  } else if (isGalleryAquascapeTheme(theme)) {
     drawGalleryThemeScapeFore(ctx, bounds, theme, palette);
-    return;
-  }
-  if (isSeasonalAquascapeTheme(theme)) {
+  } else if (isSeasonalAquascapeTheme(theme)) {
     drawSeasonalThemeScapeFore(ctx, bounds, theme);
-    return;
-  }
+  } else {
   const w = bounds.width;
   const depth = Math.max(120, bounds.substrateBaseY - bounds.waterSurfaceY);
 
@@ -1591,6 +1595,13 @@ export function drawThemeScapeFore(
     // 좌우 끝 붉은 블릭사·로제트 포인트
     drawLeafRosette(ctx, w * 0.05, getSubstrateY(w * 0.05, bounds) + 2, 16, 7, 4310, '#6c3428', '#b9644b');
     drawLeafRosette(ctx, w * 0.94, getSubstrateY(w * 0.94, bounds) + 2, 16, 7, 4311, '#68382c', palette.rotalaLeaf);
+  }
+  }
+  if (
+    (bounds.canonicalMinX ?? 0) < -12 ||
+    (bounds.canonicalMaxX ?? bounds.width) > bounds.width + 12
+  ) {
+    drawPanoramaScapeFore(ctx, bounds, theme, palette);
   }
 }
 

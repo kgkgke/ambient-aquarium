@@ -355,7 +355,6 @@ export function SettingsPanel({
     { key: 'angelfish', label: '엔젤피시' },
     { key: 'betta', label: '베타' },
     { key: 'hastatus', label: '하스타투스' },
-    { key: 'glowTetra', label: '형광테트라' },
     { key: 'discus', label: '디스커스' },
     { key: 'rasbora', label: '하레퀸 라스보라' },
     { key: 'rummyNose', label: '러미노즈 테트라' },
@@ -1301,7 +1300,7 @@ export function SettingsPanel({
             </button>
           </div>
           <p className="settings-hint">
-            저녁에는 살짝, 밤(무드등)에는 더 선명하게 형광테트라, 네온테트라와 해파리가 은은하게 빛납니다.
+            저녁에는 살짝, 밤(무드등)에는 더 선명하게 네온테트라와 해파리가 은은하게 빛납니다.
           </p>
         </section>
 

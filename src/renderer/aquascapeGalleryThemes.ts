@@ -774,7 +774,9 @@ export function drawGalleryThemeScapeBack(
       }
     }
   } else if (theme === 'iwagumi') {
-    // 짙은 검은 수조 배경 아래 V자 골짜기를 이루는 찬란한 에메랄드 잔디 언덕
+    // 짙은 검은 수조 배경 아래 V자 골짜기를 이루는 찬란한 에메랄드 잔디 언덕 (좌우 파노라마 연장)
+    const minX = Math.min(-4, bounds.canonicalMinX ?? -4);
+    const maxX = Math.max(w + 4, bounds.canonicalMaxX ?? w + 4);
     const hillGrad = ctx.createLinearGradient(0, sub - depth * 0.5, 0, sub + 16);
     hillGrad.addColorStop(0, '#88ea34');
     hillGrad.addColorStop(0.45, '#4cc21e');
@@ -782,12 +784,27 @@ export function drawGalleryThemeScapeBack(
 
     ctx.fillStyle = hillGrad;
     ctx.beginPath();
-    ctx.moveTo(-4, sub + 20);
-    ctx.lineTo(-4, sub - depth * 0.36);
+    if (minX < -4) {
+      const leftEdge = Math.min(-1640, minX);
+      ctx.moveTo(leftEdge, sub + 20);
+      ctx.lineTo(leftEdge, sub - depth * 0.24);
+      ctx.quadraticCurveTo(-1180, sub - depth * 0.32, -680, sub - depth * 0.2);
+      ctx.quadraticCurveTo(-260, sub - depth * 0.28, -4, sub - depth * 0.36);
+    } else {
+      ctx.moveTo(-4, sub + 20);
+      ctx.lineTo(-4, sub - depth * 0.36);
+    }
     ctx.quadraticCurveTo(w * 0.16, sub - depth * 0.44, w * 0.32, sub - depth * 0.28);
     ctx.quadraticCurveTo(w * 0.47, sub - depth * 0.15, w * 0.62, sub - depth * 0.28);
     ctx.quadraticCurveTo(w * 0.82, sub - depth * 0.48, w + 4, sub - depth * 0.42);
-    ctx.lineTo(w + 4, sub + 20);
+    if (maxX > w + 4) {
+      const rightEdge = Math.max(w + 1640, maxX);
+      ctx.quadraticCurveTo(w + 360, sub - depth * 0.24, w + 820, sub - depth * 0.36);
+      ctx.quadraticCurveTo(w + 1240, sub - depth * 0.26, rightEdge, sub - depth * 0.34);
+      ctx.lineTo(rightEdge, sub + 20);
+    } else {
+      ctx.lineTo(w + 4, sub + 20);
+    }
     ctx.closePath();
     ctx.fill();
   } else if (theme === 'reedStream') {

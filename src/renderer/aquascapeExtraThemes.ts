@@ -776,14 +776,31 @@ export function drawExtraThemeScapeBack(
       clamp(depth * 0.13, 32, 68)
     );
 
-    // 2. 원경 부드러운 초록 초원 능선 실루엣
+    // 2. 원경 부드러운 초록 초원 능선 실루엣 (고정 월드 좌표 기반 좌우 파노라마 연장)
+    const minX = Math.min(0, bounds.canonicalMinX ?? 0);
+    const maxX = Math.max(w, bounds.canonicalMaxX ?? w);
+    const leftEdge = Math.min(-1640, minX);
+    const rightEdge = Math.max(w + 1640, maxX);
     ctx.fillStyle = '#407428';
     ctx.beginPath();
-    ctx.moveTo(0, sub);
+    if (minX < 0) {
+      ctx.moveTo(leftEdge, sub + 20);
+      ctx.lineTo(leftEdge, sub - depth * 0.16);
+      ctx.quadraticCurveTo(-1160, sub - depth * 0.24, -680, sub - depth * 0.14);
+      ctx.quadraticCurveTo(-260, sub - depth * 0.22, 0, sub);
+    } else {
+      ctx.moveTo(0, sub + 20);
+      ctx.lineTo(0, sub);
+    }
     ctx.quadraticCurveTo(w * 0.28, sub - depth * 0.16, w * 0.6, sub - depth * 0.24);
     ctx.quadraticCurveTo(w * 0.84, sub - depth * 0.22, w, sub - depth * 0.15);
-    ctx.lineTo(w, sub + 20);
-    ctx.lineTo(0, sub + 20);
+    if (maxX > w) {
+      ctx.quadraticCurveTo(w + 340, sub - depth * 0.08, w + 780, sub - depth * 0.22);
+      ctx.quadraticCurveTo(w + 1220, sub - depth * 0.1, rightEdge, sub - depth * 0.18);
+      ctx.lineTo(rightEdge, sub + 20);
+    } else {
+      ctx.lineTo(w, sub + 20);
+    }
     ctx.closePath();
     ctx.fill();
   }
@@ -1027,14 +1044,25 @@ export function drawExtraThemeScapeMid(
     drawAnubiasTuft(ctx, w * 0.66, getSubstrateY(w * 0.66, bounds) - depth * 0.04, clamp(w * 0.04, 18, 38), 5352, '#22621c', '#5cb234');
     drawAnubiasTuft(ctx, w * 0.84, getSubstrateY(w * 0.84, bounds) - depth * 0.06, clamp(w * 0.044, 19, 42), 5353, '#1e581a', '#4ea42c');
   } else if (theme === 'meadow') {
-    // 1. 넓고 싱그러운 구릉형 잔디 언덕 (사진 4 시그니처)
+    // 1. 넓고 싱그러운 구릉형 잔디 언덕 (고정 월드 좌표 기반 좌우 파노라마 연장)
     const hillPeakX = w * 0.61;
     const hillPeakY = sub - depth * 0.25;
+    const minX = Math.min(-4, bounds.canonicalMinX ?? -4);
+    const maxX = Math.max(w + 4, bounds.canonicalMaxX ?? w + 4);
+    const leftEdge = Math.min(-1640, minX);
+    const rightEdge = Math.max(w + 1640, maxX);
 
     ctx.save();
     ctx.beginPath();
-    ctx.moveTo(-4, sub + 24);
-    ctx.lineTo(-4, sub - depth * 0.13);
+    if (minX < -4) {
+      ctx.moveTo(leftEdge, sub + 24);
+      ctx.lineTo(leftEdge, sub - depth * 0.15);
+      ctx.quadraticCurveTo(-1140, sub - depth * 0.21, -640, sub - depth * 0.14);
+      ctx.quadraticCurveTo(-240, sub - depth * 0.2, -4, sub - depth * 0.13);
+    } else {
+      ctx.moveTo(-4, sub + 24);
+      ctx.lineTo(-4, sub - depth * 0.13);
+    }
     ctx.bezierCurveTo(
       w * 0.24,
       sub - depth * 0.16,
@@ -1051,7 +1079,13 @@ export function drawExtraThemeScapeMid(
       w + 4,
       sub - depth * 0.14
     );
-    ctx.lineTo(w + 4, sub + 24);
+    if (maxX > w + 4) {
+      ctx.quadraticCurveTo(w + 360, sub - depth * 0.2, w + 820, sub - depth * 0.13);
+      ctx.quadraticCurveTo(w + 1240, sub - depth * 0.21, rightEdge, sub - depth * 0.14);
+      ctx.lineTo(rightEdge, sub + 24);
+    } else {
+      ctx.lineTo(w + 4, sub + 24);
+    }
     ctx.closePath();
 
     const meadowGrad = ctx.createLinearGradient(0, hillPeakY, 0, sub + 16);
@@ -1063,7 +1097,7 @@ export function drawExtraThemeScapeMid(
 
     ctx.clip();
 
-    // 언덕 표면 잔디 결
+    // 언덕 표면 잔디 결: 중앙 100% 기준 영역은 항상 동일하게 유지
     const gRng = createSeededRng(5420);
     const bladeCount = Math.min(720, Math.round(w * 0.85));
     for (let i = 0; i < bladeCount; i++) {
@@ -1086,6 +1120,46 @@ export function drawExtraThemeScapeMid(
       ctx.moveTo(gx, gy);
       ctx.lineTo(gx + (gRng() - 0.5) * 4, gy - gh);
       ctx.stroke();
+    }
+
+    if (minX < -4) {
+      const leftRng = createSeededRng(5421);
+      for (let i = 0; i < 900; i++) {
+        const gx = -1600 + leftRng() * 1600;
+        const ridgeY = sub - depth * (0.13 + 0.07 * Math.abs(Math.sin(gx * 0.0032)));
+        const gy = ridgeY + leftRng() * (sub - ridgeY + 14);
+        const gh = 4 + leftRng() * 7;
+        const isBright = leftRng() < 0.55;
+        const tipShift = (leftRng() - 0.5) * 4;
+        if (gx < minX - 8) continue;
+        ctx.strokeStyle =
+          gy < ridgeY + 14 ? '#a2f24a' : isBright ? '#64c626' : '#2c7216';
+        ctx.lineWidth = 1.1;
+        ctx.beginPath();
+        ctx.moveTo(gx, gy);
+        ctx.lineTo(gx + tipShift, gy - gh);
+        ctx.stroke();
+      }
+    }
+
+    if (maxX > w + 4) {
+      const rightRng = createSeededRng(5422);
+      for (let i = 0; i < 900; i++) {
+        const gx = w + rightRng() * 1600;
+        const ridgeY = sub - depth * (0.13 + 0.07 * Math.abs(Math.sin((gx - w) * 0.0034)));
+        const gy = ridgeY + rightRng() * (sub - ridgeY + 14);
+        const gh = 4 + rightRng() * 7;
+        const isBright = rightRng() < 0.55;
+        const tipShift = (rightRng() - 0.5) * 4;
+        if (gx > maxX + 8) continue;
+        ctx.strokeStyle =
+          gy < ridgeY + 14 ? '#a2f24a' : isBright ? '#64c626' : '#2c7216';
+        ctx.lineWidth = 1.1;
+        ctx.beginPath();
+        ctx.moveTo(gx, gy);
+        ctx.lineTo(gx + tipShift, gy - gh);
+        ctx.stroke();
+      }
     }
     ctx.restore();
 

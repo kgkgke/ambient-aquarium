@@ -50,7 +50,10 @@ function drawPortraitCliffWall(
 ): void {
   const rng = createSeededRng(seed);
   const topY = Math.min(pf.ceilingY - 10, interpY(pf, topRatio));
-  const outerX = side === 'left' ? -14 : AQUASCAPE_REF_WIDTH + 14;
+  const outerX =
+    side === 'left'
+      ? Math.min(-14, pf.leftX - 24)
+      : Math.max(AQUASCAPE_REF_WIDTH + 14, pf.rightX + 24);
   const edgeX = side === 'left' ? pf.leftX : pf.rightX;
   const dir = side === 'left' ? 1 : -1;
 
@@ -391,7 +394,10 @@ function drawPortraitCoralShelf(
   glowMode = false
 ): void {
   const rng = createSeededRng(seed);
-  const outerX = side === 'left' ? -14 : AQUASCAPE_REF_WIDTH + 14;
+  const outerX =
+    side === 'left'
+      ? Math.min(-14, pf.leftX - 24)
+      : Math.max(AQUASCAPE_REF_WIDTH + 14, pf.rightX + 24);
   const edgeX = side === 'left' ? pf.leftX : pf.rightX;
   const dir = side === 'left' ? 1 : -1;
   const shelfY = interpY(pf, anchorT);
@@ -706,10 +712,11 @@ function drawPortraitWeepingTree(
 ): void {
   const rng = createSeededRng(seed);
   const safeR = Math.max(36, canopyRadius);
+  const outerRight = Math.max(AQUASCAPE_REF_WIDTH + 12, pf.rightX + 24);
   // 오른쪽 절벽에서 우아하게 아치를 그리는 분재 가지
   drawPortraitOverhangBranch(
     ctx,
-    AQUASCAPE_REF_WIDTH + 12,
+    outerRight,
     trunkY - pf.extraHeight * 0.1,
     pf.rightX - pf.width * 0.04,
     trunkY - pf.extraHeight * 0.06,
@@ -996,11 +1003,13 @@ export function drawPortraitScapeMid(
   } else if (theme === 'wood') {
     const bark: BranchColors = { dark: '#2e1d12', mid: '#4b3322', light: '#6a4b33' };
     const moss = { dark: '#1a4c1a', mid: '#3a862c', light: '#74c848' };
+    const outerLeft = Math.min(-14, pf.leftX - 24);
+    const outerRight = Math.max(AQUASCAPE_REF_WIDTH + 14, pf.rightX + 24);
     drawPortraitOverhangBranch(
       ctx,
-      -14,
+      outerLeft,
       Math.min(pf.ceilingY, interpY(pf, 0.08)),
-      pf.leftX * 0.68,
+      (outerLeft + pf.leftX) * 0.5,
       interpY(pf, 0.2),
       pf.leftX + pf.width * 0.24,
       interpY(pf, 0.4),
@@ -1014,9 +1023,9 @@ export function drawPortraitScapeMid(
     );
     drawPortraitOverhangBranch(
       ctx,
-      AQUASCAPE_REF_WIDTH + 14,
+      outerRight,
       Math.min(pf.ceilingY, interpY(pf, 0.14)),
-      AQUASCAPE_REF_WIDTH - pf.leftX * 0.68,
+      (outerRight + pf.rightX) * 0.5,
       interpY(pf, 0.28),
       pf.rightX - pf.width * 0.24,
       interpY(pf, 0.52),
@@ -1038,11 +1047,13 @@ export function drawPortraitScapeMid(
   } else if (theme === 'planted') {
     const bark: BranchColors = { dark: '#302014', mid: '#4e3522', light: '#6e4c34' };
     const moss = { dark: '#1f5a18', mid: '#48a42e', light: '#8ae24c' };
+    const outerLeft = Math.min(-14, pf.leftX - 24);
+    const outerRight = Math.max(AQUASCAPE_REF_WIDTH + 14, pf.rightX + 24);
     drawPortraitOverhangBranch(
       ctx,
-      -14,
+      outerLeft,
       interpY(pf, 0.24),
-      pf.leftX * 0.72,
+      (outerLeft + pf.leftX) * 0.5,
       interpY(pf, 0.32),
       pf.leftX + pf.width * 0.24,
       interpY(pf, 0.46),
@@ -1056,9 +1067,9 @@ export function drawPortraitScapeMid(
     );
     drawPortraitOverhangBranch(
       ctx,
-      AQUASCAPE_REF_WIDTH + 14,
+      outerRight,
       interpY(pf, 0.4),
-      AQUASCAPE_REF_WIDTH - pf.leftX * 0.72,
+      (outerRight + pf.rightX) * 0.5,
       interpY(pf, 0.48),
       pf.rightX - pf.width * 0.24,
       interpY(pf, 0.6),
@@ -1073,11 +1084,12 @@ export function drawPortraitScapeMid(
     drawPortraitBroadleafBush(ctx, pf.leftX + pf.width * 0.2, interpY(pf, 0.38), pf.width * 0.12, pf.extraHeight * 0.08, 8415, '#541a28', '#982e46', '#dd5672');
     drawPortraitBroadleafBush(ctx, pf.rightX - pf.width * 0.2, interpY(pf, 0.56), pf.width * 0.12, pf.extraHeight * 0.08, 8416, '#1c5418', '#429a2e', '#84da48');
   } else if (theme === 'classic') {
+    const outerLeft = Math.min(-14, pf.leftX - 24);
     drawPortraitOverhangBranch(
       ctx,
-      -14,
+      outerLeft,
       interpY(pf, 0.14),
-      pf.leftX * 0.72,
+      (outerLeft + pf.leftX) * 0.5,
       interpY(pf, 0.22),
       pf.leftX + pf.width * 0.16,
       interpY(pf, 0.32),
@@ -1103,11 +1115,13 @@ export function drawPortraitScapeMid(
   } else if (theme === 'forest') {
     const bark: BranchColors = { dark: '#221b14', mid: '#42382b', light: '#685b48' };
     const moss = { dark: '#1e4d18', mid: '#3c8824', light: '#72c83a' };
+    const outerLeft = Math.min(-14, pf.leftX - 24);
+    const outerRight = Math.max(AQUASCAPE_REF_WIDTH + 14, pf.rightX + 24);
     drawPortraitOverhangBranch(
       ctx,
-      -14,
+      outerLeft,
       Math.min(pf.ceilingY, interpY(pf, 0.04)),
-      pf.leftX * 0.72,
+      (outerLeft + pf.leftX) * 0.5,
       interpY(pf, 0.18),
       pf.leftX + pf.width * 0.26,
       interpY(pf, 0.36),
@@ -1121,9 +1135,9 @@ export function drawPortraitScapeMid(
     );
     drawPortraitOverhangBranch(
       ctx,
-      AQUASCAPE_REF_WIDTH + 14,
+      outerRight,
       Math.min(pf.ceilingY, interpY(pf, 0.1)),
-      AQUASCAPE_REF_WIDTH - pf.leftX * 0.72,
+      (outerRight + pf.rightX) * 0.5,
       interpY(pf, 0.26),
       pf.rightX - pf.width * 0.26,
       interpY(pf, 0.46),

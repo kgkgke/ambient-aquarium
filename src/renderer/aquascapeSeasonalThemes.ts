@@ -384,14 +384,33 @@ export function drawSeasonalThemeScapeBack(
   const sub = bounds.substrateBaseY;
   const depth = Math.max(120, sub - bounds.waterSurfaceY);
 
+  const minX = Math.min(0, bounds.canonicalMinX ?? 0);
+  const maxX = Math.max(w, bounds.canonicalMaxX ?? w);
+  const leftEdge = Math.min(-1640, minX);
+  const rightEdge = Math.max(w + 1640, maxX);
+
   if (theme === 'springBlossom' || theme === 'springButterfly') {
-    // 파스텔 초록 언덕과 원경 꽃구름
+    // 파스텔 초록 언덕과 원경 꽃구름 (고정 월드 좌표 기반 좌우 파노라마 연장)
     ctx.fillStyle = theme === 'springBlossom' ? '#2c5446' : '#265c42';
     ctx.beginPath();
-    ctx.moveTo(0, sub + 8);
+    if (minX < 0) {
+      ctx.moveTo(leftEdge, sub + 8);
+      ctx.lineTo(leftEdge, sub - depth * 0.2);
+      ctx.quadraticCurveTo(-1180, sub - depth * 0.3, -680, sub - depth * 0.18);
+      ctx.quadraticCurveTo(-260, sub - depth * 0.28, 0, sub - depth * 0.12);
+    } else {
+      ctx.moveTo(0, sub + 8);
+      ctx.lineTo(0, sub - depth * 0.12);
+    }
     ctx.quadraticCurveTo(w * 0.26, sub - depth * 0.34, w * 0.56, sub - depth * 0.2);
     ctx.quadraticCurveTo(w * 0.84, sub - depth * 0.38, w, sub - depth * 0.16);
-    ctx.lineTo(w, sub + 8);
+    if (maxX > w) {
+      ctx.quadraticCurveTo(w + 340, sub - depth * 0.08, w + 780, sub - depth * 0.28);
+      ctx.quadraticCurveTo(w + 1220, sub - depth * 0.14, rightEdge, sub - depth * 0.24);
+      ctx.lineTo(rightEdge, sub + 8);
+    } else {
+      ctx.lineTo(w, sub + 8);
+    }
     ctx.closePath();
     ctx.fill();
 
@@ -406,13 +425,27 @@ export function drawSeasonalThemeScapeBack(
       ]);
     }
   } else {
-    // summerBeach / summerResort: 멀리 보이는 열대 섬 능선과 하얀 뭉게구름
+    // summerBeach / summerResort: 멀리 보이는 열대 섬 능선과 하얀 뭉게구름 (고정 월드 좌표 기반 좌우 파노라마 연장)
     ctx.fillStyle = '#0d4e58';
     ctx.beginPath();
-    ctx.moveTo(0, sub + 8);
+    if (minX < 0) {
+      ctx.moveTo(leftEdge, sub + 8);
+      ctx.lineTo(leftEdge, sub - depth * 0.16);
+      ctx.quadraticCurveTo(-1160, sub - depth * 0.22, -680, sub - depth * 0.12);
+      ctx.quadraticCurveTo(-280, sub - depth * 0.22, 0, sub - depth * 0.08);
+    } else {
+      ctx.moveTo(0, sub + 8);
+      ctx.lineTo(0, sub - depth * 0.08);
+    }
     ctx.quadraticCurveTo(w * 0.2, sub - depth * 0.26, w * 0.44, sub - depth * 0.12);
     ctx.quadraticCurveTo(w * 0.72, sub - depth * 0.28, w, sub - depth * 0.14);
-    ctx.lineTo(w, sub + 8);
+    if (maxX > w) {
+      ctx.quadraticCurveTo(w + 360, sub - depth * 0.08, w + 820, sub - depth * 0.24);
+      ctx.quadraticCurveTo(w + 1240, sub - depth * 0.1, rightEdge, sub - depth * 0.2);
+      ctx.lineTo(rightEdge, sub + 8);
+    } else {
+      ctx.lineTo(w, sub + 8);
+    }
     ctx.closePath();
     ctx.fill();
 

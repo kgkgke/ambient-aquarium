@@ -461,14 +461,33 @@ export function drawAutumnWinterScapeBack(
   const sub = bounds.substrateBaseY;
   const depth = Math.max(120, sub - bounds.waterSurfaceY);
 
+  const minX = Math.min(0, bounds.canonicalMinX ?? 0);
+  const maxX = Math.max(w, bounds.canonicalMaxX ?? w);
+  const leftEdge = Math.min(-1640, minX);
+  const rightEdge = Math.max(w + 1640, maxX);
+
   if (theme === 'autumnMaple') {
-    // 원경 황금빛 가을 언덕과 원거리 단풍나무 실루엣
+    // 원경 황금빛 가을 언덕과 원거리 단풍나무 실루엣 (고정 월드 좌표 기반 좌우 파노라마 연장)
     ctx.fillStyle = '#5c2818';
     ctx.beginPath();
-    ctx.moveTo(0, sub + 8);
+    if (minX < 0) {
+      ctx.moveTo(leftEdge, sub + 8);
+      ctx.lineTo(leftEdge, sub - depth * 0.18);
+      ctx.quadraticCurveTo(-1160, sub - depth * 0.28, -660, sub - depth * 0.16);
+      ctx.quadraticCurveTo(-260, sub - depth * 0.29, 0, sub - depth * 0.1);
+    } else {
+      ctx.moveTo(0, sub + 8);
+      ctx.lineTo(0, sub - depth * 0.1);
+    }
     ctx.quadraticCurveTo(w * 0.25, sub - depth * 0.34, w * 0.55, sub - depth * 0.2);
     ctx.quadraticCurveTo(w * 0.82, sub - depth * 0.38, w, sub - depth * 0.16);
-    ctx.lineTo(w, sub + 8);
+    if (maxX > w) {
+      ctx.quadraticCurveTo(w + 340, sub - depth * 0.08, w + 780, sub - depth * 0.27);
+      ctx.quadraticCurveTo(w + 1220, sub - depth * 0.12, rightEdge, sub - depth * 0.24);
+      ctx.lineTo(rightEdge, sub + 8);
+    } else {
+      ctx.lineTo(w, sub + 8);
+    }
     ctx.closePath();
     ctx.fill();
 
@@ -483,13 +502,27 @@ export function drawAutumnWinterScapeBack(
       ctx.fill();
     }
   } else if (theme === 'autumnHalloween') {
-    // 어두운 보랏빛 언덕 + 언덕 위 고딕 유령 저택 실루엣
+    // 어두운 보랏빛 언덕 + 언덕 위 고딕 유령 저택 실루엣 (고정 월드 좌표 기반 좌우 파노라마 연장)
     ctx.fillStyle = '#1b112c';
     ctx.beginPath();
-    ctx.moveTo(0, sub + 8);
+    if (minX < 0) {
+      ctx.moveTo(leftEdge, sub + 8);
+      ctx.lineTo(leftEdge, sub - depth * 0.24);
+      ctx.quadraticCurveTo(-1180, sub - depth * 0.34, -680, sub - depth * 0.2);
+      ctx.quadraticCurveTo(-280, sub - depth * 0.33, 0, sub - depth * 0.14);
+    } else {
+      ctx.moveTo(0, sub + 8);
+      ctx.lineTo(0, sub - depth * 0.14);
+    }
     ctx.quadraticCurveTo(w * 0.22, sub - depth * 0.36, w * 0.5, sub - depth * 0.26);
     ctx.quadraticCurveTo(w * 0.78, sub - depth * 0.4, w, sub - depth * 0.22);
-    ctx.lineTo(w, sub + 8);
+    if (maxX > w) {
+      ctx.quadraticCurveTo(w + 360, sub - depth * 0.12, w + 820, sub - depth * 0.32);
+      ctx.quadraticCurveTo(w + 1240, sub - depth * 0.16, rightEdge, sub - depth * 0.3);
+      ctx.lineTo(rightEdge, sub + 8);
+    } else {
+      ctx.lineTo(w, sub + 8);
+    }
     ctx.closePath();
     ctx.fill();
 
@@ -518,27 +551,74 @@ export function drawAutumnWinterScapeBack(
     ctx.fillRect(mx + 2, my - 42, 12, 16);
     ctx.fillRect(mx + 29, my - 102, 8, 14);
   } else {
-    // winterTree / winterVillage: 알프스 설산 봉우리 3겹
+    // winterTree / winterVillage: 알프스 설산 봉우리 (고정 월드 좌표 기반 좌우 파노라마 연장)
     ctx.fillStyle = '#162d48';
     ctx.beginPath();
-    ctx.moveTo(0, sub + 8);
+    if (minX < 0) {
+      ctx.moveTo(leftEdge, sub + 8);
+      ctx.lineTo(leftEdge, sub - depth * 0.24);
+      ctx.lineTo(-1420, sub - depth * 0.49);
+      ctx.lineTo(-1180, sub - depth * 0.25);
+      ctx.lineTo(-940, sub - depth * 0.53);
+      ctx.lineTo(-680, sub - depth * 0.26);
+      ctx.lineTo(-460, sub - depth * 0.47);
+      ctx.lineTo(-260, sub - depth * 0.24);
+      ctx.lineTo(-140, sub - depth * 0.44);
+      ctx.lineTo(0, sub - depth * 0.22);
+    } else {
+      ctx.moveTo(0, sub + 8);
+    }
     ctx.lineTo(w * 0.16, sub - depth * 0.56);
     ctx.lineTo(w * 0.36, sub - depth * 0.28);
     ctx.lineTo(w * 0.54, sub - depth * 0.62);
     ctx.lineTo(w * 0.76, sub - depth * 0.3);
     ctx.lineTo(w * 0.9, sub - depth * 0.52);
     ctx.lineTo(w, sub - depth * 0.26);
-    ctx.lineTo(w, sub + 8);
+    if (maxX > w) {
+      ctx.lineTo(w + 220, sub - depth * 0.54);
+      ctx.lineTo(w + 460, sub - depth * 0.27);
+      ctx.lineTo(w + 720, sub - depth * 0.49);
+      ctx.lineTo(w + 960, sub - depth * 0.25);
+      ctx.lineTo(w + 1240, sub - depth * 0.52);
+      ctx.lineTo(rightEdge, sub - depth * 0.24);
+      ctx.lineTo(rightEdge, sub + 8);
+    } else {
+      ctx.lineTo(w, sub + 8);
+    }
     ctx.closePath();
     ctx.fill();
 
-    // 설산 정상 눈 모자
+    // 설산 정상 눈 모자 (중앙 + 고정 월드 좌표 확장 윙 봉우리)
     ctx.fillStyle = 'rgba(226, 242, 255, 0.72)';
-    for (const [px, py, sw, sh] of [
+    const snowPeaks: Array<[number, number, number, number]> = [
       [w * 0.16, sub - depth * 0.56, w * 0.08, depth * 0.16],
       [w * 0.54, sub - depth * 0.62, w * 0.1, depth * 0.18],
       [w * 0.9, sub - depth * 0.52, w * 0.08, depth * 0.14],
-    ]) {
+    ];
+    if (minX < 0) {
+      for (const [px, hFrac, sw, shFrac] of [
+        [-1420, 0.49, 98, 0.15],
+        [-940, 0.53, 108, 0.16],
+        [-460, 0.47, 92, 0.14],
+        [-140, 0.44, 86, 0.14],
+      ] as const) {
+        if (px >= minX - 140) {
+          snowPeaks.push([px, sub - depth * hFrac, sw, depth * shFrac]);
+        }
+      }
+    }
+    if (maxX > w) {
+      for (const [px, hFrac, sw, shFrac] of [
+        [w + 220, 0.54, 102, 0.15],
+        [w + 720, 0.49, 96, 0.14],
+        [w + 1240, 0.52, 104, 0.15],
+      ] as const) {
+        if (px <= maxX + 140) {
+          snowPeaks.push([px, sub - depth * hFrac, sw, depth * shFrac]);
+        }
+      }
+    }
+    for (const [px, py, sw, sh] of snowPeaks) {
       ctx.beginPath();
       ctx.moveTo(px, py);
       ctx.lineTo(px + sw, py + sh);

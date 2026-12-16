@@ -89,7 +89,6 @@ function zeroFishCounts(): FishCounts {
     angelfish: 0,
     betta: 0,
     hastatus: 0,
-    glowTetra: 0,
     discus: 0,
     rasbora: 0,
     rummyNose: 0,
@@ -196,7 +195,7 @@ function buildRandomCountsForTheme(
       fish.koi = randInt(1, 2);
       fish.rasbora = randInt(5, 10);
       if (theme === 'autumnHalloween' && Math.random() < 0.7) {
-        fish.glowTetra = randInt(4, 8);
+        fish.neonTetra = Math.max(fish.neonTetra, randInt(5, 10));
       }
     } else {
       fish.neonTetra = randInt(6, 12);
@@ -255,12 +254,12 @@ function buildRandomCountsForTheme(
     theme === 'wood' || theme === 'forest'
       ? ['neonTetra', 'rummyNose', 'rasbora', 'hastatus']
       : theme === 'rock' || theme === 'moonStone' || theme === 'neonRock'
-        ? ['neonTetra', 'rasbora', 'rummyNose', 'glowTetra']
+        ? ['neonTetra', 'rasbora', 'rummyNose']
         : theme === 'meadow' || theme === 'iwagumi' || theme === 'reedStream'
           ? ['rasbora', 'rummyNose', 'neonTetra', 'hastatus']
           : theme === 'classic'
             ? ['neonTetra', 'guppy', 'rummyNose']
-            : ['neonTetra', 'rummyNose', 'rasbora', 'hastatus', 'glowTetra'];
+            : ['neonTetra', 'rummyNose', 'rasbora', 'hastatus'];
 
   const pickedSchoolers = [...schoolingPool].sort(() => Math.random() - 0.5).slice(0, randInt(2, 3));
   for (const sp of pickedSchoolers) {
@@ -268,7 +267,7 @@ function buildRandomCountsForTheme(
   }
 
   if (theme === 'neonRock') {
-    fish.glowTetra = Math.max(fish.glowTetra, randInt(6, 12));
+    fish.neonTetra = Math.max(fish.neonTetra, randInt(8, 16));
   }
 
   if (theme === 'planted' || theme === 'wood' || theme === 'dutch' || theme === 'paludarium') {

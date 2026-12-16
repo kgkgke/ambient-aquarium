@@ -293,7 +293,21 @@ export class PlantSystem {
     }
 
     const stage = getAquascapeStage(bounds);
-    for (const spec of specList) {
+    const wingOffsets = [-0.94, -0.66, -0.41, -0.16, 1.14, 1.39, 1.66, 1.94];
+    const wingSpecs: PlantSpec[] =
+      specList.length > 0
+        ? wingOffsets.map((u, idx) => {
+            const sample = specList[(idx * 3 + 1) % specList.length];
+            return {
+              ...sample,
+              u,
+              elevationRatio: 0,
+              height: clamp(sample.height * (idx % 2 === 0 ? 0.92 : 1.06), 0.14, 0.56),
+            };
+          })
+        : [];
+    const fullSpecList = [...specList, ...wingSpecs];
+    for (const spec of fullSpecList) {
       const blades: PlantBlade[] = [];
       for (let b = 0; b < spec.blades; b++) {
         const segmentCount =
@@ -443,6 +457,7 @@ export class PlantSystem {
 
     // 바닥 수초 세그먼트 흔들림 계산
     for (const plant of this.rootedPlants) {
+      if (plant.x < -90 || plant.x > bounds.width + 90) continue;
       const plantMaxHeight = getRootedPlantMaxHeight(plant, bounds);
 
       for (const blade of plant.blades) {

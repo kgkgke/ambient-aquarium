@@ -438,7 +438,7 @@ export class PixelRenderer implements AquariumRenderer {
       pctx.fillRect(0, 0, grid.lowResW, grid.lowResH);
     }
 
-    // 20-1. 저녁·야간 형광테트라, 네온테트라 및 해파리 발광 효과 (옵션 켜짐 시)
+    // 20-1. 저녁·야간 네온테트라 및 해파리 발광 효과 (옵션 켜짐 시)
     const eveningGlow = clamp((visuals.nightFactor - 0.32) / 0.30, 0, 1);
     const deepNightGlow = clamp((visuals.nightFactor - 0.62) / 0.38, 0, 1);
     const glowStrength = eveningGlow * 0.30 + deepNightGlow * 0.42;
@@ -452,17 +452,7 @@ export class PixelRenderer implements AquariumRenderer {
           continue;
         }
         const a = clamp(fish.opacity * glowStrength, 0, 1);
-        if (fish.species === 'glowTetra') {
-          const mid = fish.segments[Math.floor(fish.segments.length / 2)];
-          const mx = px(mid.x);
-          const my = px(mid.y);
-          pctx.globalAlpha = a * 0.22;
-          pctx.fillStyle = fish.primaryColor;
-          pctx.fillRect(mx - k(4), my - k(3), sz(8), sz(6));
-          pctx.globalAlpha = a * 0.46;
-          pctx.fillStyle = fish.secondaryColor;
-          pctx.fillRect(mx - k(2), my - k(1), sz(4), sz(2));
-        } else if (fish.species === 'neonTetra') {
+        if (fish.species === 'neonTetra') {
           pctx.globalAlpha = a * 0.65;
           pctx.fillStyle = '#38efff';
           for (let i = 0; i < 3; i++) {
@@ -749,6 +739,7 @@ export class PixelRenderer implements AquariumRenderer {
 
     for (const plant of engine.plants.rootedPlants) {
       if (plant.layer !== layer) continue;
+      if (plant.x < -90 || plant.x > engine.bounds.width + 90) continue;
       const maxH = getRootedPlantMaxHeight(plant, engine.bounds);
 
       for (const blade of plant.blades) {
@@ -947,22 +938,6 @@ export class PixelRenderer implements AquariumRenderer {
       pctx.fillStyle = '#f8fcff';
       pctx.fillRect(px(tail.x) - dir * k(2), px(tail.y) - k(1), sz(1), sz(1));
       pctx.fillRect(px(tail.x) - dir * k(2), px(tail.y) + k(1), sz(1), sz(1));
-      pctx.fillStyle = '#09141b';
-      pctx.fillRect(hx + dir * k(1), hy - k(1), sz(1), sz(1));
-    } else if (fish.species === 'glowTetra') {
-      const mid = fish.segments[Math.floor(fish.segments.length / 2)];
-      const mx = px(mid.x);
-      const my = px(mid.y);
-      pctx.fillStyle = fish.primaryColor;
-      pctx.fillRect(mx - k(3), my - k(3), sz(6), sz(6));
-      pctx.fillRect(mx - k(4), my - k(2), sz(8), sz(4));
-      pctx.fillStyle = fish.secondaryColor;
-      pctx.fillRect(mx - k(1), my - k(1), sz(2), sz(2));
-      pctx.fillStyle = fish.finColor;
-      pctx.fillRect(mx - k(2), my + k(3), sz(4), sz(2));
-      pctx.fillRect(mx - k(1), my - k(5), sz(2), sz(2));
-      const tail = fish.segments[fish.segments.length - 1];
-      pctx.fillRect(px(tail.x) - dir * k(3), px(tail.y) - k(2), sz(2), sz(4));
       pctx.fillStyle = '#09141b';
       pctx.fillRect(hx + dir * k(1), hy - k(1), sz(1), sz(1));
     } else if (fish.species === 'discus') {

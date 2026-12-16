@@ -14,8 +14,8 @@ function drawHangingGarland(
   sag: number,
   bulbColors: readonly string[]
 ): void {
-  const xStart = -14;
-  const xEnd = AQUASCAPE_REF_WIDTH + 14;
+  const xStart = Math.min(-14, pf.leftX - 24);
+  const xEnd = Math.max(AQUASCAPE_REF_WIDTH + 14, pf.rightX + 24);
   const yBase = interpY(pf, yRatio);
   const cx = pf.centerX;
   const cy = yBase + sag;
@@ -57,6 +57,9 @@ export function drawSeasonalPortraitBack(
 ): void {
   const pf = bounds.portraitFrame;
   if (!pf) return;
+  const outerLeft = Math.min(-14, pf.leftX - 24);
+  const outerRight = Math.max(AQUASCAPE_REF_WIDTH + 14, pf.rightX + 24);
+  const outerWidth = outerRight - outerLeft;
 
   if (theme === 'winterTree' || theme === 'winterVillage') {
     const aurora = ctx.createLinearGradient(
@@ -69,7 +72,7 @@ export function drawSeasonalPortraitBack(
     aurora.addColorStop(0.5, 'rgba(116, 174, 255, 0.18)');
     aurora.addColorStop(1, 'rgba(182, 128, 255, 0.1)');
     ctx.fillStyle = aurora;
-    ctx.fillRect(-14, pf.ceilingY, AQUASCAPE_REF_WIDTH + 28, pf.extraHeight * 0.72);
+    ctx.fillRect(outerLeft, pf.ceilingY, outerWidth, pf.extraHeight * 0.72);
   } else if (theme === 'autumnHalloween') {
     const glow = ctx.createRadialGradient(
       pf.centerX,
@@ -82,7 +85,7 @@ export function drawSeasonalPortraitBack(
     glow.addColorStop(0, 'rgba(196, 128, 246, 0.2)');
     glow.addColorStop(1, 'rgba(20, 10, 38, 0)');
     ctx.fillStyle = glow;
-    ctx.fillRect(-14, pf.ceilingY, AQUASCAPE_REF_WIDTH + 28, pf.extraHeight);
+    ctx.fillRect(outerLeft, pf.ceilingY, outerWidth, pf.extraHeight);
   } else if (theme === 'summerBeach' || theme === 'summerResort') {
     const sunHalo = ctx.createRadialGradient(
       pf.rightX - pf.width * 0.2,
@@ -95,7 +98,7 @@ export function drawSeasonalPortraitBack(
     sunHalo.addColorStop(0, 'rgba(255, 244, 184, 0.34)');
     sunHalo.addColorStop(1, 'rgba(20, 120, 146, 0)');
     ctx.fillStyle = sunHalo;
-    ctx.fillRect(-14, pf.ceilingY, AQUASCAPE_REF_WIDTH + 28, pf.extraHeight);
+    ctx.fillRect(outerLeft, pf.ceilingY, outerWidth, pf.extraHeight);
   }
 }
 
@@ -107,6 +110,8 @@ export function drawSeasonalPortraitMid(
   const pf = bounds.portraitFrame;
   if (!pf) return;
   const rng = createSeededRng(8821);
+  const outerLeft = Math.min(-14, pf.leftX - 24);
+  const outerRight = Math.max(AQUASCAPE_REF_WIDTH + 14, pf.rightX + 24);
 
   if (theme === 'springBlossom' || theme === 'springButterfly') {
     const bark = '#54382c';
@@ -114,12 +119,12 @@ export function drawSeasonalPortraitMid(
     ctx.lineCap = 'round';
     ctx.lineWidth = 14;
     ctx.beginPath();
-    ctx.moveTo(-14, interpY(pf, 0.14));
+    ctx.moveTo(outerLeft, interpY(pf, 0.14));
     ctx.quadraticCurveTo(pf.leftX + pf.width * 0.16, interpY(pf, 0.22), pf.leftX + pf.width * 0.34, interpY(pf, 0.32));
     ctx.stroke();
 
     ctx.beginPath();
-    ctx.moveTo(AQUASCAPE_REF_WIDTH + 14, interpY(pf, 0.22));
+    ctx.moveTo(outerRight, interpY(pf, 0.22));
     ctx.quadraticCurveTo(pf.rightX - pf.width * 0.16, interpY(pf, 0.3), pf.rightX - pf.width * 0.32, interpY(pf, 0.4));
     ctx.stroke();
 
@@ -140,8 +145,8 @@ export function drawSeasonalPortraitMid(
     }
   } else if (theme === 'summerBeach' || theme === 'summerResort') {
     for (const [anchorX, sign] of [
-      [-14, 1],
-      [AQUASCAPE_REF_WIDTH + 14, -1],
+      [outerLeft, 1],
+      [outerRight, -1],
     ] as const) {
       const y0 = interpY(pf, 0.18);
       for (let i = 0; i < 4; i++) {
@@ -172,9 +177,9 @@ export function drawSeasonalPortraitMid(
     ctx.lineWidth = 14;
     ctx.lineCap = 'round';
     ctx.beginPath();
-    ctx.moveTo(-14, interpY(pf, 0.14));
+    ctx.moveTo(outerLeft, interpY(pf, 0.14));
     ctx.quadraticCurveTo(pf.leftX + pf.width * 0.2, interpY(pf, 0.24), pf.leftX + pf.width * 0.36, interpY(pf, 0.36));
-    ctx.moveTo(AQUASCAPE_REF_WIDTH + 14, interpY(pf, 0.2));
+    ctx.moveTo(outerRight, interpY(pf, 0.2));
     ctx.quadraticCurveTo(pf.rightX - pf.width * 0.18, interpY(pf, 0.3), pf.rightX - pf.width * 0.34, interpY(pf, 0.42));
     ctx.stroke();
 
@@ -195,9 +200,9 @@ export function drawSeasonalPortraitMid(
     ctx.lineWidth = 12;
     ctx.lineCap = 'round';
     ctx.beginPath();
-    ctx.moveTo(-14, interpY(pf, 0.14));
+    ctx.moveTo(outerLeft, interpY(pf, 0.14));
     ctx.quadraticCurveTo(pf.leftX + pf.width * 0.22, interpY(pf, 0.26), pf.leftX + pf.width * 0.4, interpY(pf, 0.2));
-    ctx.moveTo(AQUASCAPE_REF_WIDTH + 14, interpY(pf, 0.22));
+    ctx.moveTo(outerRight, interpY(pf, 0.22));
     ctx.quadraticCurveTo(pf.rightX - pf.width * 0.2, interpY(pf, 0.34), pf.rightX - pf.width * 0.38, interpY(pf, 0.28));
     ctx.stroke();
 
@@ -205,8 +210,8 @@ export function drawSeasonalPortraitMid(
   } else {
     // winterTree / winterVillage: 눈 덮인 전나무 가지 + 크리스마스 축제 전구 가랜드
     for (const [anchorX, sign, yr] of [
-      [-14, 1, 0.16],
-      [AQUASCAPE_REF_WIDTH + 14, -1, 0.24],
+      [outerLeft, 1, 0.16],
+      [outerRight, -1, 0.24],
     ] as const) {
       const y0 = interpY(pf, yr);
       ctx.fillStyle = '#18543c';

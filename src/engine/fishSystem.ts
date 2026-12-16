@@ -135,23 +135,6 @@ const SPECIES_SPECS: Record<FishSpecies, SpeciesSpec> = {
     cohesionWeight: 1.25,
     separationWeight: 1.85,
   },
-  glowTetra: {
-    segmentCount: 5,
-    length: 34,
-    bodyHeight: 16,
-    baseSpeed: 44,
-    minSpeed: 24,
-    maxSpeed: 86,
-    turnSpeed: 3.1,
-    depthMin: 0.22,
-    depthMax: 0.68,
-    curiousChance: 0.62,
-    schoolRadius: 120,
-    separationRadius: 34,
-    alignWeight: 1.05,
-    cohesionWeight: 0.85,
-    separationWeight: 1.7,
-  },
   discus: {
     segmentCount: 6,
     length: 64,
@@ -806,7 +789,6 @@ export const DEFAULT_FISH_COUNTS: FishCounts = {
   angelfish: 3,
   betta: 2,
   hastatus: 5,
-  glowTetra: 5,
   discus: 2,
   rasbora: 5,
   rummyNose: 5,
@@ -853,7 +835,6 @@ export const FISH_MAX_COUNTS: FishCounts = {
   angelfish: 27,
   betta: 18,
   hastatus: 36,
-  glowTetra: 27,
   discus: 12,
   rasbora: 24,
   rummyNose: 24,
@@ -901,7 +882,6 @@ export const DENSITY_FISH_PRESETS: Record<FishDensity, FishCounts> = {
     angelfish: 2,
     betta: 1,
     hastatus: 2,
-    glowTetra: 3,
     discus: 1,
     rasbora: 2,
     rummyNose: 2,
@@ -948,7 +928,6 @@ export const DENSITY_FISH_PRESETS: Record<FishDensity, FishCounts> = {
     angelfish: 6,
     betta: 4,
     hastatus: 8,
-    glowTetra: 8,
     discus: 4,
     rasbora: 8,
     rummyNose: 8,
@@ -1004,14 +983,6 @@ const ANGEL_PALETTES = [
 const BETTA_PALETTES = [
   { primary: '#2d7298', secondary: '#16354d', fin: '#4fa9c9' },
   { primary: '#c85a62', secondary: '#4e1f2d', fin: '#e87e7a' },
-];
-
-const GLOW_TETRA_PALETTES = [
-  { primary: '#ff5eb8', secondary: '#ffd1ec', fin: '#ff96d3' },
-  { primary: '#4df57a', secondary: '#d8ffe3', fin: '#8cffaa' },
-  { primary: '#ff8a33', secondary: '#ffe2c2', fin: '#ffb070' },
-  { primary: '#32d9ff', secondary: '#d4f8ff', fin: '#7eeaff' },
-  { primary: '#b56bff', secondary: '#ecd4ff', fin: '#d19eff' },
 ];
 
 const DISCUS_PALETTES = [
@@ -1166,7 +1137,6 @@ export class FishSystem {
   public creatureScale = 1.0;
 
   private nextId = 1;
-  private glowColorCursor = 0;
   private variantCursor = 0;
   private readonly spatialCells: FishEntity[][] = [];
   private readonly rng = createSeededRng(
@@ -1178,7 +1148,6 @@ export class FishSystem {
     countsOrDensity: FishCounts | FishDensity = DEFAULT_FISH_COUNTS
   ): void {
     this.fishes.length = 0;
-    this.glowColorCursor = 0;
     const targets =
       typeof countsOrDensity === 'string'
         ? DENSITY_FISH_PRESETS[countsOrDensity]
@@ -1969,7 +1938,6 @@ export class FishSystem {
                             : fish.species === 'koi'
                               ? 0.088
                               : fish.species === 'ramirezi' ||
-                                  fish.species === 'glowTetra' ||
                                   fish.species === 'blueTang' ||
                                   fish.species === 'clownfish'
                                 ? 0.085
@@ -2116,12 +2084,6 @@ export class FishSystem {
       primaryColor = '#cfd8d2';
       secondaryColor = '#182026';
       finColor = '#dfe8e2';
-    } else if (species === 'glowTetra') {
-      variant = this.glowColorCursor++ % GLOW_TETRA_PALETTES.length;
-      const p = GLOW_TETRA_PALETTES[variant];
-      primaryColor = p.primary;
-      secondaryColor = p.secondary;
-      finColor = p.fin;
     } else if (species === 'discus') {
       const p = DISCUS_PALETTES[variant % DISCUS_PALETTES.length];
       primaryColor = p.primary;

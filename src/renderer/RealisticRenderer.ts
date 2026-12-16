@@ -111,6 +111,7 @@ export class RealisticRenderer implements AquariumRenderer {
     // 8. 후경 바닥 수초 (계절 팔레트 및 테마 반영)
     for (const plant of engine.plants.rootedPlants) {
       if (plant.layer === 'back') {
+        if (plant.x < -90 || plant.x > bounds.width + 90) continue;
         this.drawRootedPlant(ctx, plant, engine, palette, shift.x, shift.y);
       }
     }
@@ -147,6 +148,7 @@ export class RealisticRenderer implements AquariumRenderer {
     // 14. 전경 바닥 수초 및 말미잘
     for (const plant of engine.plants.rootedPlants) {
       if (plant.layer === 'front') {
+        if (plant.x < -90 || plant.x > bounds.width + 90) continue;
         this.drawRootedPlant(ctx, plant, engine, palette, shift.x, shift.y);
       }
     }
@@ -244,7 +246,7 @@ export class RealisticRenderer implements AquariumRenderer {
         drawSeasonalCreatureNightGlow(ctx, fish, time, glowStrength);
         continue;
       }
-      if (fish.species !== 'neonTetra' && fish.species !== 'glowTetra') {
+      if (fish.species !== 'neonTetra') {
         continue;
       }
       drawRealisticTetraNightGlow(ctx, fish, time, glowStrength);

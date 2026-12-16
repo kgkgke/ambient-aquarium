@@ -12,7 +12,6 @@ export const AQUASCAPE_REF_HEIGHT = 800;
 export const AQUASCAPE_REF_SURFACE_Y = 72;
 export const AQUASCAPE_REF_SUBSTRATE_Y = 700;
 export const AQUASCAPE_REF_DEPTH = AQUASCAPE_REF_SUBSTRATE_Y - AQUASCAPE_REF_SURFACE_Y;
-export const AQUASCAPE_OUTER_WING_WIDTH = 180;
 
 export interface AquascapeStage {
   scale: number;
@@ -88,11 +87,13 @@ export function getAquascapeStage(bounds: WorldBounds): AquascapeStage {
   const isPortrait = cssW <= cssH * 1.02 && extraHeight >= 90;
   let portraitFrame: PortraitFrame | undefined;
   if (isPortrait) {
-    const visW = Math.min(AQUASCAPE_REF_WIDTH, cssW / Math.max(0.001, scale));
+    const safeScale = Math.max(0.001, scale);
+    const visW = Math.min(AQUASCAPE_REF_WIDTH, cssW / safeScale);
+    const fullVisW = bounds.width / safeScale;
     const centerX = AQUASCAPE_REF_WIDTH * 0.5;
     portraitFrame = {
-      leftX: centerX - visW * 0.5,
-      rightX: centerX + visW * 0.5,
+      leftX: Math.min(centerX - visW * 0.5, centerX - fullVisW * 0.5),
+      rightX: Math.max(centerX + visW * 0.5, centerX + fullVisW * 0.5),
       width: visW,
       centerX,
       topY: baseTopY,
@@ -135,10 +136,24 @@ export function getRootedPlantMaxHeight(
 }
 
 /**
- * 15종 아쿠아스케이프 드로잉 함수가 항상 찌그러짐 없는 정준 1280×800 좌표계에서 그려지도록
- * 가상 정준 WorldBounds를 생성한다.
+ * 23종 아쿠아스케이프 드로잉 함수가 찌그러짐 없는 정준 1280×800(+확장 파노라마 윙) 좌표계에서
+ * 그려지도록 가상 정준 WorldBounds를 생성한다.
  */
-export function createCanonicalScapeBounds(stage: AquascapeStage): WorldBounds {
+export function createCanonicalScapeBounds(
+  stage: AquascapeStage,
+  worldBounds?: WorldBounds
+): WorldBounds {
+  const safeScale = Math.max(0.001, stage.scale);
+  const rawMinX = worldBounds ? -stage.offsetX / safeScale : 0;
+  const rawMaxX = worldBounds
+    ? (worldBounds.width - stage.offsetX) / safeScale
+    : AQUASCAPE_REF_WIDTH;
+  const canonicalMinX = rawMinX < -2 ? Math.floor(rawMinX) - 24 : 0;
+  const canonicalMaxX =
+    rawMaxX > AQUASCAPE_REF_WIDTH + 2
+      ? Math.ceil(rawMaxX) + 24
+      : AQUASCAPE_REF_WIDTH;
+
   return {
     width: AQUASCAPE_REF_WIDTH,
     height: AQUASCAPE_REF_HEIGHT,
@@ -149,46 +164,55 @@ export function createCanonicalScapeBounds(stage: AquascapeStage): WorldBounds {
     viewportWidth: AQUASCAPE_REF_WIDTH,
     viewportHeight: AQUASCAPE_REF_HEIGHT,
     canonicalTopY: stage.canonicalTopY,
+    canonicalMinX,
+    canonicalMaxX,
     portraitFrame: stage.portraitFrame,
   };
 }
 
-/**
- * 줌 아웃이나 초광폭 화면에서 중앙 랜드마크는 1개만 유지한 채,
- * 좌우 외곽 가장자리(외곽 180px 스트립)만 부드럽게 핑퐁 미러링해 빈 틈 없이 연장한다.
- */
-export function mapCanonicalXWithWing(cx: number): number {
-  if (cx >= 0 && cx <= AQUASCAPE_REF_WIDTH) {
-    return cx;
-  }
-  const period = AQUASCAPE_OUTER_WING_WIDTH * 2;
-  if (cx < 0) {
-    const dist = -cx;
-    const mod = ((dist % period) + period) % period;
-    return mod <= AQUASCAPE_OUTER_WING_WIDTH ? mod : period - mod;
-  }
-  const dist = cx - AQUASCAPE_REF_WIDTH;
-  const mod = ((dist % period) + period) % period;
-  const inset = mod <= AQUASCAPE_OUTER_WING_WIDTH ? mod : period - mod;
-  return AQUASCAPE_REF_WIDTH - inset;
-}
+const SUBSTRATE_EDGE_LEFT =
+  Math.sin(0.4) * 0.65 + Math.sin(-0.8) * 0.25 - 0.45;
+const SUBSTRATE_EDGE_RIGHT =
+  Math.sin(Math.PI * 2.1 + 0.4) * 0.65 +
+  Math.sin(Math.PI * 5.2 - 0.8) * 0.25 -
+  0.45;
 
 /**
  * 정규화 정준 X 좌표 기반으로 부드러운 모래/자갈 바닥 높이(Y)를 반환한다.
- * 배경 조경과 동일한 스테이지 변환·외곽 미러링을 사용해 수초·바위·생물이 바닥에 정확히 맞물린다.
+ * 100% 기준 구간([0..1280])은 기존과 동일하며, 줌 아웃 시 좌우 영역도 대칭 복사 없이
+ * 각각 고유한 비대칭 지형 곡선으로 이음매 없이 이어진다.
  */
 export function getSubstrateY(x: number, bounds: WorldBounds): number {
   const stage = getAquascapeStage(bounds);
   const rawCx = (x - stage.offsetX) / Math.max(0.001, stage.scale);
-  const cx = mapCanonicalXWithWing(rawCx);
-  const u = clamp(cx / AQUASCAPE_REF_WIDTH, 0, 1);
   const refAmplitude = AQUASCAPE_REF_HEIGHT * 0.022;
 
-  const wave1 = Math.sin(u * Math.PI * 2.1 + 0.4) * refAmplitude * 0.65;
-  const wave2 = Math.sin(u * Math.PI * 5.2 - 0.8) * refAmplitude * 0.25;
-  const sideRise = Math.pow((u - 0.5) * 2, 2) * refAmplitude * 0.45;
+  let offsetRef: number;
+  if (rawCx < 0) {
+    const d = -rawCx / AQUASCAPE_REF_WIDTH;
+    offsetRef =
+      (SUBSTRATE_EDGE_LEFT +
+        Math.sin(d * 3.7) * 0.42 +
+        (1 - Math.cos(d * 2.1)) * 0.18 +
+        Math.sin(d * 7.3) * 0.14) *
+      refAmplitude;
+  } else if (rawCx > AQUASCAPE_REF_WIDTH) {
+    const d = (rawCx - AQUASCAPE_REF_WIDTH) / AQUASCAPE_REF_WIDTH;
+    offsetRef =
+      (SUBSTRATE_EDGE_RIGHT +
+        Math.sin(d * 4.3) * 0.38 -
+        (1 - Math.cos(d * 2.6)) * 0.16 +
+        Math.sin(d * 6.5) * 0.14) *
+      refAmplitude;
+  } else {
+    const u = rawCx / AQUASCAPE_REF_WIDTH;
+    const wave1 = Math.sin(u * Math.PI * 2.1 + 0.4) * refAmplitude * 0.65;
+    const wave2 = Math.sin(u * Math.PI * 5.2 - 0.8) * refAmplitude * 0.25;
+    const sideRise = Math.pow((u - 0.5) * 2, 2) * refAmplitude * 0.45;
+    offsetRef = wave1 + wave2 - sideRise;
+  }
 
-  const y = bounds.substrateBaseY + (wave1 + wave2 - sideRise) * stage.scale;
+  const y = bounds.substrateBaseY + offsetRef * stage.scale;
   return clamp(y, bounds.waterSurfaceY + 60, bounds.height - 10);
 }
 

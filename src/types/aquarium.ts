@@ -6,7 +6,6 @@ export type FishSpecies =
   | 'angelfish'
   | 'betta'
   | 'hastatus'
-  | 'glowTetra'
   | 'discus'
   | 'rasbora'
   | 'rummyNose'
@@ -170,6 +169,9 @@ export interface WorldBounds {
   viewportHeight: number;
   /** 정준(1280×800) 조경 좌표계에서 실제 수면선에 대응되는 상단 Y 한계 (조경 렌더링 전용) */
   canonicalTopY?: number;
+  /** 확장 파노라마 윙 렌더링용 정준 X 최소·최대 한계 */
+  canonicalMinX?: number;
+  canonicalMaxX?: number;
   /** 세로(스마트폰·태블릿 세로) 화면에서 상부 수직 조경을 그리기 위한 정준 좌표 프레임 */
   portraitFrame?: PortraitFrame;
 }

@@ -139,8 +139,6 @@ export function drawRealisticFish(
     drawAngelfish(ctx, fish, frames, dorsalSign, time);
   } else if (fish.species === 'hastatus') {
     drawHastatus(ctx, fish, frames, dorsalSign);
-  } else if (fish.species === 'glowTetra') {
-    drawGlowTetra(ctx, fish, frames, dorsalSign);
   } else if (fish.species === 'betta') {
     drawBetta(ctx, fish, frames, dorsalSign, time);
   } else if (isJellyfishSpecies(fish.species)) {
@@ -656,124 +654,8 @@ function drawHastatus(
   drawFishEye(ctx, head, dorsalSign, 1.8, 1.3, 1.8);
 }
 
-function drawGlowTetra(
-  ctx: CanvasRenderingContext2D,
-  fish: FishEntity,
-  frames: SpineFrame[],
-  dorsalSign: number
-): void {
-  const L = fish.length;
-  const h = fish.bodyHeight * 0.54;
-  const topW = [h * 0.52, h * 0.92, h * 1.05, h * 0.72, h * 0.26];
-  const botW = [h * 0.5, h * 0.94, h * 1.08, h * 0.74, h * 0.26];
-  const head = frames[0];
-  const mid = frames[2];
-  const tail = frames[frames.length - 1];
-
-  // 갈래 꼬리지느러미 (몸길이에 비례)
-  const tailWag = Math.sin(fish.swimPhase - 2.3) * 0.2;
-  ctx.save();
-  ctx.translate(tail.x, tail.y);
-  ctx.rotate(Math.atan2(tail.ty, tail.tx) + Math.PI + tailWag);
-  ctx.globalAlpha *= 0.62;
-  ctx.fillStyle = fish.finColor;
-  ctx.beginPath();
-  ctx.moveTo(0, -L * 0.055);
-  ctx.lineTo(L * 0.42, -L * 0.27);
-  ctx.quadraticCurveTo(L * 0.26, 0, L * 0.42, L * 0.27);
-  ctx.lineTo(0, L * 0.055);
-  ctx.closePath();
-  ctx.fill();
-  ctx.restore();
-
-  // 스커트 뒷지느러미 & 뾰족한 등지느러미 (몸통 크기에 비례)
-  ctx.save();
-  ctx.globalAlpha *= 0.66;
-  ctx.fillStyle = fish.finColor;
-
-  ctx.beginPath();
-  ctx.moveTo(
-    frames[1].x + frames[1].nx * dorsalSign * topW[1] * 0.8,
-    frames[1].y + frames[1].ny * dorsalSign * topW[1] * 0.8
-  );
-  ctx.lineTo(
-    mid.x + mid.nx * dorsalSign * (h + L * 0.3) - mid.tx * (L * 0.11),
-    mid.y + mid.ny * dorsalSign * (h + L * 0.3) - mid.ty * (L * 0.11)
-  );
-  ctx.lineTo(
-    frames[3].x + frames[3].nx * dorsalSign * topW[3] * 0.8,
-    frames[3].y + frames[3].ny * dorsalSign * topW[3] * 0.8
-  );
-  ctx.closePath();
-  ctx.fill();
-
-  ctx.beginPath();
-  ctx.moveTo(
-    frames[2].x - frames[2].nx * dorsalSign * botW[2] * 0.85,
-    frames[2].y - frames[2].ny * dorsalSign * botW[2] * 0.85
-  );
-  ctx.quadraticCurveTo(
-    frames[3].x - frames[3].nx * dorsalSign * (h + L * 0.28),
-    frames[3].y - frames[3].ny * dorsalSign * (h + L * 0.28),
-    frames[4].x - frames[4].nx * dorsalSign * botW[4],
-    frames[4].y - frames[4].ny * dorsalSign * botW[4]
-  );
-  ctx.closePath();
-  ctx.fill();
-  ctx.restore();
-
-  // 밝은 형광 몸통 그라디언트
-  traceBodyOutline(ctx, frames, topW, botW, dorsalSign, L * 0.2);
-  const bodyGrad = ctx.createRadialGradient(
-    mid.x,
-    mid.y,
-    Math.max(1, h * 0.16),
-    mid.x,
-    mid.y,
-    Math.max(4, L * 0.56)
-  );
-  bodyGrad.addColorStop(0, fish.secondaryColor);
-  bodyGrad.addColorStop(0.52, fish.primaryColor);
-  bodyGrad.addColorStop(1, fish.finColor);
-  ctx.fillStyle = bodyGrad;
-  ctx.fill();
-
-  ctx.strokeStyle = 'rgba(255, 255, 255, 0.32)';
-  ctx.lineWidth = Math.max(0.65, L * 0.032);
-  ctx.stroke();
-
-  // 은은한 스커트 테트라 수직 띠 (클립 없이 윤곽선 안쪽에 정확히 정렬)
-  ctx.save();
-  ctx.strokeStyle = 'rgba(255, 255, 255, 0.22)';
-  ctx.lineCap = 'round';
-  ctx.lineWidth = Math.max(1.2, L * 0.08);
-  for (const idx of [1, 2]) {
-    const f = frames[idx];
-    ctx.beginPath();
-    ctx.moveTo(
-      f.x + f.nx * dorsalSign * topW[idx] * 0.82,
-      f.y + f.ny * dorsalSign * topW[idx] * 0.82
-    );
-    ctx.lineTo(
-      f.x - f.nx * dorsalSign * botW[idx] * 0.82,
-      f.y - f.ny * dorsalSign * botW[idx] * 0.82
-    );
-    ctx.stroke();
-  }
-  ctx.restore();
-
-  drawFishEye(
-    ctx,
-    head,
-    dorsalSign,
-    L * 0.08,
-    L * 0.05,
-    Math.max(1.4, h * 0.25)
-  );
-}
-
 /**
- * 저녁·야간 시간대에 형광테트라와 네온테트라가 실제 몸통 윤곽과 척추 곡선에 맞춰
+ * 저녁·야간 시간대에 네온테트라가 실제 몸통 윤곽과 척추 곡선에 맞춰
  * 은은하게 빛나도록 그린다. (shadowBlur / 원형 스프라이트 왜곡 제거)
  */
 export function drawRealisticTetraNightGlow(
@@ -783,7 +665,7 @@ export function drawRealisticTetraNightGlow(
   glowStrength: number
 ): void {
   if (
-    (fish.species !== 'glowTetra' && fish.species !== 'neonTetra') ||
+    fish.species !== 'neonTetra' ||
     fish.segments.length < 5 ||
     fish.opacity <= 0.05 ||
     glowStrength <= 0.01
@@ -796,55 +678,6 @@ export function drawRealisticTetraNightGlow(
   const L = fish.length;
   const shimmer = 0.9 + 0.1 * Math.sin(time * 2.1 + fish.id * 1.3);
   const alpha = clamp(fish.opacity * glowStrength * shimmer, 0, 1);
-
-  if (fish.species === 'glowTetra') {
-    const h = fish.bodyHeight * 0.54;
-    const topW = [h * 0.52, h * 0.92, h * 1.05, h * 0.72, h * 0.26];
-    const botW = [h * 0.5, h * 0.94, h * 1.08, h * 0.74, h * 0.26];
-    const auraTopW = topW.map((w) => w * 1.24);
-    const auraBotW = botW.map((w) => w * 1.24);
-    const mid = frames[2];
-
-    // 1. 몸통 형태 그대로 확장한 부드러운 외곽 오라 (원형 왜곡 방지)
-    traceBodyOutline(ctx, frames, auraTopW, auraBotW, dorsalSign, L * 0.23);
-    const auraGrad = ctx.createRadialGradient(
-      mid.x,
-      mid.y,
-      Math.max(1, h * 0.22),
-      mid.x,
-      mid.y,
-      Math.max(6, L * 0.66)
-    );
-    auraGrad.addColorStop(0, fish.primaryColor);
-    auraGrad.addColorStop(0.58, fish.finColor);
-    auraGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
-    ctx.globalAlpha = alpha * 0.24;
-    ctx.fillStyle = auraGrad;
-    ctx.fill();
-
-    // 2. 몸통 내부 형광 부스트 + 미세 테두리
-    traceBodyOutline(ctx, frames, topW, botW, dorsalSign, L * 0.2);
-    const innerGrad = ctx.createRadialGradient(
-      mid.x,
-      mid.y,
-      Math.max(1, h * 0.12),
-      mid.x,
-      mid.y,
-      Math.max(4, L * 0.52)
-    );
-    innerGrad.addColorStop(0, fish.secondaryColor);
-    innerGrad.addColorStop(0.65, fish.primaryColor);
-    innerGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
-    ctx.globalAlpha = alpha * 0.34;
-    ctx.fillStyle = innerGrad;
-    ctx.fill();
-
-    ctx.globalAlpha = alpha * 0.24;
-    ctx.strokeStyle = fish.secondaryColor;
-    ctx.lineWidth = Math.max(0.75, L * 0.032);
-    ctx.stroke();
-    return;
-  }
 
   // 네온 테트라: 등쪽 청록 네온 스트라이프 + 뒤쪽 붉은 라인 발광 (몸통 비례)
   const f0 = frames[0];
