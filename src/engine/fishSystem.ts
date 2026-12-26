@@ -1905,7 +1905,12 @@ export class FishSystem {
             fish.habitRatio = picked.ratio;
           }
         }
-      } else if (!plant || fish.habitTimer <= 0) {
+      } else if (
+        !plant ||
+        plant.x < 40 ||
+        plant.x > bounds.width - 40 ||
+        fish.habitTimer <= 0
+      ) {
         fish.habitMode = 'none';
         fish.habitPlantId = null;
         fish.habitTimer = 10 + this.rng() * 14;
@@ -1920,6 +1925,10 @@ export class FishSystem {
             fish.habitMode = 'perch';
             fish.habitTimer = 14 + this.rng() * 20;
           }
+        } else if (Math.hypot(dx, dy) > 80) {
+          fish.habitMode = 'none';
+          fish.habitPlantId = null;
+          fish.habitTimer = 4 + this.rng() * 6;
         } else {
           out.perchPoint = p;
           out.fixedSpeed = 0;

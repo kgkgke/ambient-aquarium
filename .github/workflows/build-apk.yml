@@ -46,16 +46,18 @@ jobs:
             echo "::error::ANDROID_KEY_PASS가 설정되지 않았습니다."
             exit 1
           fi
-          printf '%s' "${KEYSTORE_BASE64}" | base64 -d > "${RUNNER_TEMP}/release.keystore"
-          {
-            echo "KEYSTORE_PATH=${RUNNER_TEMP}/release.keystore"
-            echo "KEY_PASS=${SIGNING_PASS}"
-          } >> "${GITHUB_ENV}"
+          printf '%s' "${KEYSTORE_BASE64}" | tr -d '[:space:]' | base64 -d > "${RUNNER_TEMP}/release.keystore"
+          if [[ ! -s "${RUNNER_TEMP}/release.keystore" ]]; then
+            echo "::error::ANDROID_KEYSTORE_BASE64 디코딩 결과가 비어 있습니다."
+            exit 1
+          fi
+          echo "KEYSTORE_PATH=${RUNNER_TEMP}/release.keystore" >> "${GITHUB_ENV}"
 
       - name: 안드로이드 APK 빌드 및 서명
         env:
           APK_VERSION_CODE: ${{ github.run_number }}
           APK_VERSION_NAME: 1.0.${{ github.run_number }}
+          KEY_PASS: ${{ secrets.ANDROID_KEY_PASS }}
         run: ./android/build-apk.sh
 
       - name: APK 아티팩트 업로드

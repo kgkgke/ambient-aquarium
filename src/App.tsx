@@ -380,6 +380,8 @@ export function App() {
       const cacheKey = buildForecastCacheKey(today, targetLoc.lat, targetLoc.lon);
       const cached = loadCachedForecast();
       if (cached && cached.cacheKey === cacheKey) {
+        weatherFailCountRef.current = 0;
+        weatherRetryAtRef.current = 0;
         engine.setForecastWeather(cached.weather);
         engine.setSunTimes(cached.sunriseMin, cached.sunsetMin);
         syncAudioWithSettings(settingsRef.current);
