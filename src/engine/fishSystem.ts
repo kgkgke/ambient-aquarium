@@ -11,6 +11,19 @@ import {
   remapCoordinateX,
   remapWaterCoordinateY,
 } from './layoutSystem';
+import {
+  AIR_BREATHERS,
+  findHomePlant,
+  findPerchPlant,
+  GAITS,
+  getHomePoint,
+  getPerchPoint,
+  HOME_RADIUS,
+  HOVER_DART,
+  initialBreathTimer,
+  isSurfaceFloater,
+  TERRITORY_RADIUS,
+} from './speciesHabits';
 import type { FluidSystem } from './fluidSystem';
 import type { FoodSystem } from './foodSystem';
 import type {
@@ -19,6 +32,7 @@ import type {
   FishEntity,
   FishPersonality,
   FishSpecies,
+  RootedPlant,
   SpineSegment,
   WorldBounds,
 } from '../types/aquarium';
@@ -267,8 +281,8 @@ const SPECIES_SPECS: Record<FishSpecies, SpeciesSpec> = {
     curiousChance: 0.74,
     schoolRadius: 115,
     separationRadius: 36,
-    alignWeight: 0.75,
-    cohesionWeight: 0.65,
+    alignWeight: 0.2,
+    cohesionWeight: 0.1,
     separationWeight: 1.75,
   },
   clownfish: {
@@ -301,8 +315,8 @@ const SPECIES_SPECS: Record<FishSpecies, SpeciesSpec> = {
     curiousChance: 0.66,
     schoolRadius: 130,
     separationRadius: 48,
-    alignWeight: 0.65,
-    cohesionWeight: 0.5,
+    alignWeight: 0.2,
+    cohesionWeight: 0.1,
     separationWeight: 1.8,
   },
   yellowTang: {
@@ -318,8 +332,8 @@ const SPECIES_SPECS: Record<FishSpecies, SpeciesSpec> = {
     curiousChance: 0.62,
     schoolRadius: 125,
     separationRadius: 46,
-    alignWeight: 0.6,
-    cohesionWeight: 0.45,
+    alignWeight: 0.15,
+    cohesionWeight: 0.05,
     separationWeight: 1.8,
   },
   butterflyfish: {
@@ -500,8 +514,8 @@ const SPECIES_SPECS: Record<FishSpecies, SpeciesSpec> = {
     minSpeed: 10,
     maxSpeed: 48,
     turnSpeed: 1.8,
-    depthMin: 0.14,
-    depthMax: 0.52,
+    depthMin: 0,
+    depthMax: 0.04,
     curiousChance: 0.78,
     schoolRadius: 130,
     separationRadius: 56,
@@ -687,8 +701,8 @@ const SPECIES_SPECS: Record<FishSpecies, SpeciesSpec> = {
     minSpeed: 8,
     maxSpeed: 38,
     turnSpeed: 1.7,
-    depthMin: 0.36,
-    depthMax: 0.84,
+    depthMin: 0.62,
+    depthMax: 0.88,
     curiousChance: 0.84,
     schoolRadius: 120,
     separationRadius: 50,
@@ -1323,7 +1337,8 @@ export class FishSystem {
     time: number,
     bounds: WorldBounds,
     fluid: FluidSystem,
-    food: FoodSystem
+    food: FoodSystem,
+    plants: RootedPlant[] = []
   ): void {
     const waterTop = bounds.waterSurfaceY + 20;
     const waterHeight = Math.max(
@@ -1398,25 +1413,30 @@ export class FishSystem {
       steerX += Math.cos(fish.wanderHeading) * 28;
       steerY += Math.sin(fish.wanderHeading) * 16;
 
-      if (fish.species === 'miniTurtle' && !fish.leaving) {
+      const breather = AIR_BREATHERS[fish.species];
+      if (breather && !fish.leaving) {
         fish.breathTimer -= dt;
         if (fish.breathTimer <= 0 && !fish.surfacingForAir) {
           fish.surfacingForAir = true;
         }
       }
 
-      // 2. 선호 수심 유지 (미니 거북이 수면 호흡 중일 때는 하강 유도 생략)
-      const turtleSurfacing =
-        fish.species === 'miniTurtle' && fish.surfacingForAir;
-      const minPrefY = waterTop + waterHeight * fish.preferredDepthMin;
-      const maxPrefY = Math.min(
-        getSubstrateY(fish.x, bounds) - 24,
-        waterTop + waterHeight * fish.preferredDepthMax
-      );
-      if (!turtleSurfacing && fish.y < minPrefY) {
+      // 2. 선호 수심 유지 (수면 호흡 중일 때는 하강 유도 생략)
+      const airSurfacing = breather !== undefined && fish.surfacingForAir;
+      const floating = isSurfaceFloater(fish.species);
+      const minPrefY = floating
+        ? bounds.waterSurfaceY + 10
+        : waterTop + waterHeight * fish.preferredDepthMin;
+      const maxPrefY = floating
+        ? bounds.waterSurfaceY + 14
+        : Math.min(
+            getSubstrateY(fish.x, bounds) - 24,
+            waterTop + waterHeight * fish.preferredDepthMax
+          );
+      if (!airSurfacing && fish.y < minPrefY) {
         steerY += (minPrefY - fish.y) * 0.75;
       } else if (fish.y > maxPrefY) {
-        steerY -= (fish.y - maxPrefY) * 0.75;
+        steerY -= (fish.y - maxPrefY) * (floating ? 3 : 0.75);
       }
 
       // 3. 공간 격자 기반 종별 군영(Boids) 또는 영역 분리
@@ -1427,6 +1447,8 @@ export class FishSystem {
       let cohX = 0;
       let cohY = 0;
       let neighborCount = 0;
+      let rival: FishEntity | null = null;
+      let rivalDist = TERRITORY_RADIUS[fish.species] ?? 0;
       const maxCheckRadius = Math.max(spec.schoolRadius, spec.separationRadius);
       const maxCheckRadiusSq = maxCheckRadius * maxCheckRadius;
 
@@ -1459,6 +1481,10 @@ export class FishSystem {
             const d = Math.sqrt(dSq);
 
             const sameKind = other.species === fish.species;
+            if (sameKind && d < rivalDist) {
+              rival = other;
+              rivalDist = d;
+            }
             const minGap = sameKind
               ? spec.separationRadius
               : Math.min(spec.separationRadius * 0.78, 48);
@@ -1505,7 +1531,8 @@ export class FishSystem {
         steerY += cy * 0.35 * spec.cohesionWeight;
       }
 
-      // 4. 유리 두드리기 성격별 반응 / 거북이 호흡 / 먹이 탐색 / 퇴장 조향
+      // 4. 유리 두드리기 성격별 반응 / 수면 호흡 / 먹이 탐색 / 퇴장 조향
+      let busy = true;
       if (fish.leaving) {
         const dirX = fish.leaveTargetX - fish.x;
         steerX = Math.sign(dirX || 1) * 140;
@@ -1524,7 +1551,7 @@ export class FishSystem {
         if (fish.reactionTimer <= 0) {
           fish.reactionMode = 'none';
         }
-      } else if (turtleSurfacing) {
+      } else if (airSurfacing) {
         const targetAirY = bounds.waterSurfaceY + 12;
         const dy = targetAirY - fish.y;
         steerX += Math.cos(fish.heading) * 26;
@@ -1532,8 +1559,8 @@ export class FishSystem {
         targetSpeed = fish.baseSpeed * 1.25;
         if (fish.y <= bounds.waterSurfaceY + 18) {
           fish.surfacingForAir = false;
-          fish.breathTimer = 24 + this.rng() * 18;
-          fluid.addSurfaceImpulse(fish.x, bounds.width, 6.5, 1);
+          fish.breathTimer = breather.minSec + this.rng() * breather.rangeSec;
+          fluid.addSurfaceImpulse(fish.x, bounds.width, breather.impulse, 1);
         }
       } else if (
         fish.reactionMode === 'curiousApproach' ||
@@ -1562,8 +1589,11 @@ export class FishSystem {
         if (fish.reactionTimer <= 0) {
           fish.reactionMode = 'none';
         }
-      } else if (this.canEatNow(fish.mealTimes, time)) {
-        const foodTarget = this.findNearestFoodTarget(fish, food);
+      } else {
+        const foodTarget = this.canEatNow(fish.mealTimes, time)
+          ? this.findNearestFoodTarget(fish, food)
+          : null;
+        busy = foodTarget !== null;
         if (foodTarget) {
           const dx = foodTarget.x - fish.x;
           const dy = foodTarget.y - fish.y;
@@ -1605,6 +1635,33 @@ export class FishSystem {
         }
       }
 
+      // 4-1. 다른 할 일이 없을 때만 종별 고유 행동을 적용한다.
+      let habitSpeed: number | null = null;
+      let perchPoint: { x: number; y: number } | null = null;
+      if (busy) {
+        this.interruptHabit(fish);
+      } else {
+        const habit = this.updateHabit(
+          fish,
+          dt,
+          bounds,
+          plants,
+          minPrefY,
+          maxPrefY,
+          rival
+        );
+        steerX += habit.steerX;
+        steerY += habit.steerY;
+        targetSpeed *= habit.speedScale;
+        habitSpeed = habit.fixedSpeed;
+        perchPoint = habit.perchPoint;
+      }
+      const gait = GAITS[fish.species];
+      if (gait && gait.surge > 0) {
+        targetSpeed *=
+          1 + gait.surge * Math.sin(time * gait.surgeFreq + fish.id * 2.3);
+      }
+
       // 5. 수조 유리벽 및 수면/바닥 부드러운 회피
       const marginX = clamp(
         bounds.width * 0.075,
@@ -1612,9 +1669,11 @@ export class FishSystem {
         76
       );
       const localBottom = getSubstrateY(fish.x, bounds) - 24;
-      const surfaceGuardY = turtleSurfacing
+      const surfaceGuardY = airSurfacing
         ? bounds.waterSurfaceY + 11
-        : waterTop + 8;
+        : floating
+          ? bounds.waterSurfaceY + 8
+          : waterTop + 8;
       if (!fish.leaving) {
         // 벽 쪽을 향한 배회 방향은 안쪽으로 반사해 벽 앞에서 왕복하며 맴도는 것을 막는다.
         const wanderCos = Math.cos(fish.wanderHeading);
@@ -1639,17 +1698,17 @@ export class FishSystem {
       // 6. 방향 및 속도 보간
       const desiredHeading = Math.atan2(steerY, steerX);
       const diff = angleDiff(fish.heading, desiredHeading);
-      const maxTurn = spec.turnSpeed * dt;
+      // 멈춰 있을 때 제자리에서 방향만 돌지 않도록 회전을 억제한다.
+      const maxTurn =
+        spec.turnSpeed * dt * (perchPoint ? 0 : habitSpeed !== null ? 0.15 : 1);
       const appliedTurn = clamp(diff, -maxTurn, maxTurn);
       fish.turnRate = appliedTurn / Math.max(dt, 0.001);
       fish.heading = normalizeAngle(fish.heading + appliedTurn);
 
       const turnPenalty = 1 - clamp(Math.abs(diff) / Math.PI, 0, 0.45);
-      const smoothedTargetSpeed = clamp(
-        targetSpeed * turnPenalty,
-        spec.minSpeed,
-        spec.maxSpeed
-      );
+      const smoothedTargetSpeed =
+        habitSpeed ??
+        clamp(targetSpeed * turnPenalty, spec.minSpeed, spec.maxSpeed);
       fish.speed = lerp(
         fish.speed,
         smoothedTargetSpeed,
@@ -1659,8 +1718,12 @@ export class FishSystem {
       const current = fluid.getCurrentAt(fish.x, fish.y, time, bounds);
       fish.vx = Math.cos(fish.heading) * fish.speed + current.vx * 0.18;
       fish.vy = Math.sin(fish.heading) * fish.speed + current.vy * 0.14;
-      if (fish.species === 'seahorse') {
-        fish.vy += Math.sin(time * 1.55 + fish.id * 1.9) * 7.5;
+      if (perchPoint) {
+        // 꼬리로 붙잡은 상태: 줄기 흔들림을 따라 천천히 붙는다.
+        fish.vx = clamp((perchPoint.x - fish.x) * 1.4, -14, 14);
+        fish.vy = clamp((perchPoint.y - fish.y) * 1.4, -14, 14);
+      } else if (gait && !airSurfacing) {
+        fish.vy += Math.sin(time * gait.bobFreq + fish.id * 1.9) * gait.bob;
       }
 
       fish.x += fish.vx * dt;
@@ -1673,7 +1736,7 @@ export class FishSystem {
         getSubstrateY(clamp(fish.x, 0, bounds.width), bounds) - 18;
       fish.y = clamp(
         fish.y,
-        turtleSurfacing
+        airSurfacing || floating
           ? bounds.waterSurfaceY + 10
           : bounds.waterSurfaceY + 14,
         Math.max(bounds.waterSurfaceY + 24, clampedBottom)
@@ -1682,6 +1745,189 @@ export class FishSystem {
       // 7. 척추 체인 추적 및 유영 파동 업데이트
       this.updateSpine(fish, dt);
     }
+  }
+
+  /** 유리 두드리기·먹이·퇴장 등이 끼어들면 고유 행동을 중단하고 잠시 뒤 다시 시작한다. */
+  private interruptHabit(fish: FishEntity): void {
+    if (fish.habitMode === 'none') return;
+    if (fish.habitMode !== 'chase') fish.habitPlantId = null;
+    fish.habitMode = 'none';
+    fish.chaseTargetId = null;
+    fish.habitTimer = 4 + this.rng() * 6;
+  }
+
+  /** 어항 테마가 바뀌면 수초 id가 새로 매겨지므로 보금자리를 다시 찾게 한다. */
+  public resetHabitat(): void {
+    for (const fish of this.fishes) {
+      fish.habitPlantId = null;
+      if (fish.habitMode === 'approachPerch' || fish.habitMode === 'perch') {
+        fish.habitMode = 'none';
+        fish.habitTimer = 2 + this.rng() * 4;
+      }
+    }
+  }
+
+  /**
+   * 종별 고유 행동(보금자리, 영역 추격, 수초 붙잡기, 정지 비행)의 상태를 진행하고 조향 보정을 돌려준다.
+   */
+  private updateHabit(
+    fish: FishEntity,
+    dt: number,
+    bounds: WorldBounds,
+    plants: RootedPlant[],
+    minPrefY: number,
+    maxPrefY: number,
+    rival: FishEntity | null
+  ): {
+    steerX: number;
+    steerY: number;
+    speedScale: number;
+    fixedSpeed: number | null;
+    perchPoint: { x: number; y: number } | null;
+  } {
+    const out = {
+      steerX: 0,
+      steerY: 0,
+      speedScale: 1,
+      fixedSpeed: null as number | null,
+      perchPoint: null as { x: number; y: number } | null,
+    };
+    fish.habitTimer -= dt;
+
+    // 보금자리 (크라운피시·라미레지)
+    const homeRadius = HOME_RADIUS[fish.species];
+    if (homeRadius !== undefined) {
+      let home = plants.find((p) => p.id === fish.habitPlantId) ?? null;
+      if (!home || home.x < 40 || home.x > bounds.width - 40) {
+        // 크라운피시는 이미 정해진 이웃의 집을 함께 쓴다 (한 집에 최대 4마리).
+        const shared = new Map<number, number>();
+        if (fish.species === 'clownfish') {
+          for (const f of this.fishes) {
+            if (f !== fish && f.species === 'clownfish' && f.habitPlantId !== null) {
+              shared.set(f.habitPlantId, (shared.get(f.habitPlantId) ?? 0) + 1);
+            }
+          }
+        }
+        home =
+          plants.find(
+            (p) =>
+              p.x >= 40 &&
+              p.x <= bounds.width - 40 &&
+              (shared.get(p.id) ?? 4) < 4
+          ) ?? findHomePlant(fish, plants, bounds);
+        fish.habitPlantId = home?.id ?? null;
+      }
+      if (home) {
+        const p = getHomePoint(home, bounds);
+        const dx = p.x - fish.x;
+        const dy = clamp(p.y, minPrefY, Math.max(minPrefY, maxPrefY)) - fish.y;
+        const d = Math.hypot(dx, dy);
+        if (d > homeRadius) {
+          const pull = clamp((d - homeRadius) / homeRadius, 0.25, 1) * 110;
+          out.steerX += (dx / d) * pull;
+          out.steerY += (dy / d) * pull;
+          fish.wanderHeading = Math.atan2(dy, dx);
+        }
+      }
+    }
+
+    // 영역 추격 (라미레지·블루탱·옐로우탱)
+    if (TERRITORY_RADIUS[fish.species] !== undefined) {
+      if (fish.habitMode === 'chase') {
+        const target = this.fishes.find(
+          (f) => f.id === fish.chaseTargetId && !f.leaving
+        );
+        if (target && fish.habitTimer > 0) {
+          out.steerX += clamp((target.x - fish.x) * 2, -160, 160);
+          out.steerY += clamp((target.y - fish.y) * 2, -120, 120);
+          out.speedScale = 1.45;
+        } else {
+          fish.habitMode = 'none';
+          fish.chaseTargetId = null;
+          fish.habitTimer = 14 + this.rng() * 18;
+        }
+      } else if (
+        rival &&
+        fish.habitTimer <= 0 &&
+        rival.reactionMode === 'none' &&
+        rival.habitMode !== 'chase'
+      ) {
+        fish.habitMode = 'chase';
+        fish.habitTimer = 1.1 + this.rng() * 0.6;
+        fish.chaseTargetId = rival.id;
+        rival.reactionMode = 'shyFlee';
+        rival.reactionTimer = 1.0 + this.rng() * 0.5;
+        rival.reactionTargetX = fish.x;
+        rival.reactionTargetY = fish.y;
+        // 쫓긴 쪽이 곧바로 되받아 쫓지 않도록 한다.
+        rival.habitTimer = Math.max(rival.habitTimer, 10);
+      }
+    }
+
+    // 정지 비행과 빠른 이동 반복 (꿀벌·무당벌레)
+    const hoverDart = HOVER_DART[fish.species];
+    if (hoverDart) {
+      if (fish.habitTimer <= 0) {
+        const nextHover = fish.habitMode !== 'hover';
+        fish.habitMode = nextHover ? 'hover' : 'none';
+        fish.habitTimer =
+          (nextHover ? hoverDart.hoverSec : hoverDart.dartSec) *
+          (0.7 + this.rng() * 0.6);
+      }
+      if (fish.habitMode === 'hover') out.fixedSpeed = 2;
+      else out.speedScale = hoverDart.dartSpeed;
+    }
+
+    // 수초 붙잡고 쉬기 (해마)
+    if (fish.species === 'seahorse') {
+      const plant = plants.find((p) => p.id === fish.habitPlantId);
+      if (fish.habitMode === 'none') {
+        if (fish.habitTimer <= 0) {
+          const occupied = new Set<number>();
+          for (const f of this.fishes) {
+            if (f !== fish && f.species === 'seahorse' && f.habitPlantId !== null) {
+              occupied.add(f.habitPlantId);
+            }
+          }
+          const picked = findPerchPlant(
+            fish,
+            plants,
+            bounds,
+            minPrefY,
+            maxPrefY,
+            occupied,
+            this.rng
+          );
+          fish.habitTimer = picked ? 40 : 8;
+          if (picked) {
+            fish.habitMode = 'approachPerch';
+            fish.habitPlantId = picked.plant.id;
+            fish.habitRatio = picked.ratio;
+          }
+        }
+      } else if (!plant || fish.habitTimer <= 0) {
+        fish.habitMode = 'none';
+        fish.habitPlantId = null;
+        fish.habitTimer = 10 + this.rng() * 14;
+      } else {
+        const p = getPerchPoint(plant, fish.habitRatio, bounds);
+        const dx = p.x - fish.x;
+        const dy = p.y - fish.y;
+        if (fish.habitMode === 'approachPerch') {
+          out.steerX += clamp(dx * 2, -120, 120);
+          out.steerY += clamp(dy * 2, -120, 120);
+          if (Math.hypot(dx, dy) < 26) {
+            fish.habitMode = 'perch';
+            fish.habitTimer = 14 + this.rng() * 20;
+          }
+        } else {
+          out.perchPoint = p;
+          out.fixedSpeed = 0;
+        }
+      }
+    }
+
+    return out;
   }
 
   private updateJellyfish(
@@ -1763,6 +2009,24 @@ export class FishSystem {
       fish.reactionMode = 'none';
     }
 
+    // 떠오르기와 가라앉기를 번갈아 하며 선호 수심 전체를 오르내린다.
+    const depthBand = Math.max(40, maxPrefY - minPrefY);
+    fish.habitTimer -= dt;
+    if (fish.habitMode === 'sink') {
+      if (
+        fish.y > minPrefY + depthBand * fish.habitRatio ||
+        fish.habitTimer <= 0
+      ) {
+        fish.habitMode = 'none';
+        fish.habitTimer = 60;
+      }
+    } else if (fish.y < minPrefY + depthBand * 0.08 || fish.habitTimer <= 0) {
+      fish.habitMode = 'sink';
+      fish.habitRatio = 0.5 + this.rng() * 0.42;
+      fish.habitTimer = 60;
+    }
+    const sinking = fish.habitMode === 'sink' && fish.reactionMode === 'none';
+
     const diff = angleDiff(fish.heading, desiredHeading);
     const maxTurn = spec.turnSpeed * dt;
     const appliedTurn = clamp(diff, -maxTurn, maxTurn);
@@ -1777,8 +2041,10 @@ export class FishSystem {
       fish.baseSpeed *
       (0.28 + pulse * 1.42) *
       nearTopDamp *
-      (fish.leaving ? 1.5 : fleeMult);
-    const settleY = fish.leaving ? 0 : (1 - pulse) * 7.8 - nearBottomLift;
+      (fish.leaving ? 1.5 : sinking ? 0.45 : fleeMult);
+    const settleY = fish.leaving
+      ? 0
+      : (1 - pulse) * (sinking ? 15 : 7.8) - nearBottomLift;
     const current = fluid.getCurrentAt(fish.x, fish.y, time, bounds);
     const targetVx =
       Math.cos(fish.heading) * thrustSpeed + sepX * 0.18 + current.vx * 0.28;
@@ -2341,8 +2607,13 @@ export class FishSystem {
       leaveTargetX: x,
       mealTimes: [],
       waferNibbleAccum: 0,
-      breathTimer: species === 'miniTurtle' ? 16 + this.rng() * 20 : 9999,
+      breathTimer: initialBreathTimer(species, this.rng),
       surfacingForAir: false,
+      habitMode: isJelly && this.rng() < 0.5 ? 'sink' : 'none',
+      habitTimer: isJelly ? 60 : 3 + this.rng() * 12,
+      habitPlantId: null,
+      habitRatio: 0.7,
+      chaseTargetId: null,
     };
   }
 }

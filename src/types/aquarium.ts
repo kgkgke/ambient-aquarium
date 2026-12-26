@@ -227,9 +227,22 @@ export interface FishEntity {
   /** 최근 식사 시각(초, O(1) 2분 최대 3회 제한) 및 웨이퍼 누적 섭식량 */
   mealTimes: number[];
   waferNibbleAccum: number;
-  /** 미니 거북이 수면 호흡 타이머 및 부상 상태 */
+  /** 수면 호흡 종(거북이·베타·구라미 등)의 호흡 타이머 및 부상 상태 */
   breathTimer: number;
   surfacingForAir: boolean;
+  /**
+   * 종별 고유 행동 상태 (speciesHabits.ts 참고)
+   * - approachPerch/perch: 해마의 수초 이동/붙잡고 쉬기
+   * - chase: 영역성 종의 짧은 추격
+   * - hover: 꿀벌·무당벌레의 정지 비행
+   * - sink: 해파리의 하강 구간
+   */
+  habitMode: 'none' | 'approachPerch' | 'perch' | 'chase' | 'hover' | 'sink';
+  habitTimer: number;
+  /** 보금자리 또는 붙잡은 수초의 id (없으면 null) */
+  habitPlantId: number | null;
+  habitRatio: number;
+  chaseTargetId: number | null;
 }
 
 export interface CleanerEntity {

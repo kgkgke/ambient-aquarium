@@ -159,7 +159,14 @@ export class AquariumEngine {
       this.fish.fishes,
       this.fountain.state.splashX
     );
-    this.fish.update(dt, this.simTime, this.bounds, this.fluid, this.food);
+    this.fish.update(
+      dt,
+      this.simTime,
+      this.bounds,
+      this.fluid,
+      this.food,
+      this.plants.rootedPlants
+    );
     this.cleaners.update(
       dt,
       this.simTime,
@@ -218,6 +225,7 @@ export class AquariumEngine {
     const nextDecor = createDecorForTheme(theme, this.bounds);
     this.decor.splice(0, this.decor.length, ...nextDecor);
     this.plants.init(this.bounds, theme);
+    this.fish.resetHabitat();
     this.cleaners.clampToBounds(this.bounds, this.decor, this.plants.rootedPlants);
   }
 
