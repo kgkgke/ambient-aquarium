@@ -1273,6 +1273,7 @@ export class FishSystem {
       fish.x = x;
       fish.y = y;
       fish.heading = normalizeAngle(heading);
+      fish.wanderHeading = fish.heading;
       fish.vx = Math.cos(fish.heading) * fish.speed * (isJellyfishSpecies(fish.species) ? 0.5 : 1);
       fish.vy = Math.sin(fish.heading) * fish.speed * (isJellyfishSpecies(fish.species) ? 0.5 : 1);
       for (let i = 0; i < fish.segments.length; i++) {
@@ -1388,10 +1389,14 @@ export class FishSystem {
           -0.75,
           0.75
         );
+        // 목표 방향은 이 시점에만 갱신한다. 매 프레임 heading 기준으로 잡으면
+        // 목표가 영원히 앞서 달아나 최대 회전 속도로 제자리를 맴돌게 된다.
+        fish.wanderHeading = normalizeAngle(
+          fish.heading + fish.wanderAngle * 0.45
+        );
       }
-      const wanderHeading = fish.heading + fish.wanderAngle * 0.45;
-      steerX += Math.cos(wanderHeading) * 28;
-      steerY += Math.sin(wanderHeading) * 16;
+      steerX += Math.cos(fish.wanderHeading) * 28;
+      steerY += Math.sin(fish.wanderHeading) * 16;
 
       if (fish.species === 'miniTurtle' && !fish.leaving) {
         fish.breathTimer -= dt;
@@ -1611,10 +1616,18 @@ export class FishSystem {
         ? bounds.waterSurfaceY + 11
         : waterTop + 8;
       if (!fish.leaving) {
+        // 벽 쪽을 향한 배회 방향은 안쪽으로 반사해 벽 앞에서 왕복하며 맴도는 것을 막는다.
+        const wanderCos = Math.cos(fish.wanderHeading);
         if (fish.x < marginX) {
           steerX += ((marginX - fish.x) / marginX) * 190;
+          if (wanderCos < 0) {
+            fish.wanderHeading = normalizeAngle(Math.PI - fish.wanderHeading);
+          }
         } else if (fish.x > bounds.width - marginX) {
           steerX -= ((fish.x - (bounds.width - marginX)) / marginX) * 190;
+          if (wanderCos > 0) {
+            fish.wanderHeading = normalizeAngle(Math.PI - fish.wanderHeading);
+          }
         }
       }
       if (fish.y < surfaceGuardY) {
@@ -2311,6 +2324,7 @@ export class FishSystem {
       swimPhase: this.rng() * Math.PI * 2,
       turnRate: 0,
       wanderAngle: 0,
+      wanderHeading: normalizeAngle(heading),
       wanderTimer: 0.8 + this.rng() * 2.0,
       preferredDepthMin: spec.depthMin,
       preferredDepthMax: spec.depthMax,

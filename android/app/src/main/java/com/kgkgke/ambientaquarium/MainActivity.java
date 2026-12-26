@@ -1,10 +1,12 @@
 package com.kgkgke.ambientaquarium;
 
+import android.Manifest;
 import android.annotation.SuppressLint;
 import android.app.Activity;
 import android.app.WallpaperManager;
 import android.content.ComponentName;
 import android.content.Intent;
+import android.content.pm.PackageManager;
 import android.os.Build;
 import android.os.Bundle;
 import android.view.View;
@@ -23,7 +25,11 @@ import android.webkit.WebView;
  * 설정 화면에서 바로 안드로이드 라이브 배경화면 선택기를 열 수 있도록 AndroidAquarium 브리지를 제공한다.
  */
 public class MainActivity extends Activity {
+    private static final int REQUEST_LOCATION = 1001;
+
     private WebView webView;
+    private String pendingGeoOrigin;
+    private GeolocationPermissions.Callback pendingGeoCallback;
     private boolean activityResumed = false;
     private boolean webViewPaused = false;
 
@@ -69,13 +75,56 @@ public class MainActivity extends Activity {
                     String origin,
                     GeolocationPermissions.Callback callback
             ) {
-                callback.invoke(origin, true, false);
+                if (checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION)
+                        == PackageManager.PERMISSION_GRANTED) {
+                    callback.invoke(origin, true, false);
+                    return;
+                }
+                resolvePendingGeolocation(false);
+                pendingGeoOrigin = origin;
+                pendingGeoCallback = callback;
+                requestPermissions(
+                        new String[]{Manifest.permission.ACCESS_COARSE_LOCATION},
+                        REQUEST_LOCATION
+                );
+            }
+
+            @Override
+            public void onGeolocationPermissionsHidePrompt() {
+                pendingGeoOrigin = null;
+                pendingGeoCallback = null;
             }
         });
 
         setContentView(webView);
         applyImmersiveFullscreen();
         webView.loadUrl(getInitialUrl());
+    }
+
+    /** 대기 중인 WebView 위치 요청에 안드로이드 권한 결과를 전달한다. */
+    private void resolvePendingGeolocation(boolean granted) {
+        GeolocationPermissions.Callback callback = pendingGeoCallback;
+        String origin = pendingGeoOrigin;
+        pendingGeoCallback = null;
+        pendingGeoOrigin = null;
+        if (callback != null) {
+            callback.invoke(origin, granted, false);
+        }
+    }
+
+    @Override
+    public void onRequestPermissionsResult(
+            int requestCode,
+            String[] permissions,
+            int[] grantResults
+    ) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+        if (requestCode == REQUEST_LOCATION) {
+            resolvePendingGeolocation(
+                    grantResults.length > 0
+                            && grantResults[0] == PackageManager.PERMISSION_GRANTED
+            );
+        }
     }
 
     @Override
@@ -127,6 +176,8 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onDestroy() {
+        pendingGeoOrigin = null;
+        pendingGeoCallback = null;
         if (webView != null) {
             webView.removeJavascriptInterface("AndroidAquarium");
             webView.loadUrl("about:blank");

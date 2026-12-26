@@ -32,6 +32,26 @@ jobs:
       - name: 의존성 설치
         run: npm ci
 
+      # 고정 서명 키가 있어야 기존 앱 위에 업데이트 설치가 된다. (Secrets: ANDROID_KEYSTORE_BASE64, ANDROID_KEY_PASS)
+      - name: 고정 서명 키 준비
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          SIGNING_PASS: ${{ secrets.ANDROID_KEY_PASS }}
+        run: |
+          if [[ -z "${KEYSTORE_BASE64}" ]]; then
+            echo "::warning::ANDROID_KEYSTORE_BASE64가 없어 임시 키로 서명합니다. 이 APK는 기존 앱 위에 업데이트되지 않습니다."
+            exit 0
+          fi
+          if [[ -z "${SIGNING_PASS}" ]]; then
+            echo "::error::ANDROID_KEY_PASS가 설정되지 않았습니다."
+            exit 1
+          fi
+          printf '%s' "${KEYSTORE_BASE64}" | base64 -d > "${RUNNER_TEMP}/release.keystore"
+          {
+            echo "KEYSTORE_PATH=${RUNNER_TEMP}/release.keystore"
+            echo "KEY_PASS=${SIGNING_PASS}"
+          } >> "${GITHUB_ENV}"
+
       - name: 안드로이드 APK 빌드 및 서명
         env:
           APK_VERSION_CODE: ${{ github.run_number }}

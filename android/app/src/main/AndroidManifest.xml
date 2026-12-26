@@ -3,6 +3,12 @@
     package="com.kgkgke.ambientaquarium">
 
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- 현재 위치 기반 일기예보용 (대략적 위치만 사용) -->
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+
+    <uses-feature
+        android:name="android.hardware.location"
+        android:required="false" />
 
     <uses-feature
         android:name="android.software.live_wallpaper"

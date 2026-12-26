@@ -118,6 +118,8 @@ export function App() {
   const stageRef = useRef<HTMLElement | null>(null);
   const contextMenuCountRef = useRef(0);
   const lastWeatherDateRef = useRef<string>(getLocalDateString());
+  const weatherRetryAtRef = useRef(0);
+  const weatherFailCountRef = useRef(0);
   const firstGestureHandledRef = useRef(false);
   const appForegroundRef = useRef(
     typeof document === 'undefined' ? true : document.visibilityState !== 'hidden'
@@ -321,7 +323,14 @@ export function App() {
   const syncForecast = useCallback(
     async (explicitLocation?: SavedLocation, forceGeoRequest = false) => {
       const today = getLocalDateString();
+      // 진행 중 중복 요청을 막기 위해 먼저 기록하고, 실패하면 되돌려 재시도하게 한다.
       lastWeatherDateRef.current = today;
+      const scheduleRetry = () => {
+        const delayMin = Math.min(30, 2 ** weatherFailCountRef.current);
+        weatherFailCountRef.current += 1;
+        weatherRetryAtRef.current = Date.now() + delayMin * 60_000;
+        lastWeatherDateRef.current = '';
+      };
 
       let targetLoc = explicitLocation ?? loadSavedLocation();
 
@@ -343,6 +352,7 @@ export function App() {
             saveLocation(targetLoc);
           } catch (err) {
             const msg = err instanceof Error ? err.message : '';
+            if (msg === 'LOCATION_UNAVAILABLE') scheduleRetry();
             if (cachedFallback) {
               engine.setForecastWeather(cachedFallback.weather);
               engine.setSunTimes(cachedFallback.sunriseMin, cachedFallback.sunsetMin);
@@ -381,6 +391,8 @@ export function App() {
 
       try {
         const fresh = await fetchForecastForLocation(targetLoc, today);
+        weatherFailCountRef.current = 0;
+        weatherRetryAtRef.current = 0;
         engine.setForecastWeather(fresh.weather);
         engine.setSunTimes(fresh.sunriseMin, fresh.sunsetMin);
         syncAudioWithSettings(settingsRef.current);
@@ -388,6 +400,7 @@ export function App() {
           `연동됨 · ${fresh.cityName} · 오늘: ${weatherLabelKo(fresh.weather)}`
         );
       } catch {
+        scheduleRetry();
         if (cached) {
           engine.setForecastWeather(cached.weather);
           engine.setSunTimes(cached.sunriseMin, cached.sunsetMin);
@@ -692,9 +705,16 @@ export function App() {
     // 단일 자정 setTimeout 대신 60초 주기 및 visibilitychange 복귀 시 날짜 변경 검사
     const checkDateRollover = () => {
       const currentDate = getLocalDateString();
-      if (currentDate !== lastWeatherDateRef.current) {
+      if (
+        currentDate !== lastWeatherDateRef.current &&
+        Date.now() >= weatherRetryAtRef.current
+      ) {
         void syncForecast();
       }
+    };
+    const handleOnline = () => {
+      weatherRetryAtRef.current = 0;
+      checkDateRollover();
     };
 
     const rolloverInterval = window.setInterval(checkDateRollover, 60000);
@@ -718,6 +738,7 @@ export function App() {
     };
     document.addEventListener('visibilitychange', handleVisibility);
     window.addEventListener('pagehide', handlePageHide);
+    window.addEventListener('online', handleOnline);
 
     const handleKeyDown = (e: KeyboardEvent) => {
       if (isWallpaperMode) return;
@@ -896,6 +917,7 @@ export function App() {
       window.clearInterval(rolloverInterval);
       document.removeEventListener('visibilitychange', handleVisibility);
       window.removeEventListener('pagehide', handlePageHide);
+      window.removeEventListener('online', handleOnline);
       window.removeEventListener('keydown', handleKeyDown);
       unsubscribeFullscreen();
       engine.setOnBubbleSurfacePop(null);

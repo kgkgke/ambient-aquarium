@@ -203,6 +203,8 @@ export function AquariumCanvas({
 
   const handlePointerUp = (e: React.PointerEvent<HTMLCanvasElement>) => {
     if (isWallpaperMode) return;
+    // 터치는 pointerdown이 아닌 pointerup에서 사용자 활성화가 인정되므로 첫 탭에 소리가 켜지도록 다시 알린다.
+    onUserGestureRef.current?.();
     const active = activePointerRef.current;
     if (!active || active.id !== e.pointerId) {
       return;

@@ -205,6 +205,8 @@ export interface FishEntity {
   swimPhase: number;
   turnRate: number;
   wanderAngle: number;
+  /** 자유 배회 시 향하는 절대 방향(라디안). heading을 매 프레임 따라가지 않아야 제자리 맴돌기가 생기지 않는다. */
+  wanderHeading: number;
   wanderTimer: number;
   preferredDepthMin: number;
   preferredDepthMax: number;
