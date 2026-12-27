@@ -148,7 +148,7 @@ try {
   }
   {
     const e = makeEngine(2);
-    only(e, Object.fromEntries(Object.keys(e.requestedFishCounts).slice(0, 23).map((k) => [k, 1])));
+    only(e, Object.fromEntries(Object.keys(e.requestedFishCounts).slice(0, 25).map((k) => [k, 1])));
     const r = simulate(e, 240);
     check('종마다 1마리', r.spinPct < 1, `맴돌기 ${pct(r.spinPct)}`);
   }

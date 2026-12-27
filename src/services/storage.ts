@@ -123,6 +123,7 @@ export const DEFAULT_SETTINGS: AquariumSettings = {
   wallpaperQuality: 'standard',
   wallpaperShuffleTheme: true,
   wallpaperShuffleCreatures: true,
+  randomDensity: 'normal',
   excludedRandomThemes: [],
   nightNeonGlow: true,
   seasonalEventEnabled: true,
@@ -272,6 +273,12 @@ export function loadSettings(): AquariumSettings {
         typeof p.wallpaperShuffleCreatures === 'boolean'
           ? p.wallpaperShuffleCreatures
           : DEFAULT_SETTINGS.wallpaperShuffleCreatures,
+      randomDensity:
+        p.randomDensity === 'low' ||
+        p.randomDensity === 'normal' ||
+        p.randomDensity === 'high'
+          ? p.randomDensity
+          : density,
       excludedRandomThemes: resolveExcludedRandomThemes(p.excludedRandomThemes),
       nightNeonGlow:
         typeof p.nightNeonGlow === 'boolean'
@@ -315,6 +322,7 @@ export function saveSettings(settings: AquariumSettings): void {
       wallpaperQuality: settings.wallpaperQuality,
       wallpaperShuffleTheme: settings.wallpaperShuffleTheme,
       wallpaperShuffleCreatures: settings.wallpaperShuffleCreatures,
+      randomDensity: settings.randomDensity,
       excludedRandomThemes: settings.excludedRandomThemes,
       nightNeonGlow: settings.nightNeonGlow,
       seasonalEventEnabled: settings.seasonalEventEnabled,

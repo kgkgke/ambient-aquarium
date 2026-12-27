@@ -6,7 +6,8 @@ export type FishSpecies =
   | 'angelfish'
   | 'betta'
   | 'hastatus'
-  | 'discus'
+  | 'zebraDanio'
+  | 'redPlaty'
   | 'rasbora'
   | 'rummyNose'
   | 'rainbowfish'
@@ -19,6 +20,7 @@ export type FishSpecies =
   | 'yellowTang'
   | 'butterflyfish'
   | 'moorishIdol'
+  | 'mandarinFish'
   | 'miniTurtle'
   | 'jellyfishLong'
   | 'jellyfishChubby'
@@ -527,6 +529,7 @@ export interface AquariumSettings {
   wallpaperQuality: WallpaperQuality;
   wallpaperShuffleTheme: boolean;
   wallpaperShuffleCreatures: boolean;
+  randomDensity: FishDensity;
   excludedRandomThemes: AquascapeTheme[];
   nightNeonGlow: boolean;
   seasonalEventEnabled: boolean;

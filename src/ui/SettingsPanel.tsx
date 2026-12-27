@@ -355,7 +355,8 @@ export function SettingsPanel({
     { key: 'angelfish', label: '엔젤피시' },
     { key: 'betta', label: '베타' },
     { key: 'hastatus', label: '하스타투스' },
-    { key: 'discus', label: '디스커스' },
+    { key: 'zebraDanio', label: '제브라 다니오' },
+    { key: 'redPlaty', label: '선셋 플래티' },
     { key: 'rasbora', label: '하레퀸 라스보라' },
     { key: 'rummyNose', label: '러미노즈 테트라' },
     { key: 'rainbowfish', label: '보세마니 레인보우' },
@@ -371,6 +372,7 @@ export function SettingsPanel({
     { key: 'yellowTang', label: '옐로우탱' },
     { key: 'butterflyfish', label: '나비고기' },
     { key: 'moorishIdol', label: '깃대돔' },
+    { key: 'mandarinFish', label: '만다린피시' },
   ];
 
   const specialCreatureItems: Array<{ key: FishSpecies; label: string }> = [
@@ -439,13 +441,21 @@ export function SettingsPanel({
       0
     );
 
-  const matchesPreset = (d: FishDensity) =>
-    (Object.keys(FISH_MAX_COUNTS) as FishSpecies[]).every(
-      (k) => effectiveFishCounts[k] === DENSITY_FISH_PRESETS[d][k]
-    ) &&
-    (Object.keys(CLEANER_MAX_COUNTS) as CleanerKind[]).every(
-      (k) => settings.cleanerCounts[k] === DENSITY_CLEANER_PRESETS[d][k]
+  const matchesPreset = (d: FishDensity) => {
+    const presetCounts = maskFishCountsForSeasonalMode(
+      DENSITY_FISH_PRESETS[d],
+      settings.seasonalEventEnabled,
+      resolvedSeason
     );
+    return (
+      (Object.keys(FISH_MAX_COUNTS) as FishSpecies[]).every(
+        (k) => effectiveFishCounts[k] === presetCounts[k]
+      ) &&
+      (Object.keys(CLEANER_MAX_COUNTS) as CleanerKind[]).every(
+        (k) => settings.cleanerCounts[k] === DENSITY_CLEANER_PRESETS[d][k]
+      )
+    );
+  };
 
   return (
     <div
@@ -967,6 +977,27 @@ export function SettingsPanel({
               <span className="toggle-dot" aria-hidden="true" />
               <span>{settings.wallpaperShuffleCreatures ? '켜짐' : '꺼짐'}</span>
             </button>
+          </div>
+
+          <div className="settings-section-row">
+            <span className="settings-hint">랜덤 조합 기본 생물 수</span>
+          </div>
+          <div className="segmented-group" role="group" aria-label="랜덤 조합 기본 생물 수 선택">
+            {densityOptions.map((opt) => (
+              <button
+                key={opt.value}
+                id={`random-density-${opt.value}`}
+                type="button"
+                className={`segmented-btn ${settings.randomDensity === opt.value ? 'is-selected' : ''}`}
+                aria-pressed={settings.randomDensity === opt.value}
+                onClick={() => {
+                  resetAutoHideTimer();
+                  onUpdateSettings({ randomDensity: opt.value });
+                }}
+              >
+                {opt.label}
+              </button>
+            ))}
           </div>
 
           <p className="settings-hint">

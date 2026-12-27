@@ -93,130 +93,6 @@ export function traceSymBody(
   ctx.closePath();
 }
 
-function drawDiscus(
-  ctx: CanvasRenderingContext2D,
-  fish: FishEntity,
-  frames: SpineFrame[]
-): void {
-  const head = frames[0];
-  const mid = frames[Math.floor(frames.length * 0.44)];
-  const tail = frames[frames.length - 1];
-  const upSign = Math.cos(fish.heading) >= 0 ? -1 : 1;
-  const H = fish.bodyHeight;
-  const tailWag = Math.sin(fish.swimPhase * 1.15) * H * 0.14;
-
-  // 원형 몸통과 연속된 부채꼴 꼬리지느러미
-  const tailTu = getUpNormal(tail, upSign);
-  ctx.fillStyle = fish.finColor;
-  ctx.globalAlpha = fish.opacity * 0.72;
-  ctx.beginPath();
-  ctx.moveTo(tail.x + tailTu.ux * H * 0.16, tail.y + tailTu.uy * H * 0.16);
-  ctx.quadraticCurveTo(
-    tail.x - tail.tx * H * 0.42 + tailTu.ux * (H * 0.35 + tailWag),
-    tail.y - tail.ty * H * 0.42 + tailTu.uy * (H * 0.35 + tailWag),
-    tail.x - tail.tx * H * 0.54,
-    tail.y - tail.ty * H * 0.54
-  );
-  ctx.quadraticCurveTo(
-    tail.x - tail.tx * H * 0.42 - tailTu.ux * (H * 0.35 - tailWag),
-    tail.y - tail.ty * H * 0.42 - tailTu.uy * (H * 0.35 - tailWag),
-    tail.x - tailTu.ux * H * 0.16,
-    tail.y - tailTu.uy * H * 0.16
-  );
-  ctx.closePath();
-  ctx.fill();
-  ctx.globalAlpha = fish.opacity;
-
-  // 둥근 원반 체형 프로파일 (척추 프레임 기반)
-  const dorsal = [H * 0.24, H * 0.54, H * 0.62, H * 0.52, H * 0.32, H * 0.15];
-  const ventral = [H * 0.22, H * 0.52, H * 0.6, H * 0.5, H * 0.3, H * 0.14];
-
-  // 등지느러미 & 뒷지느러미 테두리 프릴
-  ctx.fillStyle = fish.finColor;
-  ctx.globalAlpha = fish.opacity * 0.8;
-  traceSymBody(
-    ctx,
-    frames,
-    dorsal.map((v, idx) => (idx >= 1 && idx <= 4 ? v * 1.16 : v)),
-    ventral.map((v, idx) => (idx >= 1 && idx <= 4 ? v * 1.15 : v)),
-    upSign
-  );
-  ctx.fill();
-  ctx.globalAlpha = fish.opacity;
-
-  // 원반 몸통 베이스 + 수직 야생 줄무늬 클리핑
-  traceSymBody(ctx, frames, dorsal, ventral, upSign);
-  const midU = getUpNormal(mid, upSign);
-  const grad = ctx.createRadialGradient(
-    mid.x + midU.ux * H * 0.1,
-    mid.y + midU.uy * H * 0.1,
-    H * 0.08,
-    mid.x,
-    mid.y,
-    H * 0.72
-  );
-  grad.addColorStop(0, fish.secondaryColor);
-  grad.addColorStop(0.55, fish.primaryColor);
-  grad.addColorStop(1, '#1a384c');
-  ctx.fillStyle = grad;
-  ctx.fill();
-
-  ctx.save();
-  traceSymBody(ctx, frames, dorsal, ventral, upSign);
-  ctx.clip();
-
-  // 야생 세로 밴드 + 물결형 터콰이즈/펄 줄무늬
-  ctx.fillStyle = 'rgba(12, 24, 34, 0.24)';
-  for (let i = 0; i < frames.length; i++) {
-    const f = frames[i];
-    const u = getUpNormal(f, upSign);
-    ctx.beginPath();
-    ctx.moveTo(f.x + u.ux * H * 0.7, f.y + u.uy * H * 0.7);
-    ctx.lineTo(f.x - f.tx * 2.5 + u.ux * H * 0.7, f.y - f.ty * 2.5 + u.uy * H * 0.7);
-    ctx.lineTo(f.x - f.tx * 2.5 - u.ux * H * 0.7, f.y - f.ty * 2.5 - u.uy * H * 0.7);
-    ctx.lineTo(f.x - u.ux * H * 0.7, f.y - u.uy * H * 0.7);
-    ctx.closePath();
-    ctx.fill();
-  }
-
-  ctx.strokeStyle = 'rgba(180, 242, 255, 0.45)';
-  ctx.lineWidth = Math.max(1.2, H * 0.055);
-  for (let band = -2; band <= 2; band++) {
-    ctx.beginPath();
-    for (let i = 0; i < frames.length; i++) {
-      const f = frames[i];
-      const u = getUpNormal(f, upSign);
-      const offset = band * H * 0.16 + Math.sin(i * 1.4 + fish.id) * H * 0.05;
-      const sx = f.x + u.ux * offset;
-      const sy = f.y + u.uy * offset;
-      if (i === 0) ctx.moveTo(sx, sy);
-      else ctx.lineTo(sx, sy);
-    }
-    ctx.stroke();
-  }
-  ctx.restore();
-
-  // 루비 레드 홍채의 눈 + 작은 가슴지느러미
-  const hu = getUpNormal(head, upSign);
-  const eyeX = head.x + head.tx * (fish.length * 0.04) + hu.ux * H * 0.1;
-  const eyeY = head.y + head.ty * (fish.length * 0.04) + hu.uy * H * 0.1;
-  drawDetailedEye(ctx, eyeX, eyeY, Math.max(2.3, H * 0.11), '#ff5238');
-
-  const pecWave = Math.sin(fish.swimPhase * 1.6) * 0.25;
-  ctx.fillStyle = 'rgba(220, 245, 255, 0.45)';
-  ctx.beginPath();
-  ctx.ellipse(
-    frames[1].x,
-    frames[1].y - getUpNormal(frames[1], upSign).uy * H * 0.12,
-    H * 0.18,
-    H * 0.1,
-    fish.heading + pecWave,
-    0,
-    Math.PI * 2
-  );
-  ctx.fill();
-}
-
 function drawRasbora(
   ctx: CanvasRenderingContext2D,
   fish: FishEntity,
@@ -1013,9 +889,6 @@ export function drawExtraRealisticFish(
   frames: SpineFrame[]
 ): void {
   switch (fish.species) {
-    case 'discus':
-      drawDiscus(ctx, fish, frames);
-      break;
     case 'rasbora':
       drawRasbora(ctx, fish, frames);
       break;
@@ -1040,6 +913,9 @@ export function drawExtraRealisticFish(
     case 'miniTurtle':
       drawMiniTurtle(ctx, fish);
       break;
+    case 'zebraDanio':
+    case 'redPlaty':
+    case 'mandarinFish':
     case 'goldfish':
     case 'koi':
     case 'pearlGourami':

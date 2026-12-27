@@ -820,12 +820,426 @@ function drawMoorishIdol(
   );
 }
 
+function drawZebraDanio(
+  ctx: CanvasRenderingContext2D,
+  fish: FishEntity,
+  frames: SpineFrame[]
+): void {
+  const head = frames[0];
+  const f1 = frames[1];
+  const mid = frames[2];
+  const f3 = frames[3];
+  const tail = frames[frames.length - 1];
+  const upSign = Math.cos(fish.heading) >= 0 ? -1 : 1;
+  const L = fish.length;
+  const H = fish.bodyHeight;
+  const wag = Math.sin(fish.swimPhase * 1.65 - 1.2) * H * 0.26;
+
+  const hu = getUpNormal(head, upSign);
+  const f1u = getUpNormal(f1, upSign);
+  const f2u = getUpNormal(mid, upSign);
+  const f3u = getUpNormal(f3, upSign);
+  const tu = getUpNormal(tail, upSign);
+
+  // 반투명 갈래 꼬리지느러미 + 줄무늬 연장
+  ctx.save();
+  ctx.globalAlpha = fish.opacity * 0.72;
+  ctx.fillStyle = fish.finColor;
+  ctx.beginPath();
+  ctx.moveTo(tail.x + tu.ux * H * 0.14, tail.y + tu.uy * H * 0.14);
+  ctx.lineTo(
+    tail.x - tail.tx * L * 0.28 + tu.ux * (H * 0.56 + wag),
+    tail.y - tail.ty * L * 0.28 + tu.uy * (H * 0.56 + wag)
+  );
+  ctx.quadraticCurveTo(
+    tail.x - tail.tx * L * 0.14 + tu.ux * wag * 0.35,
+    tail.y - tail.ty * L * 0.14 + tu.uy * wag * 0.35,
+    tail.x - tail.tx * L * 0.28 - tu.ux * (H * 0.56 - wag),
+    tail.y - tail.ty * L * 0.28 - tu.uy * (H * 0.56 - wag)
+  );
+  ctx.lineTo(tail.x - tu.ux * H * 0.14, tail.y - tu.uy * H * 0.14);
+  ctx.closePath();
+  ctx.fill();
+
+  ctx.strokeStyle = fish.secondaryColor;
+  ctx.lineWidth = Math.max(0.8, H * 0.09);
+  for (const offset of [-0.14, 0.14]) {
+    ctx.beginPath();
+    ctx.moveTo(tail.x + tu.ux * H * offset, tail.y + tu.uy * H * offset);
+    ctx.lineTo(
+      tail.x - tail.tx * L * 0.22 + tu.ux * (H * offset * 1.45 + wag * 0.6),
+      tail.y - tail.ty * L * 0.22 + tu.uy * (H * offset * 1.45 + wag * 0.6)
+    );
+    ctx.stroke();
+  }
+
+  // 등·뒷지느러미
+  ctx.fillStyle = fish.finColor;
+  ctx.beginPath();
+  ctx.moveTo(mid.x + f2u.ux * H * 0.32, mid.y + f2u.uy * H * 0.32);
+  ctx.lineTo(
+    f3.x + f3u.ux * H * 0.72 - f3.tx * L * 0.06,
+    f3.y + f3u.uy * H * 0.72 - f3.ty * L * 0.06
+  );
+  ctx.lineTo(f3.x + f3u.ux * H * 0.22, f3.y + f3u.uy * H * 0.22);
+  ctx.closePath();
+  ctx.fill();
+
+  ctx.beginPath();
+  ctx.moveTo(mid.x - f2u.ux * H * 0.3, mid.y - f2u.uy * H * 0.3);
+  ctx.lineTo(
+    f3.x - f3u.ux * H * 0.66 - f3.tx * L * 0.05,
+    f3.y - f3u.uy * H * 0.66 - f3.ty * L * 0.05
+  );
+  ctx.lineTo(f3.x - f3u.ux * H * 0.22, f3.y - f3u.uy * H * 0.22);
+  ctx.closePath();
+  ctx.fill();
+  ctx.restore();
+
+  // 날렵한 어뢰형 몸통 + 가로 남색 4줄
+  const dorsal = [H * 0.24, H * 0.42, H * 0.44, H * 0.34, H * 0.16];
+  const ventral = [H * 0.22, H * 0.4, H * 0.42, H * 0.32, H * 0.15];
+  traceSymBody(ctx, frames, dorsal, ventral, upSign);
+  const bodyGrad = ctx.createLinearGradient(
+    mid.x + f2u.ux * H * 0.45,
+    mid.y + f2u.uy * H * 0.45,
+    mid.x - f2u.ux * H * 0.45,
+    mid.y - f2u.uy * H * 0.45
+  );
+  bodyGrad.addColorStop(0, fish.variant % 2 === 0 ? '#a8b8c4' : '#c8b87c');
+  bodyGrad.addColorStop(0.5, fish.primaryColor);
+  bodyGrad.addColorStop(1, '#f4f8fc');
+  ctx.fillStyle = bodyGrad;
+  ctx.fill();
+
+  ctx.save();
+  traceSymBody(ctx, frames, dorsal, ventral, upSign);
+  ctx.clip();
+  ctx.strokeStyle = fish.secondaryColor;
+  ctx.lineWidth = Math.max(1.0, H * 0.1);
+  ctx.lineCap = 'round';
+  for (const frac of [0.22, 0.04, -0.14, -0.3]) {
+    ctx.beginPath();
+    ctx.moveTo(f1.x + f1.tx * L * 0.12 + f1u.ux * H * frac, f1.y + f1.ty * L * 0.12 + f1u.uy * H * frac);
+    ctx.lineTo(mid.x + f2u.ux * H * frac, mid.y + f2u.uy * H * frac);
+    ctx.lineTo(f3.x + f3u.ux * H * frac * 0.85, f3.y + f3u.uy * H * frac * 0.85);
+    ctx.lineTo(tail.x + tu.ux * H * frac * 0.55, tail.y + tu.uy * H * frac * 0.55);
+    ctx.stroke();
+  }
+  ctx.restore();
+
+  drawDetailedEye(
+    ctx,
+    head.x + head.tx * (L * 0.03) + hu.ux * H * 0.08,
+    head.y + head.ty * (L * 0.03) + hu.uy * H * 0.08,
+    Math.max(1.6, H * 0.2),
+    '#dce6f0'
+  );
+}
+
+function drawRedPlaty(
+  ctx: CanvasRenderingContext2D,
+  fish: FishEntity,
+  frames: SpineFrame[]
+): void {
+  const head = frames[0];
+  const f1 = frames[1];
+  const mid = frames[2];
+  const f3 = frames[3];
+  const tail = frames[frames.length - 1];
+  const upSign = Math.cos(fish.heading) >= 0 ? -1 : 1;
+  const L = fish.length;
+  const H = fish.bodyHeight;
+  const wag = Math.sin(fish.swimPhase * 1.4 - 1.2) * H * 0.2;
+
+  const hu = getUpNormal(head, upSign);
+  const f1u = getUpNormal(f1, upSign);
+  const f2u = getUpNormal(mid, upSign);
+  const f3u = getUpNormal(f3, upSign);
+  const tu = getUpNormal(tail, upSign);
+
+  // 넓고 둥근 부채꼴 꼬리지느러미
+  ctx.save();
+  ctx.globalAlpha = fish.opacity * 0.86;
+  const tailGrad = ctx.createLinearGradient(
+    tail.x,
+    tail.y,
+    tail.x - tail.tx * L * 0.34,
+    tail.y - tail.ty * L * 0.34
+  );
+  tailGrad.addColorStop(0, fish.primaryColor);
+  tailGrad.addColorStop(1, fish.finColor);
+  ctx.fillStyle = tailGrad;
+  ctx.beginPath();
+  ctx.moveTo(tail.x + tu.ux * H * 0.16, tail.y + tu.uy * H * 0.16);
+  ctx.quadraticCurveTo(
+    tail.x - tail.tx * L * 0.32 + tu.ux * (H * 0.56 + wag),
+    tail.y - tail.ty * L * 0.32 + tu.uy * (H * 0.56 + wag),
+    tail.x - tail.tx * L * 0.36 + tu.ux * wag * 0.6,
+    tail.y - tail.ty * L * 0.36 + tu.uy * wag * 0.6
+  );
+  ctx.quadraticCurveTo(
+    tail.x - tail.tx * L * 0.32 - tu.ux * (H * 0.56 - wag),
+    tail.y - tail.ty * L * 0.32 - tu.uy * (H * 0.56 - wag),
+    tail.x - tu.ux * H * 0.16,
+    tail.y - tu.uy * H * 0.16
+  );
+  ctx.closePath();
+  ctx.fill();
+
+  // 높고 동그란 등지느러미 & 작은 배지느러미
+  ctx.fillStyle = fish.finColor;
+  ctx.beginPath();
+  ctx.moveTo(f1.x + f1u.ux * H * 0.38, f1.y + f1u.uy * H * 0.38);
+  ctx.quadraticCurveTo(
+    mid.x + f2u.ux * H * 0.88 - mid.tx * L * 0.04,
+    mid.y + f2u.uy * H * 0.88 - mid.ty * L * 0.04,
+    f3.x + f3u.ux * H * 0.34,
+    f3.y + f3u.uy * H * 0.34
+  );
+  ctx.closePath();
+  ctx.fill();
+
+  ctx.beginPath();
+  ctx.moveTo(mid.x - f2u.ux * H * 0.36, mid.y - f2u.uy * H * 0.36);
+  ctx.lineTo(
+    f3.x - f3u.ux * H * 0.64 - f3.tx * L * 0.05,
+    f3.y - f3u.uy * H * 0.64 - f3.ty * L * 0.05
+  );
+  ctx.lineTo(f3.x - f3u.ux * H * 0.26, f3.y - f3u.uy * H * 0.26);
+  ctx.closePath();
+  ctx.fill();
+  ctx.restore();
+
+  // 통통하고 둥근 플래티 몸통
+  const dorsal = [H * 0.26, H * 0.48, H * 0.52, H * 0.38, H * 0.22];
+  const ventral = [H * 0.24, H * 0.5, H * 0.56, H * 0.36, H * 0.2];
+  traceSymBody(ctx, frames, dorsal, ventral, upSign);
+  const bodyGrad = ctx.createLinearGradient(head.x, head.y, tail.x, tail.y);
+  if (fish.variant % 3 === 1) {
+    // 턱시도/미키 오렌지
+    bodyGrad.addColorStop(0, fish.primaryColor);
+    bodyGrad.addColorStop(0.58, fish.primaryColor);
+    bodyGrad.addColorStop(1, fish.secondaryColor);
+  } else {
+    bodyGrad.addColorStop(0, fish.secondaryColor);
+    bodyGrad.addColorStop(0.45, fish.primaryColor);
+    bodyGrad.addColorStop(1, fish.finColor);
+  }
+  ctx.fillStyle = bodyGrad;
+  ctx.fill();
+
+  // 미키 반점 포인트 (variant % 3 === 1)
+  if (fish.variant % 3 === 1) {
+    ctx.save();
+    traceSymBody(ctx, frames, dorsal, ventral, upSign);
+    ctx.clip();
+    ctx.fillStyle = fish.secondaryColor;
+    ctx.beginPath();
+    ctx.arc(f3.x - f3.tx * L * 0.06, f3.y - f3.ty * L * 0.06, H * 0.16, 0, Math.PI * 2);
+    ctx.arc(f3.x + f3u.ux * H * 0.18, f3.y + f3u.uy * H * 0.18, H * 0.09, 0, Math.PI * 2);
+    ctx.arc(f3.x - f3u.ux * H * 0.18, f3.y - f3u.uy * H * 0.18, H * 0.09, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  // 반투명 가슴지느러미
+  const pecWave = Math.sin(fish.swimPhase * 1.9) * 0.28;
+  ctx.fillStyle = 'rgba(255, 224, 192, 0.45)';
+  ctx.beginPath();
+  ctx.ellipse(
+    f1.x - f1u.ux * H * 0.12,
+    f1.y - f1u.uy * H * 0.12,
+    H * 0.18,
+    H * 0.1,
+    fish.heading + pecWave,
+    0,
+    Math.PI * 2
+  );
+  ctx.fill();
+
+  drawDetailedEye(
+    ctx,
+    head.x + head.tx * (L * 0.02) + hu.ux * H * 0.1,
+    head.y + head.ty * (L * 0.02) + hu.uy * H * 0.1,
+    Math.max(1.8, H * 0.15),
+    '#f6c478'
+  );
+}
+
+function drawMandarinFish(
+  ctx: CanvasRenderingContext2D,
+  fish: FishEntity,
+  frames: SpineFrame[]
+): void {
+  const head = frames[0];
+  const f1 = frames[1];
+  const mid = frames[2];
+  const f3 = frames[3];
+  const f4 = frames[4];
+  const tail = frames[frames.length - 1];
+  const upSign = Math.cos(fish.heading) >= 0 ? -1 : 1;
+  const L = fish.length;
+  const H = fish.bodyHeight;
+  const wag = Math.sin(fish.swimPhase * 1.25 - 1.2) * H * 0.18;
+
+  const hu = getUpNormal(head, upSign);
+  const f1u = getUpNormal(f1, upSign);
+  const f2u = getUpNormal(mid, upSign);
+  const f3u = getUpNormal(f3, upSign);
+  const f4u = getUpNormal(f4, upSign);
+  const tu = getUpNormal(tail, upSign);
+
+  // 청록빛 둥근 꼬리지느러미
+  ctx.save();
+  ctx.fillStyle = fish.primaryColor;
+  ctx.strokeStyle = fish.finColor;
+  ctx.lineWidth = Math.max(1.2, H * 0.08);
+  ctx.beginPath();
+  ctx.moveTo(tail.x + tu.ux * H * 0.14, tail.y + tu.uy * H * 0.14);
+  ctx.quadraticCurveTo(
+    tail.x - tail.tx * L * 0.3 + tu.ux * (H * 0.56 + wag),
+    tail.y - tail.ty * L * 0.3 + tu.uy * (H * 0.56 + wag),
+    tail.x - tail.tx * L * 0.34 + tu.ux * wag * 0.5,
+    tail.y - tail.ty * L * 0.34 + tu.uy * wag * 0.5
+  );
+  ctx.quadraticCurveTo(
+    tail.x - tail.tx * L * 0.3 - tu.ux * (H * 0.56 - wag),
+    tail.y - tail.ty * L * 0.3 - tu.uy * (H * 0.56 - wag),
+    tail.x - tu.ux * H * 0.14,
+    tail.y - tu.uy * H * 0.14
+  );
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+
+  // 만다린 특유의 뾰족한 1등지느러미 가시 + 유선형 2등지느러미·뒷지느러미
+  ctx.fillStyle = fish.secondaryColor;
+  ctx.beginPath();
+  ctx.moveTo(f1.x + f1u.ux * H * 0.34, f1.y + f1u.uy * H * 0.34);
+  ctx.quadraticCurveTo(
+    f1.x + f1u.ux * H * 1.15 - f1.tx * L * 0.1,
+    f1.y + f1u.uy * H * 1.15 - f1.ty * L * 0.1,
+    mid.x + f2u.ux * H * 1.24 - mid.tx * L * 0.18,
+    mid.y + f2u.uy * H * 1.24 - mid.ty * L * 0.18
+  );
+  ctx.quadraticCurveTo(
+    mid.x + f2u.ux * H * 0.55 - mid.tx * L * 0.04,
+    mid.y + f2u.uy * H * 0.55 - mid.ty * L * 0.04,
+    mid.x + f2u.ux * H * 0.36,
+    mid.y + f2u.uy * H * 0.36
+  );
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+
+  ctx.fillStyle = fish.finColor;
+  ctx.globalAlpha = fish.opacity * 0.85;
+  ctx.beginPath();
+  ctx.moveTo(mid.x + f2u.ux * H * 0.34, mid.y + f2u.uy * H * 0.34);
+  ctx.quadraticCurveTo(
+    f3.x + f3u.ux * H * 0.82,
+    f3.y + f3u.uy * H * 0.82,
+    f4.x + f4u.ux * H * 0.44 - f4.tx * L * 0.06,
+    f4.y + f4u.uy * H * 0.44 - f4.ty * L * 0.06
+  );
+  ctx.lineTo(f4.x + f4u.ux * H * 0.18, f4.y + f4u.uy * H * 0.18);
+  ctx.closePath();
+  ctx.fill();
+
+  ctx.beginPath();
+  ctx.moveTo(mid.x - f2u.ux * H * 0.3, mid.y - f2u.uy * H * 0.3);
+  ctx.quadraticCurveTo(
+    f3.x - f3u.ux * H * 0.66,
+    f3.y - f3u.uy * H * 0.66,
+    f4.x - f4u.ux * H * 0.36 - f4.tx * L * 0.06,
+    f4.y - f4u.uy * H * 0.36 - f4.ty * L * 0.06
+  );
+  ctx.lineTo(f4.x - f4u.ux * H * 0.16, f4.y - f4u.uy * H * 0.16);
+  ctx.closePath();
+  ctx.fill();
+  ctx.restore();
+
+  // 사이키델릭 만다린 몸통 + 파란/주황 미로 패턴
+  const dorsal = [H * 0.26, H * 0.44, H * 0.42, H * 0.34, H * 0.24, H * 0.14];
+  const ventral = [H * 0.24, H * 0.42, H * 0.4, H * 0.32, H * 0.22, H * 0.14];
+  traceSymBody(ctx, frames, dorsal, ventral, upSign);
+  const bodyGrad = ctx.createLinearGradient(head.x, head.y, tail.x, tail.y);
+  bodyGrad.addColorStop(0, fish.secondaryColor);
+  bodyGrad.addColorStop(0.42, fish.primaryColor);
+  bodyGrad.addColorStop(1, '#123892');
+  ctx.fillStyle = bodyGrad;
+  ctx.fill();
+
+  ctx.save();
+  traceSymBody(ctx, frames, dorsal, ventral, upSign);
+  ctx.clip();
+  ctx.strokeStyle = fish.secondaryColor;
+  ctx.lineWidth = Math.max(2.0, H * 0.18);
+  ctx.lineCap = 'round';
+  for (let i = 1; i < frames.length - 1; i++) {
+    const f = frames[i];
+    const u = getUpNormal(f, upSign);
+    ctx.beginPath();
+    ctx.moveTo(f.x + u.ux * H * 0.54, f.y + u.uy * H * 0.54);
+    ctx.quadraticCurveTo(
+      f.x + f.tx * L * 0.06,
+      f.y + f.ty * L * 0.06,
+      f.x - u.ux * H * 0.52,
+      f.y - u.uy * H * 0.52
+    );
+    ctx.stroke();
+  }
+  ctx.strokeStyle = fish.finColor;
+  ctx.lineWidth = Math.max(1.0, H * 0.065);
+  ctx.beginPath();
+  ctx.moveTo(head.x + hu.ux * H * 0.06, head.y + hu.uy * H * 0.06);
+  ctx.quadraticCurveTo(mid.x - f2u.ux * H * 0.06, mid.y - f2u.uy * H * 0.06, tail.x, tail.y);
+  ctx.stroke();
+  ctx.restore();
+
+  // 넓게 부채질하는 가슴지느러미
+  const fanWave = Math.sin(fish.swimPhase * 2.2) * 0.34;
+  ctx.save();
+  ctx.globalAlpha = fish.opacity * 0.72;
+  ctx.fillStyle = fish.finColor;
+  ctx.beginPath();
+  ctx.ellipse(
+    f1.x - f1u.ux * H * 0.18,
+    f1.y - f1u.uy * H * 0.18,
+    H * 0.28,
+    H * 0.16,
+    fish.heading + 0.4 + fanWave,
+    0,
+    Math.PI * 2
+  );
+  ctx.fill();
+  ctx.restore();
+
+  drawDetailedEye(
+    ctx,
+    head.x + head.tx * (L * 0.04) + hu.ux * H * 0.18,
+    head.y + head.ty * (L * 0.04) + hu.uy * H * 0.18,
+    Math.max(2.0, H * 0.18),
+    '#ff9a32'
+  );
+}
+
 export function drawNewRealisticFish(
   ctx: CanvasRenderingContext2D,
   fish: FishEntity,
   frames: SpineFrame[]
 ): void {
   switch (fish.species) {
+    case 'zebraDanio':
+      drawZebraDanio(ctx, fish, frames);
+      break;
+    case 'redPlaty':
+      drawRedPlaty(ctx, fish, frames);
+      break;
+    case 'mandarinFish':
+      drawMandarinFish(ctx, fish, frames);
+      break;
     case 'goldfish':
       drawGoldfish(ctx, fish, frames);
       break;

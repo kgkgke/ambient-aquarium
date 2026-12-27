@@ -546,6 +546,7 @@ export function App() {
       excludedThemes: cur.excludedRandomThemes,
       shuffleTheme: cur.wallpaperShuffleTheme,
       shuffleCreatures: cur.wallpaperShuffleCreatures,
+      density: cur.randomDensity,
       currentFishCounts: cur.fishCounts,
       currentCleanerCounts: cur.cleanerCounts,
       seasonalEventEnabled: cur.seasonalEventEnabled,
@@ -577,6 +578,7 @@ export function App() {
       excludedThemes: cur.excludedRandomThemes,
       shuffleTheme: shuffleBoth || cur.wallpaperShuffleTheme,
       shuffleCreatures: shuffleBoth || cur.wallpaperShuffleCreatures,
+      density: cur.randomDensity,
       currentFishCounts: cur.fishCounts,
       currentCleanerCounts: cur.cleanerCounts,
       seasonalEventEnabled: cur.seasonalEventEnabled,
@@ -596,7 +598,7 @@ export function App() {
     const candidates = SEASONAL_THEMES_BY_SEASON[season];
     const nextTheme =
       cur.aquascapeTheme === candidates[0] ? candidates[1] : candidates[0];
-    const nextFishCounts = buildSeasonalPresetCounts(season, cur.fishCounts);
+    const nextFishCounts = buildSeasonalPresetCounts(season, cur.fishCounts, cur.density);
     updateSettings({
       seasonalEventEnabled: true,
       aquascapeTheme: nextTheme,

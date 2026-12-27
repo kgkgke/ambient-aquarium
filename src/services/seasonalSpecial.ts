@@ -1,6 +1,7 @@
 import type {
   AquascapeTheme,
   FishCounts,
+  FishDensity,
   FishSpecies,
   ResolvedSeason,
 } from '../types/aquarium';
@@ -146,37 +147,99 @@ export function getSeasonForTheme(
   return 'winter';
 }
 
-const SEASONAL_PRESET_COUNTS: Record<
-  ResolvedSeason,
-  Partial<Record<SeasonalFishSpecies, number>>
+const SEASONAL_PRESET_COUNTS_BY_DENSITY: Record<
+  FishDensity,
+  Record<ResolvedSeason, Partial<Record<SeasonalFishSpecies, number>>>
 > = {
-  spring: {
-    springButterfly: 3,
-    blossomSprite: 4,
-    honeyBee: 2,
-    springLadybug: 2,
-    tulipFairy: 2,
+  low: {
+    spring: {
+      springButterfly: 1,
+      blossomSprite: 2,
+      honeyBee: 1,
+      springLadybug: 1,
+      tulipFairy: 1,
+    },
+    summer: {
+      summerDuck: 1,
+      vacationDolphin: 1,
+      tropicalRay: 1,
+      beachStarfish: 1,
+      snorkelWhale: 1,
+    },
+    autumn: {
+      mapleFish: 2,
+      halloweenGhost: 1,
+      pumpkinLantern: 1,
+      halloweenBat: 1,
+      autumnSquirrel: 1,
+    },
+    winter: {
+      santaSleigh: 1,
+      reindeer: 2,
+      snowmanBuddy: 1,
+      gingerbreadMan: 1,
+      christmasPenguin: 1,
+    },
   },
-  summer: {
-    summerDuck: 2,
-    vacationDolphin: 2,
-    tropicalRay: 1,
-    beachStarfish: 2,
-    snorkelWhale: 1,
+  normal: {
+    spring: {
+      springButterfly: 3,
+      blossomSprite: 4,
+      honeyBee: 2,
+      springLadybug: 2,
+      tulipFairy: 2,
+    },
+    summer: {
+      summerDuck: 2,
+      vacationDolphin: 2,
+      tropicalRay: 1,
+      beachStarfish: 2,
+      snorkelWhale: 1,
+    },
+    autumn: {
+      mapleFish: 4,
+      halloweenGhost: 2,
+      pumpkinLantern: 2,
+      halloweenBat: 3,
+      autumnSquirrel: 2,
+    },
+    winter: {
+      santaSleigh: 1,
+      reindeer: 3,
+      snowmanBuddy: 2,
+      gingerbreadMan: 2,
+      christmasPenguin: 2,
+    },
   },
-  autumn: {
-    mapleFish: 4,
-    halloweenGhost: 2,
-    pumpkinLantern: 2,
-    halloweenBat: 3,
-    autumnSquirrel: 2,
-  },
-  winter: {
-    santaSleigh: 1,
-    reindeer: 3,
-    snowmanBuddy: 2,
-    gingerbreadMan: 2,
-    christmasPenguin: 2,
+  high: {
+    spring: {
+      springButterfly: 5,
+      blossomSprite: 6,
+      honeyBee: 4,
+      springLadybug: 4,
+      tulipFairy: 4,
+    },
+    summer: {
+      summerDuck: 4,
+      vacationDolphin: 3,
+      tropicalRay: 3,
+      beachStarfish: 4,
+      snorkelWhale: 3,
+    },
+    autumn: {
+      mapleFish: 6,
+      halloweenGhost: 4,
+      pumpkinLantern: 4,
+      halloweenBat: 5,
+      autumnSquirrel: 4,
+    },
+    winter: {
+      santaSleigh: 2,
+      reindeer: 5,
+      snowmanBuddy: 4,
+      gingerbreadMan: 4,
+      christmasPenguin: 4,
+    },
   },
 };
 
@@ -209,17 +272,18 @@ export function maskFishCountsForSeasonalMode(
 
 /**
  * 기존 일반 어종 구성은 유지하되 타 계절 특별 생물은 정리하고,
- * 지정된 계절의 특별 생물 5종을 조화로운 기본 마릿수로 채운 사본을 반환한다.
+ * 지정된 계절의 특별 생물 5종을 밀도(적음/보통/많음)에 맞는 기본 마릿수로 채운 사본을 반환한다.
  */
 export function buildSeasonalPresetCounts(
   season: ResolvedSeason,
-  baseCounts: FishCounts
+  baseCounts: FishCounts,
+  density: FishDensity = 'normal'
 ): FishCounts {
   const next = { ...baseCounts };
   for (const sp of ALL_SEASONAL_SPECIES) {
     next[sp] = 0;
   }
-  const preset = SEASONAL_PRESET_COUNTS[season];
+  const preset = SEASONAL_PRESET_COUNTS_BY_DENSITY[density][season];
   for (const sp of SEASONAL_SPECIES_BY_SEASON[season]) {
     next[sp] = preset[sp] ?? 2;
   }

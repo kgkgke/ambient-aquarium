@@ -27,6 +27,7 @@ export const AIR_BREATHERS: Partial<
 export const HOME_RADIUS: Partial<Record<FishSpecies, number>> = {
   clownfish: 105,
   ramirezi: 190,
+  mandarinFish: 165,
 };
 
 /** 같은 종이 가까이 오면 잠깐 쫓아내는 영역성 종: 감지 거리(px) */
@@ -42,6 +43,7 @@ export const HOVER_DART: Partial<
 > = {
   honeyBee: { hoverSec: 2.0, dartSec: 1.8, dartSpeed: 1.55 },
   springLadybug: { hoverSec: 2.6, dartSec: 3.0, dartSpeed: 1.25 },
+  mandarinFish: { hoverSec: 2.2, dartSec: 2.8, dartSpeed: 1.25 },
 };
 
 /** 위아래 흔들림(px/s, rad/s)과 속도 완급(0~1, rad/s) */
@@ -52,6 +54,7 @@ export const GAITS: Partial<
   >
 > = {
   seahorse: { bob: 7.5, bobFreq: 1.55, surge: 0, surgeFreq: 0 },
+  zebraDanio: { bob: 0, bobFreq: 0, surge: 0.22, surgeFreq: 2.6 },
   honeyBee: { bob: 9, bobFreq: 5.2, surge: 0, surgeFreq: 0 },
   springButterfly: { bob: 24, bobFreq: 3.6, surge: 0.25, surgeFreq: 1.8 },
   halloweenBat: { bob: 26, bobFreq: 2.8, surge: 0.35, surgeFreq: 1.4 },

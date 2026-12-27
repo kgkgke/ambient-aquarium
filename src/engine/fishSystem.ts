@@ -149,22 +149,39 @@ const SPECIES_SPECS: Record<FishSpecies, SpeciesSpec> = {
     cohesionWeight: 1.25,
     separationWeight: 1.85,
   },
-  discus: {
-    segmentCount: 6,
-    length: 64,
-    bodyHeight: 34,
-    baseSpeed: 24,
-    minSpeed: 12,
-    maxSpeed: 54,
-    turnSpeed: 1.85,
-    depthMin: 0.24,
-    depthMax: 0.72,
-    curiousChance: 0.65,
-    schoolRadius: 145,
-    separationRadius: 58,
-    alignWeight: 0.7,
-    cohesionWeight: 0.65,
-    separationWeight: 1.85,
+  zebraDanio: {
+    segmentCount: 5,
+    length: 30,
+    bodyHeight: 8.5,
+    baseSpeed: 60,
+    minSpeed: 36,
+    maxSpeed: 116,
+    turnSpeed: 3.6,
+    depthMin: 0.12,
+    depthMax: 0.48,
+    curiousChance: 0.45,
+    schoolRadius: 130,
+    separationRadius: 26,
+    alignWeight: 1.7,
+    cohesionWeight: 1.3,
+    separationWeight: 1.9,
+  },
+  redPlaty: {
+    segmentCount: 5,
+    length: 34,
+    bodyHeight: 14,
+    baseSpeed: 38,
+    minSpeed: 20,
+    maxSpeed: 76,
+    turnSpeed: 2.9,
+    depthMin: 0.22,
+    depthMax: 0.68,
+    curiousChance: 0.8,
+    schoolRadius: 120,
+    separationRadius: 34,
+    alignWeight: 0.85,
+    cohesionWeight: 0.7,
+    separationWeight: 1.75,
   },
   rasbora: {
     segmentCount: 5,
@@ -368,6 +385,23 @@ const SPECIES_SPECS: Record<FishSpecies, SpeciesSpec> = {
     separationRadius: 50,
     alignWeight: 0.6,
     cohesionWeight: 0.5,
+    separationWeight: 1.8,
+  },
+  mandarinFish: {
+    segmentCount: 6,
+    length: 42,
+    bodyHeight: 13,
+    baseSpeed: 24,
+    minSpeed: 10,
+    maxSpeed: 54,
+    turnSpeed: 2.3,
+    depthMin: 0.46,
+    depthMax: 0.86,
+    curiousChance: 0.64,
+    schoolRadius: 115,
+    separationRadius: 42,
+    alignWeight: 0.2,
+    cohesionWeight: 0.1,
     separationWeight: 1.8,
   },
   miniTurtle: {
@@ -803,7 +837,8 @@ export const DEFAULT_FISH_COUNTS: FishCounts = {
   angelfish: 3,
   betta: 2,
   hastatus: 5,
-  discus: 2,
+  zebraDanio: 6,
+  redPlaty: 4,
   rasbora: 5,
   rummyNose: 5,
   rainbowfish: 3,
@@ -816,31 +851,32 @@ export const DEFAULT_FISH_COUNTS: FishCounts = {
   yellowTang: 2,
   butterflyfish: 2,
   moorishIdol: 2,
+  mandarinFish: 2,
   miniTurtle: 2,
   jellyfishLong: 2,
   jellyfishChubby: 2,
   jellyfishMoon: 2,
   seahorse: 2,
-  springButterfly: 0,
-  blossomSprite: 0,
-  honeyBee: 0,
-  springLadybug: 0,
-  tulipFairy: 0,
-  summerDuck: 0,
-  vacationDolphin: 0,
-  tropicalRay: 0,
-  beachStarfish: 0,
-  snorkelWhale: 0,
-  mapleFish: 0,
-  halloweenGhost: 0,
-  pumpkinLantern: 0,
-  halloweenBat: 0,
-  autumnSquirrel: 0,
-  santaSleigh: 0,
-  reindeer: 0,
-  snowmanBuddy: 0,
-  gingerbreadMan: 0,
-  christmasPenguin: 0,
+  springButterfly: 3,
+  blossomSprite: 4,
+  honeyBee: 2,
+  springLadybug: 2,
+  tulipFairy: 2,
+  summerDuck: 2,
+  vacationDolphin: 2,
+  tropicalRay: 1,
+  beachStarfish: 2,
+  snorkelWhale: 1,
+  mapleFish: 4,
+  halloweenGhost: 2,
+  pumpkinLantern: 2,
+  halloweenBat: 3,
+  autumnSquirrel: 2,
+  santaSleigh: 1,
+  reindeer: 3,
+  snowmanBuddy: 2,
+  gingerbreadMan: 2,
+  christmasPenguin: 2,
 };
 
 export const FISH_MAX_COUNTS: FishCounts = {
@@ -849,7 +885,8 @@ export const FISH_MAX_COUNTS: FishCounts = {
   angelfish: 27,
   betta: 18,
   hastatus: 36,
-  discus: 12,
+  zebraDanio: 30,
+  redPlaty: 24,
   rasbora: 24,
   rummyNose: 24,
   rainbowfish: 12,
@@ -862,6 +899,7 @@ export const FISH_MAX_COUNTS: FishCounts = {
   yellowTang: 9,
   butterflyfish: 9,
   moorishIdol: 9,
+  mandarinFish: 10,
   miniTurtle: 6,
   jellyfishLong: 10,
   jellyfishChubby: 12,
@@ -896,7 +934,8 @@ export const DENSITY_FISH_PRESETS: Record<FishDensity, FishCounts> = {
     angelfish: 2,
     betta: 1,
     hastatus: 2,
-    discus: 1,
+    zebraDanio: 3,
+    redPlaty: 2,
     rasbora: 2,
     rummyNose: 2,
     rainbowfish: 2,
@@ -909,31 +948,32 @@ export const DENSITY_FISH_PRESETS: Record<FishDensity, FishCounts> = {
     yellowTang: 1,
     butterflyfish: 1,
     moorishIdol: 1,
+    mandarinFish: 1,
     miniTurtle: 1,
     jellyfishLong: 1,
     jellyfishChubby: 1,
     jellyfishMoon: 1,
     seahorse: 1,
-    springButterfly: 0,
-    blossomSprite: 0,
-    honeyBee: 0,
-    springLadybug: 0,
-    tulipFairy: 0,
-    summerDuck: 0,
-    vacationDolphin: 0,
-    tropicalRay: 0,
-    beachStarfish: 0,
-    snorkelWhale: 0,
-    mapleFish: 0,
-    halloweenGhost: 0,
-    pumpkinLantern: 0,
-    halloweenBat: 0,
-    autumnSquirrel: 0,
-    santaSleigh: 0,
-    reindeer: 0,
-    snowmanBuddy: 0,
-    gingerbreadMan: 0,
-    christmasPenguin: 0,
+    springButterfly: 1,
+    blossomSprite: 2,
+    honeyBee: 1,
+    springLadybug: 1,
+    tulipFairy: 1,
+    summerDuck: 1,
+    vacationDolphin: 1,
+    tropicalRay: 1,
+    beachStarfish: 1,
+    snorkelWhale: 1,
+    mapleFish: 2,
+    halloweenGhost: 1,
+    pumpkinLantern: 1,
+    halloweenBat: 1,
+    autumnSquirrel: 1,
+    santaSleigh: 1,
+    reindeer: 2,
+    snowmanBuddy: 1,
+    gingerbreadMan: 1,
+    christmasPenguin: 1,
   },
   normal: { ...DEFAULT_FISH_COUNTS },
   high: {
@@ -942,7 +982,8 @@ export const DENSITY_FISH_PRESETS: Record<FishDensity, FishCounts> = {
     angelfish: 6,
     betta: 4,
     hastatus: 8,
-    discus: 4,
+    zebraDanio: 10,
+    redPlaty: 7,
     rasbora: 8,
     rummyNose: 8,
     rainbowfish: 5,
@@ -955,31 +996,32 @@ export const DENSITY_FISH_PRESETS: Record<FishDensity, FishCounts> = {
     yellowTang: 4,
     butterflyfish: 4,
     moorishIdol: 4,
+    mandarinFish: 4,
     miniTurtle: 3,
     jellyfishLong: 3,
     jellyfishChubby: 3,
     jellyfishMoon: 3,
     seahorse: 4,
-    springButterfly: 0,
-    blossomSprite: 0,
-    honeyBee: 0,
-    springLadybug: 0,
-    tulipFairy: 0,
-    summerDuck: 0,
-    vacationDolphin: 0,
-    tropicalRay: 0,
-    beachStarfish: 0,
-    snorkelWhale: 0,
-    mapleFish: 0,
-    halloweenGhost: 0,
-    pumpkinLantern: 0,
-    halloweenBat: 0,
-    autumnSquirrel: 0,
-    santaSleigh: 0,
-    reindeer: 0,
-    snowmanBuddy: 0,
-    gingerbreadMan: 0,
-    christmasPenguin: 0,
+    springButterfly: 5,
+    blossomSprite: 6,
+    honeyBee: 4,
+    springLadybug: 4,
+    tulipFairy: 4,
+    summerDuck: 4,
+    vacationDolphin: 3,
+    tropicalRay: 3,
+    beachStarfish: 4,
+    snorkelWhale: 3,
+    mapleFish: 6,
+    halloweenGhost: 4,
+    pumpkinLantern: 4,
+    halloweenBat: 5,
+    autumnSquirrel: 4,
+    santaSleigh: 2,
+    reindeer: 5,
+    snowmanBuddy: 4,
+    gingerbreadMan: 4,
+    christmasPenguin: 4,
   },
 };
 
@@ -999,10 +1041,20 @@ const BETTA_PALETTES = [
   { primary: '#c85a62', secondary: '#4e1f2d', fin: '#e87e7a' },
 ];
 
-const DISCUS_PALETTES = [
-  { primary: '#2ca9cc', secondary: '#e47c44', fin: '#5cd2eb' },
-  { primary: '#e45c42', secondary: '#f2ce78', fin: '#f58868' },
-  { primary: '#3a8ebc', secondary: '#243a50', fin: '#6ebee0' },
+const ZEBRA_DANIO_PALETTES = [
+  { primary: '#d8dfe6', secondary: '#1c3b6e', fin: '#e8d898' },
+  { primary: '#e4d6a8', secondary: '#243c64', fin: '#f2c872' },
+];
+
+const RED_PLATY_PALETTES = [
+  { primary: '#ef442c', secondary: '#ffb038', fin: '#ff7648' },
+  { primary: '#f67828', secondary: '#1a1e26', fin: '#ffaa48' },
+  { primary: '#d82848', secondary: '#ff96a8', fin: '#f45c72' },
+];
+
+const MANDARIN_PALETTES = [
+  { primary: '#1e68f0', secondary: '#ff7820', fin: '#32e6d8' },
+  { primary: '#2458d8', secondary: '#ff4838', fin: '#52f0c8' },
 ];
 
 const RAINBOW_PALETTES = [
@@ -2205,31 +2257,35 @@ export class FishSystem {
         ? 0.018
         : fish.species === 'seahorse'
           ? 0.025
-          : fish.species === 'angelfish' || fish.species === 'discus'
+          : fish.species === 'angelfish'
             ? 0.055
             : fish.species === 'moorishIdol'
               ? 0.062
               : fish.species === 'yellowTang' || fish.species === 'butterflyfish'
                 ? 0.068
-                : fish.species === 'pearlGourami'
-                  ? 0.08
-                  : fish.species === 'betta'
-                    ? 0.12
-                    : fish.species === 'guppy'
-                      ? 0.11
-                      : fish.species === 'goldfish'
-                        ? 0.105
-                        : fish.species === 'rainbowfish'
-                          ? 0.092
-                          : fish.species === 'hastatus'
-                            ? 0.09
-                            : fish.species === 'koi'
-                              ? 0.088
-                              : fish.species === 'ramirezi' ||
-                                  fish.species === 'blueTang' ||
-                                  fish.species === 'clownfish'
-                                ? 0.085
-                                : 0.095;
+                : fish.species === 'mandarinFish'
+                  ? 0.075
+                  : fish.species === 'pearlGourami'
+                    ? 0.08
+                    : fish.species === 'betta'
+                      ? 0.12
+                      : fish.species === 'guppy'
+                        ? 0.11
+                        : fish.species === 'goldfish'
+                          ? 0.105
+                          : fish.species === 'rainbowfish'
+                            ? 0.092
+                            : fish.species === 'hastatus' || fish.species === 'redPlaty'
+                              ? 0.09
+                              : fish.species === 'koi'
+                                ? 0.088
+                                : fish.species === 'ramirezi' ||
+                                    fish.species === 'blueTang' ||
+                                    fish.species === 'clownfish'
+                                  ? 0.085
+                                  : fish.species === 'zebraDanio'
+                                    ? 0.095
+                                    : 0.095;
 
     for (let i = 1; i < fish.segments.length; i++) {
       const prev = fish.segments[i - 1];
@@ -2372,8 +2428,13 @@ export class FishSystem {
       primaryColor = '#cfd8d2';
       secondaryColor = '#182026';
       finColor = '#dfe8e2';
-    } else if (species === 'discus') {
-      const p = DISCUS_PALETTES[variant % DISCUS_PALETTES.length];
+    } else if (species === 'zebraDanio') {
+      const p = ZEBRA_DANIO_PALETTES[variant % ZEBRA_DANIO_PALETTES.length];
+      primaryColor = p.primary;
+      secondaryColor = p.secondary;
+      finColor = p.fin;
+    } else if (species === 'redPlaty') {
+      const p = RED_PLATY_PALETTES[variant % RED_PLATY_PALETTES.length];
       primaryColor = p.primary;
       secondaryColor = p.secondary;
       finColor = p.fin;
@@ -2431,6 +2492,11 @@ export class FishSystem {
       primaryColor = '#f8f7f0';
       secondaryColor = '#141920';
       finColor = '#f6d64a';
+    } else if (species === 'mandarinFish') {
+      const p = MANDARIN_PALETTES[variant % MANDARIN_PALETTES.length];
+      primaryColor = p.primary;
+      secondaryColor = p.secondary;
+      finColor = p.fin;
     } else if (species === 'miniTurtle') {
       primaryColor = '#567844';
       secondaryColor = '#c8b878';

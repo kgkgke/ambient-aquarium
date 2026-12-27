@@ -940,19 +940,53 @@ export class PixelRenderer implements AquariumRenderer {
       pctx.fillRect(px(tail.x) - dir * k(2), px(tail.y) + k(1), sz(1), sz(1));
       pctx.fillStyle = '#09141b';
       pctx.fillRect(hx + dir * k(1), hy - k(1), sz(1), sz(1));
-    } else if (fish.species === 'discus') {
+    } else if (fish.species === 'zebraDanio') {
+      for (let i = 0; i < fish.segments.length; i++) {
+        const sx = px(fish.segments[i].x);
+        const sy = px(fish.segments[i].y);
+        pctx.fillStyle = fish.primaryColor;
+        pctx.fillRect(sx - k(1), sy - k(1), sz(2), sz(2));
+        pctx.fillStyle = fish.secondaryColor;
+        pctx.fillRect(sx - k(1), sy - k(1), sz(2), sz(1));
+      }
+      const tail = fish.segments[fish.segments.length - 1];
+      pctx.fillStyle = fish.finColor;
+      pctx.fillRect(px(tail.x) - dir * k(2), px(tail.y) - k(1), sz(2), sz(1));
+      pctx.fillRect(px(tail.x) - dir * k(2), px(tail.y) + k(1), sz(2), sz(1));
+      pctx.fillStyle = '#09141b';
+      pctx.fillRect(hx + dir * k(1), hy - k(1), sz(1), sz(1));
+    } else if (fish.species === 'redPlaty') {
       const mid = fish.segments[Math.floor(fish.segments.length / 2)];
       const mx = px(mid.x);
       const my = px(mid.y);
       pctx.fillStyle = fish.finColor;
-      pctx.fillRect(mx - k(5), my - k(7), sz(10), sz(14));
+      pctx.fillRect(mx - k(1), my - k(4), sz(3), sz(2));
       pctx.fillStyle = fish.primaryColor;
-      pctx.fillRect(mx - k(6), my - k(5), sz(12), sz(10));
+      pctx.fillRect(mx - k(3), my - k(2), sz(6), sz(4));
+      if (fish.variant % 3 === 1) {
+        pctx.fillStyle = fish.secondaryColor;
+        pctx.fillRect(mx - dir * k(3), my - k(2), sz(2), sz(4));
+      }
+      const tail = fish.segments[fish.segments.length - 1];
+      pctx.fillStyle = fish.finColor;
+      pctx.fillRect(px(tail.x) - dir * k(3), px(tail.y) - k(2), sz(3), sz(4));
+      pctx.fillStyle = '#09141b';
+      pctx.fillRect(hx + dir * k(1), hy - k(1), sz(1), sz(1));
+    } else if (fish.species === 'mandarinFish') {
+      const mid = fish.segments[Math.floor(fish.segments.length / 2)];
+      const mx = px(mid.x);
+      const my = px(mid.y);
+      pctx.fillStyle = fish.finColor;
+      pctx.fillRect(mx - dir * k(1), my - k(5), sz(2), sz(3));
+      pctx.fillStyle = fish.primaryColor;
+      pctx.fillRect(mx - k(4), my - k(2), sz(8), sz(4));
       pctx.fillStyle = fish.secondaryColor;
-      pctx.fillRect(mx - k(3), my - k(4), sz(1), sz(8));
-      pctx.fillRect(mx, my - k(5), sz(1), sz(10));
-      pctx.fillRect(mx + k(3), my - k(4), sz(1), sz(8));
-      pctx.fillStyle = '#ff4a36';
+      pctx.fillRect(mx - k(2), my - k(2), sz(1), sz(4));
+      pctx.fillRect(mx + k(1), my - k(2), sz(1), sz(4));
+      const tail = fish.segments[fish.segments.length - 1];
+      pctx.fillStyle = fish.finColor;
+      pctx.fillRect(px(tail.x) - dir * k(3), px(tail.y) - k(2), sz(3), sz(4));
+      pctx.fillStyle = '#ff9a32';
       pctx.fillRect(hx + dir * k(1), hy - k(1), sz(1), sz(1));
     } else if (fish.species === 'rasbora') {
       for (let i = 0; i < fish.segments.length; i++) {
